@@ -157,7 +157,8 @@ class InjectedClock:
             n = len(trees)
             return Result(
                 self.id, self._state([], n),
-                examined_n=n, skipped_n=ws.skipped_n, findings=[],
+                examined_n=n, skipped_n=ws.skipped_n,
+                unparseable_n=ws.unparseable_n, findings=[],
             )
         findings = []
         examined_n = 0

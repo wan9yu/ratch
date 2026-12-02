@@ -2,6 +2,7 @@ import importlib
 
 from ratch.registry import discover
 from ratch.result import State
+from ratch.runner import Runner
 from ratch.testing import FakeWorkspace, assert_bites
 
 InjectedClock = importlib.import_module(
@@ -17,6 +18,21 @@ def injected_clock_should_pass_when_no_clock_type_exists():
     expected = State.PASS
 
     assert found is expected
+
+
+def injected_clock_should_fail_when_unarmed_tree_has_unparseable_py():
+    ws = FakeWorkspace(files={
+        "app.py": "value = 1\n",
+        "broken.py": "def broken(:\n",
+    })
+
+    report = Runner(use_nice=False).run([InjectedClock()], ws)
+
+    state = report.results["injected-clock"].state
+
+    assert state is State.FAIL
+
+    assert report.exit_code == 1
 
 
 def injected_clock_should_fail_when_a_clock_exists_and_time_is_raw():

@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "runtime_contract": {
+    "source_docs": [],
+    "verification_gates": [
+      {
+        "name": "unit tests",
+        "command": "python -m pytest -q"
+      },
+      {
+        "name": "self host gate set",
+        "command": "python -m ratch check"
+      }
+    ],
+    "require_progress_append": true,
+    "require_one_item_per_iteration": true,
+    "require_commit": true
+  },
+  "items": [
+    {
+      "category": "functional",
+      "description": "An unarmed run forwards the workspace unparseable count, so a syntax error in the tree can no longer produce exit 0 from this check.",
+      "steps": [
+        "Pre audit: launch the reviewer subagent with the item description and the current ratch/checks/injected_clock.py, and confirm that the early return for the not-armed branch still omits unparseable_n while the armed branch forwards it.",
+        "Run both verification gates on the untouched tree and confirm the baseline is green.",
+        "Add unparseable_n=ws.unparseable_n to the unarmed early return in ratch/checks/injected_clock.py.",
+        "Add a test named injected_clock_should_fail_when_unarmed_tree_has_unparseable_py in tests/test_injected_clock.py: one syntax error file plus one clean file and no Clock type, run through Runner, asserting FAIL and exit_code 1.",
+        "Run both verification gates.",
+        "Post audit: launch the reviewer subagent with the staged diff, fix any blocking finding, and re-run both gates.",
+        "Set passes to true, append the progress entry with both audit verdicts, and commit."
+      ],
+      "passes": true,
+      "regression_notes": ""
+    },
+    {
+      "category": "functional",
+      "description": "Arming and exemption use one path predicate, so a configured clock_paths entry that only matches a directory suffix no longer produces a silent pass.",
+      "steps": [
+        "Pre audit: launch the reviewer subagent with the item description and the current ratch/checks/injected_clock.py, and confirm that arming tests exact membership while exemption accepts a directory suffix.",
+        "Run both verification gates on the untouched tree and confirm the baseline is green.",
+        "Fold the arming check into the same predicate used for exemption, so both clock_path and every clock_paths entry match by exact path or by a slash prefixed suffix.",
+        "Keep the documented behavior that a fully absent clock_paths still yields PASS, and that a configured clock_paths disables the class name scan.",
+        "Add a test named injected_clock_should_fail_when_clock_paths_omits_the_directory_prefix: pkg/clock.py plus pkg/app.py reading time.time, configured with clock_paths=(\"clock.py\",), asserting FAIL and examined_n 1.",
+        "Run both verification gates.",
+        "Post audit: launch the reviewer subagent with the staged diff, fix any blocking finding, and re-run both gates.",
+        "Set passes to true, append the progress entry with both audit verdicts, and commit."
+      ],
+      "passes": false,
+      "regression_notes": ""
+    },
+    {
+      "category": "functional",
+      "description": "Hits are ordered by source position and findings carry the source line, so the reported first leak is the first leak in the file.",
+      "steps": [
+        "Pre audit: launch the reviewer subagent with the item description and the current matcher, and confirm that the call walk order differs from source order and that findings currently carry no line.",
+        "Run both verification gates on the untouched tree and confirm the baseline is green.",
+        "Sort calls by (lineno, col_offset) before matching in ratch/checks/injected_clock.py, keeping the existing helper signature in this item.",
+        "Pass the matched line into the Finding for the reported hit.",
+        "Add a test named injected_clock_should_report_the_first_leak_when_calls_are_out_of_source_order: time.time on line 3 inside a function and time.sleep on line 4 at module level, asserting the first finding line is 3 and that the anchor does not name sleep. Keep the assertion independent of the anchor naming format so the matching core item can change that format without breaking this test.",
+        "Run both verification gates.",
+        "Post audit: launch the reviewer subagent with the staged diff, fix any blocking finding, and re-run both gates.",
+        "Set passes to true, append the progress entry with both audit verdicts, and commit."
+      ],
+      "passes": false,
+      "regression_notes": ""
+    },
+    {
+      "category": "functional",
+      "description": "Matching resolves a call through a per module attribute table and a set of import bindings, so asyncio.sleep and the nanoseconds family are reported while asyncio.run is not, and every hit is reported with a qualified anchor.",
+      "steps": [
+        "Pre audit: launch the reviewer subagent with the item description, the current ratch/checks/injected_clock.py, and the required behavior section of the plan, and confirm the binding, resolution, merge, and reporting rules are implementable against the current helper names.",
+        "Run both verification gates on the untouched tree and confirm the baseline is green.",
+        "Replace the flat attribute constants with a per module table holding the time module read set including the nanoseconds and process, thread, and clock_gettime families, asyncio sleep, and datetime now, utcnow, today.",
+        "Replace the import binding helper with a collector that records a set of bindings per local name, skips imports with node.level above zero, and skips imports guarded by TYPE_CHECKING.",
+        "Replace the shape matcher with a resolver that yields (module, attribute) for a call target, requiring a datetime module receiver for two level calls and requiring a date or datetime import for a from imported receiver.",
+        "Merge constructor extras per module with set union, never replacing a default set, and keep a spec with no dot landing in the time module.",
+        "Report every hit with the qualified name as the anchor and the source line attached.",
+        "Update the existing raw time plant expectation to the qualified anchor time.time and add a second plant named raw-async-sleep for the awaited asyncio.sleep form.",
+        "Add parametrized tests covering at minimum: time.time, an alias, from time import sleep, time_ns, monotonic_ns, asyncio.sleep, an asyncio alias, from asyncio import sleep, asyncio.run staying clean, extras run not reaching asyncio.run, extras asyncio.run being reported, datetime.now, date.today, datetime.datetime.now, a datetime alias, a timezone import staying clean, an unrelated module with a datetime attribute staying clean, an asyncio submodule alias staying clean, a relative import staying clean, a TYPE_CHECKING shadow not hiding a top level import, an os path alias with a matching extras spec, and clock.sleep and SYSTEM_CLOCK.monotonic staying clean.",
+        "Run both verification gates.",
+        "Post audit: launch the reviewer subagent with the staged diff, fix any blocking finding, and re-run both gates.",
+        "Set passes to true, append the progress entry with both audit verdicts, and commit."
+      ],
+      "passes": false,
+      "regression_notes": ""
+    },
+    {
+      "category": "functional",
+      "description": "Arity gating reports argument free clock reads and quiet conversions, and a literal zero sleep is treated as a yield rather than a clock read.",
+      "steps": [
+        "Prerequisite: the matching core item reports every hit with a qualified anchor. Confirm its passes value is true before starting.",
+        "Pre audit: launch the reviewer subagent with the item description and the current matcher, and confirm the arity rule can read the call node arguments.",
+        "Run both verification gates on the untouched tree and confirm the baseline is green.",
+        "Add the five arity gated time attributes to the per module table and gate them at match time: strftime only with one positional argument and no keywords, ctime, gmtime, localtime, asctime only with no arguments and no keywords.",
+        "Treat sleep as not a read when its single argument is a literal numeric zero, for both time.sleep and asyncio.sleep.",
+        "Add tests named injected_clock_should_fail_when_localtime_is_called_without_arguments, injected_clock_should_pass_when_localtime_converts_a_supplied_timestamp, injected_clock_should_fail_when_strftime_formats_the_current_time, injected_clock_should_pass_when_strftime_formats_a_supplied_time, and injected_clock_should_pass_when_sleep_is_zero.",
+        "Repoint the existing extras test from the strftime spec to a third party spec such as arrow.now, because strftime is now a default read.",
+        "Run both verification gates.",
+        "Post audit: launch the reviewer subagent with the staged diff, fix any blocking finding, and re-run both gates.",
+        "Set passes to true, append the progress entry with both audit verdicts, and commit."
+      ],
+      "passes": false,
+      "regression_notes": ""
+    },
+    {
+      "category": "functional",
+      "description": "A clock captured as a bare value is reported, so an assigned, defaulted, or passed function reference can no longer hide a real clock read.",
+      "steps": [
+        "Prerequisite: the matching core item reports every hit with a qualified anchor. Confirm its passes value is true before starting.",
+        "Pre audit: launch the reviewer subagent with the item description and the current matcher, and confirm which attribute nodes are already reported as call targets so the new scan does not double report.",
+        "Run both verification gates on the untouched tree and confirm the baseline is green.",
+        "Collect the identity of every call target already matched, then walk the module for attribute nodes outside that set and resolve them through the same resolver.",
+        "Add a plant named captured-clock with a bare time.time assignment, expecting the qualified anchor time.time.",
+        "Add tests named injected_clock_should_fail_when_clock_is_assigned_to_a_name, injected_clock_should_fail_when_clock_is_a_default_argument, and injected_clock_should_report_one_finding_when_a_clock_is_both_called_and_captured, asserting the call form yields exactly one finding.",
+        "Run both verification gates.",
+        "Post audit: launch the reviewer subagent with the staged diff, fix any blocking finding, and re-run both gates.",
+        "Set passes to true, append the progress entry with both audit verdicts, and commit."
+      ],
+      "passes": false,
+      "regression_notes": ""
+    },
+    {
+      "category": "functional",
+      "description": "A declared seam that disappears turns VACUOUS instead of PASS, so deleting or renaming the Clock type can no longer silence the gate.",
+      "steps": [
+        "Pre audit: launch the reviewer subagent with the item description and the current arming code, and confirm that the not-armed branch returns PASS unconditionally today.",
+        "Run both verification gates on the untouched tree and confirm the baseline is green.",
+        "Add a require_armed constructor argument defaulting to False, and return VACUOUS with the forwarded unparseable count when the seam is absent and the flag is set.",
+        "Confirm ratch_checks.py keeps the default instance, because this tree has no Clock type and a VACUOUS gate would fail the self host gate.",
+        "Add a test named injected_clock_should_be_vacuous_when_required_seam_is_absent and a test named injected_clock_should_pass_when_seam_is_absent_and_not_required.",
+        "Run both verification gates.",
+        "Post audit: launch the reviewer subagent with the staged diff, fix any blocking finding, and re-run both gates.",
+        "Set passes to true, append the progress entry with both audit verdicts, and commit."
+      ],
+      "passes": false,
+      "regression_notes": ""
+    },
+    {
+      "category": "documentation",
+      "description": "The check docstring and both README bullets describe the shipped behavior, including arity, literal zero sleep, value captures, and require_armed.",
+      "steps": [
+        "Run both verification gates on the untouched tree and confirm the baseline is green.",
+        "Rewrite the Rule block of the check docstring to state the per module defaults, the arity rules, the literal zero sleep exemption, the value capture rule, the extras spec form, the arming predicate, and require_armed.",
+        "Extend the Not this block with the unreported escape forms listed in the plan scope out section.",
+        "Update the injected-clock bullet in README.md and the matching bullet in README.zh.md, leaving the generated region between the ratch:generated:checks markers untouched.",
+        "Run both verification gates.",
+        "Post audit: launch the reviewer subagent with the staged diff and ask whether any docstring claim is not backed by a test, then fix and re-run both gates.",
+        "Set passes to true, append the progress entry with the audit verdict, and commit."
+      ],
+      "passes": false,
+      "regression_notes": ""
+    }
+  ]
+}
