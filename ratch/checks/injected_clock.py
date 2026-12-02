@@ -217,10 +217,12 @@ class InjectedClock:
 
     def __init__(self, min_surface=1, clock_path="clock.py",
                  clock_paths=None, paths=None,
-                 extra_time_attrs=(), extra_dt_attrs=()):
+                 extra_time_attrs=(), extra_dt_attrs=(),
+                 require_armed=False):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
+        self.require_armed = require_armed
         self.clock_path = clock_path
         self.clock_paths = None if clock_paths is None else tuple(clock_paths)
         self.paths = None if paths is None else tuple(paths)
@@ -268,7 +270,10 @@ class InjectedClock:
             if self.clock_paths is None and _has_clock_class(tree):
                 found_clock = True
         if not found_clock:
-            n = len(trees)
+            # The runner re-derives the shipped state from examined_n, so a
+            # required seam with nothing armed must report zero examined
+            # modules; reporting the parseable count would fold back to PASS.
+            n = 0 if self.require_armed else len(trees)
             return Result(
                 self.id, self._state([], n),
                 examined_n=n, skipped_n=ws.skipped_n,

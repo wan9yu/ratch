@@ -37,6 +37,51 @@ def injected_clock_should_fail_when_unarmed_tree_has_unparseable_py():
     assert report.exit_code == 1
 
 
+def injected_clock_should_be_vacuous_when_required_seam_is_absent():
+    ws = FakeWorkspace(files={"app.py": "import time\nnow = time.time()\n"})
+
+    report = Runner(use_nice=False).run(
+        [InjectedClock(require_armed=True)], ws,
+    )
+
+    state = report.results["injected-clock"].state
+
+    assert state is State.VACUOUS
+
+    assert report.exit_code == 2
+
+
+def injected_clock_should_fail_when_required_seam_is_absent_and_tree_has_unparseable_py():
+    ws = FakeWorkspace(files={
+        "app.py": "value = 1\n",
+        "broken.py": "def broken(:\n",
+    })
+
+    report = Runner(use_nice=False).run(
+        [InjectedClock(require_armed=True)], ws,
+    )
+
+    assert report.results["injected-clock"].state is State.FAIL
+
+    assert report.exit_code == 1
+
+
+def injected_clock_should_pass_when_seam_is_absent_and_not_required():
+    ws = FakeWorkspace(files={"app.py": "import time\nnow = time.time()\n"})
+
+    result = InjectedClock(require_armed=False).check(ws)
+
+    assert result.state is State.PASS
+
+    assert result.examined_n == 1
+
+    report = Runner(use_nice=False).run(
+        [InjectedClock(require_armed=False)], ws,
+    )
+
+    assert report.exit_code == 0
+
+
 def injected_clock_should_fail_when_a_clock_exists_and_time_is_raw():
     ws = FakeWorkspace(files={'clock.py': 'class Clock:\n    pass\n', 'app.py': 'import time\nnow = time.time()\n'})
 
