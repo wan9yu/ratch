@@ -381,6 +381,62 @@ def injected_clock_should_report_every_hit_when_a_file_reads_several_clocks():
     assert [finding.line for finding in result.findings] == [3, 4, 6]
 
 
+def injected_clock_should_fail_when_clock_is_assigned_to_a_name():
+    ws = _armed("import time\nread = time.monotonic\n")
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "time.monotonic"
+
+
+def injected_clock_should_fail_when_clock_is_a_default_argument():
+    ws = _armed(
+        "import time\n"
+        "def stamp(at=time.time):\n"
+        "    return at\n"
+    )
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "time.time"
+
+
+def injected_clock_should_fail_when_a_gated_clock_is_captured_without_a_call():
+    ws = _armed("import time\nconvert = time.localtime\n")
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "time.localtime"
+
+
+def injected_clock_should_pass_when_a_clock_attribute_is_reassigned():
+    ws = _armed("import time\ntime.time = fake\n")
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.PASS
+
+    assert result.findings == []
+
+
+def injected_clock_should_report_one_finding_when_a_clock_is_both_called_and_captured():
+    ws = _armed("import time\nnow = time.time()\nfn = time.time\n")
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.FAIL
+
+    assert [finding.line for finding in result.findings] == [2, 3]
+
+    assert sum(1 for finding in result.findings if finding.line == 2) == 1
+
+
 def injected_clock_should_fail_when_a_guarded_shadow_follows_a_real_import():
     ws = _armed(
         "import time\n"

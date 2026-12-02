@@ -158,17 +158,27 @@ def _resolved_hits(func, binds, attrs):
 
 def _time_hits(tree, attrs):
     binds = _bindings(tree)
-    calls = sorted(
-        (node for node in ast.walk(tree) if isinstance(node, ast.Call)),
-        key=lambda node: (node.lineno, node.col_offset),
-    )
+    matched = set()
     hits = []
-    for node in calls:
-        for module, attr in sorted(_resolved_hits(node.func, binds, attrs)):
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        resolved = _resolved_hits(node.func, binds, attrs)
+        if resolved:
+            matched.add(id(node.func))
+        for module, attr in sorted(resolved):
             if not _arity_allows(module, attr, node):
                 continue
-            hits.append((f"{module}.{attr}", node.lineno))
-    return hits
+            hits.append((node, f"{module}.{attr}"))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Attribute):
+            continue
+        if not isinstance(node.ctx, ast.Load) or id(node) in matched:
+            continue
+        for module, attr in sorted(_resolved_hits(node, binds, attrs)):
+            hits.append((node, f"{module}.{attr}"))
+    hits.sort(key=lambda hit: (hit[0].lineno, hit[0].col_offset))
+    return [(anchor, node.lineno) for node, anchor in hits]
 
 
 class InjectedClock:
@@ -290,6 +300,14 @@ class InjectedClock:
         yield Plant(
             label="raw-time",
             planted_ws=FakeWorkspace(files=files),
+            expected=(self.id, "app.py", "time.time"),
+        )
+        yield Plant(
+            label="captured-clock",
+            planted_ws=FakeWorkspace(files={
+                "clock.py": "class Clock:\n    pass\n",
+                "app.py": "import time\nread = time.time\n",
+            }),
             expected=(self.id, "app.py", "time.time"),
         )
         yield Plant(
