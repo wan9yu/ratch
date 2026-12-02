@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import ast
+import io
+import tokenize
 
 from ratch.check import Plant
 from ratch.checks import is_test_py
@@ -9,10 +11,48 @@ from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
 
-def _shape_ok(blank_blocks, node, lines):
+def _header_ends(text):
+    """Map each def line to the line holding its header colon."""
+    ends = {}
+    depth = 0
+    def_line = None
+    async_line = None
+    try:
+        tokens = tokenize.generate_tokens(io.StringIO(text).readline)
+        for token in tokens:
+            if def_line is None:
+                if token.type == tokenize.NAME:
+                    if token.string == "def":
+                        def_line = async_line or token.start[0]
+                        async_line = None
+                    elif token.string == "async":
+                        async_line = token.start[0]
+                    else:
+                        async_line = None
+                elif token.type not in (
+                    tokenize.COMMENT, tokenize.NL, tokenize.NEWLINE,
+                    tokenize.INDENT, tokenize.DEDENT,
+                ):
+                    async_line = None
+                continue
+            if token.type != tokenize.OP:
+                continue
+            if token.string in "([{":
+                depth += 1
+            elif token.string in ")]}":
+                depth -= 1
+            elif token.string == ":" and depth == 0:
+                ends[def_line] = token.start[0]
+                def_line = None
+    except (tokenize.TokenError, IndentationError):
+        return ends
+    return ends
+
+
+def _shape_ok(blank_blocks, node, lines, header_end):
     if not blank_blocks:
         return True
-    blocks, blanks = _body_shape(node, lines)
+    blocks, blanks = _body_shape(node, lines, header_end)
     return blocks == blank_blocks and blanks == blank_blocks - 1
 
 
@@ -26,11 +66,11 @@ def _is_bdd_name(name, prefix):
     return "or" not in name.split("_")
 
 
-def _body_shape(node, lines):
+def _body_shape(node, lines, header_end):
     """Return (blocks, blank lines) between a def body's statements."""
     blocks = 1
     blanks = 0
-    prev_end = node.lineno
+    prev_end = header_end
     for stmt in node.body:
         start = min(
             [stmt.lineno]
@@ -116,6 +156,7 @@ class BddTestConventions:
             if tree is None:
                 continue
             lines = ws.read(path).splitlines()
+            header_ends = _header_ends(ws.read(path))
             for node in tree.body:
                 if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     continue
@@ -131,7 +172,10 @@ class BddTestConventions:
                                 message=f"bdd name: {name}")
                     )
                     continue
-                if not _shape_ok(self.blank_blocks, node, lines):
+                if not _shape_ok(
+                    self.blank_blocks, node, lines,
+                    header_ends.get(node.lineno, node.lineno),
+                ):
                     findings.append(
                         Finding(self.id, path, name,
                                 message=f"bdd shape: {name}")

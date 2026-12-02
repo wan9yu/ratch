@@ -22,12 +22,12 @@ def load_manifest_should_return_no_checks_when_no_manifest_exists(tmp_path):
 
 
 def no_forbidden_literal_should_raise_when_min_surface_is_zero():
-    expected_error = ValueError
+    check_kwargs = {"min_surface": 0}
 
-    with pytest.raises(expected_error):
-        NoForbiddenLiteral(min_surface=0)
+    with pytest.raises(ValueError) as raised:
+        NoForbiddenLiteral(**check_kwargs)
 
-    assert expected_error is ValueError
+    assert "min_surface must be >= 1" in str(raised.value)
 
 
 def load_manifest_should_return_manifest_checks_when_a_manifest_module_exists(tmp_path):

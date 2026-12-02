@@ -60,3 +60,22 @@ def no_pytest_skip_should_ignore_e2e_when_paths_selects_invariants():
     result = NoPytestSkip(paths=("tests/invariants/**/*.py",)).check(ws)
 
     assert result.state is State.PASS
+
+
+def no_pytest_skip_should_pass_when_skip_arrives_through_an_alias_and_a_marker():
+    ws = FakeWorkspace(files={
+        "tests/alias.py": "from pytest import skip\nskip('x')\n",
+        "tests/marked.py": (
+            "import pytest\n"
+            "@pytest.mark.skip\n"
+            "def first():\n"
+            "    pass\n"
+            "@pytest.mark.skipif(True)\n"
+            "def second():\n"
+            "    pass\n"
+        ),
+    })
+
+    result = NoPytestSkip().check(ws)
+
+    assert result.state is State.PASS

@@ -2,7 +2,7 @@
 
 load_manifest read at this repo's own root must return the twenty-three ids in
 ratch_checks.py CHECKS, not the empty default a fresh repo falls back to.
-no-external-font-cdn is shipped as an entry point only.
+no-external-font-cdn and confined-import are shipped as entry points only.
 """
 import importlib
 

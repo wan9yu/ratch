@@ -1,5 +1,4 @@
 """catalog-size eye."""
-from ratch.check import Plant
 from ratch.result import MeasuredValue, MState, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -61,11 +60,8 @@ class CatalogSize:
         )
 
     def plants(self, ws):
-        yield Plant(
-            label="empty-catalog",
-            planted_ws=FakeWorkspace(files={"a.py": "x = 1\n"}, plugin_classes={}),
-            expected=(self.id, "catalog", "0"),
-        )
+        # An eye emits no findings, so it has no bite contract.
+        return iter(())
 
     def fixture(self, kit):
         return FakeWorkspace(

@@ -69,8 +69,9 @@ NoAutocloseKeywords = importlib.import_module(
     "ratch.checks.autoclose"
 ).NoAutocloseKeywords
 
-# no-external-font-cdn is an entry point but omitted here: this repo has
-# no html/css/js, so the tooth would be VACUOUS (exit 2).
+# Two entry points stay out of this manifest: no-external-font-cdn would be
+# NOT_APPLICABLE (exit 0) in a repo with no html/css/js, and confined-import
+# with no names is VACUOUS (exit 2).
 CHECKS = [
     NoForbiddenLiteral(patterns=("cl[a]ude",)),
     NoFirstPerson(),

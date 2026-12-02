@@ -63,12 +63,12 @@ def resolve_plugin_should_return_the_class_when_spec_is_module_colon_name():
 
 
 def resolve_plugin_should_raise_when_spec_has_no_colon():
-    expected_error = ValueError
+    spec = "ratch.checks.forbidden_literal"
 
-    with pytest.raises(expected_error):
-        resolve_plugin("ratch.checks.forbidden_literal")
+    with pytest.raises(ValueError) as raised:
+        resolve_plugin(spec)
 
-    assert expected_error is ValueError
+    assert "expected module:Class" in str(raised.value)
 
 
 def iter_ratch_check_ids_should_match_the_manifest_when_a_manifest_exists(tmp_path):

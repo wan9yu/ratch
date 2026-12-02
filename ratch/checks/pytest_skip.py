@@ -39,7 +39,9 @@ class NoPytestSkip:
 
     Not this:
         Not a ban on pytest.fail. Not a ban on e2e environment skips;
-        narrow with paths=.
+        narrow with paths=. Not a report of an aliased import such as
+        from pytest import skip then skip(), nor of
+        @pytest.mark.skip or @pytest.mark.skipif.
     """
 
     id = "no-pytest-skip"

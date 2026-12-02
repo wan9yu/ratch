@@ -45,7 +45,7 @@ class _ToothlessCheck:
 def assert_bites_should_raise_when_check_lacks_teeth():
     toothless = _ToothlessCheck()
 
-    with pytest.raises(AssertionError):
+    with pytest.raises(AssertionError) as raised:
         assert_bites(toothless, kit=None)
 
-    assert toothless.id == "toothless"
+    assert "toothless: plant 'boom' did not FAIL" in str(raised.value)

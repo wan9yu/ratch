@@ -3,7 +3,6 @@ import os
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
-from ratch.check import Plant
 from ratch.result import MeasuredValue, MState, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -299,11 +298,8 @@ class CommitHeatmap:
         )
 
     def plants(self, ws):
-        yield Plant(
-            label="empty-log",
-            planted_ws=FakeWorkspace(files={"a.py": "x = 1\n"}, git_log_text=""),
-            expected=(self.id, "git_log", "0"),
-        )
+        # An eye emits no findings, so it has no bite contract.
+        return iter(())
 
     def fixture(self, kit):
         return FakeWorkspace(

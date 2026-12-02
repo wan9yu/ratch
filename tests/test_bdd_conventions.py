@@ -185,6 +185,49 @@ def bdd_test_conventions_should_pass_when_a_multiline_expression_holds_a_blank_l
     assert result.state is State.PASS
 
 
+def bdd_test_conventions_should_pass_when_a_multiline_signature_holds_a_blank_line():
+    src = (
+        "def foo_should_bar_when_baz(\n"
+        "    first,\n"
+        "\n"
+        "    second,\n"
+        "):\n"
+        "    x = 1\n"
+        "\n"
+        "    y = 2\n"
+        "\n"
+        "    assert x\n"
+    )
+
+    result = BddTestConventions().check(
+        FakeWorkspace(files={"tests/t.py": src}),
+    )
+
+    assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_pass_when_an_async_signature_breaks_after_async():
+    src = (
+        "async \\\n"
+        "def foo_should_bar_when_baz(\n"
+        "    first,\n"
+        "\n"
+        "    second,\n"
+        "):\n"
+        "    x = 1\n"
+        "\n"
+        "    y = 2\n"
+        "\n"
+        "    assert x\n"
+    )
+
+    result = BddTestConventions().check(
+        FakeWorkspace(files={"tests/t.py": src}),
+    )
+
+    assert result.state is State.PASS
+
+
 def bdd_test_conventions_should_ignore_helpers_when_prefix_is_test_():
     src = (
         "def make_toml():\n    return 1\n"

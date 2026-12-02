@@ -11,6 +11,13 @@ forbid subprocess/reflective checks). Because: purity lives in the
 fixture (the FakeWorkspace twin), not in the check signature —
 mirroring the corpus's injected-Clock discipline, so a subprocess/
 behavioral check can exist while its self-tests stay deterministic.
+
+Counters skipped_n and unparseable_n are plain increments with no lock.
+The runner shares one Workspace across its thread pool, so an increment
+can be lost; a lost increment undercounts a report and can never move a
+positive count back to zero. That is an intentional tradeoff, not a
+correctness hole: the runner only asks whether unparseable_n is above
+zero.
 """
 
 import ast as _ast
