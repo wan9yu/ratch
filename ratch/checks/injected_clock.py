@@ -185,26 +185,67 @@ class InjectedClock:
     """Confine raw time reads when a Clock type exists.
 
     Rule:
-        Default: if any tracked *.py defines class Clock, other modules
-        must not call bound stdlib time.time / sleep or datetime.now /
-        today except clock_path. Import aliases and from-imports count.
-        clock.sleep / SYSTEM_CLOCK.monotonic are the wait/time seam,
-        not a leak. extra_time_attrs= / extra_dt_attrs= extend the Call
-        sets (strftime is time-module only). from datetime import date
-        is bound, so date.today() is a default leak. clock_paths= arms
-        only when those files exist; paths= then limits which modules
-        are confined. This repo uses the default (no Clock type → PASS).
+        Default reads, per module. time: time, time_ns, monotonic,
+        monotonic_ns, perf_counter, perf_counter_ns, process_time,
+        process_time_ns, thread_time, thread_time_ns, clock_gettime,
+        clock_gettime_ns, sleep, ctime, gmtime, localtime, asctime,
+        strftime. asyncio: sleep. datetime: now, utcnow, today.
+        A call on one of them is a finding anchored module.attribute
+        with its source line; every hit is reported once, ordered by
+        source position. A bare attribute read, such as an assignment
+        or a default argument, is a finding too; a store such as
+        time.time = fake is not.
+        Bindings come from absolute imports only: aliases and
+        from-imports count, relative and star imports do not, an
+        unaliased import a.b binds the name a to module a, and an
+        aliased one keeps the whole dotted path. Imports under an if
+        TYPE_CHECKING guard do not run, while an else branch still
+        counts. from datetime import date or datetime binds
+        date.today() and datetime.now(); datetime.datetime.now()
+        resolves only when the receiver module is exactly datetime.
+        clock.sleep and SYSTEM_CLOCK.monotonic are the seam, not a
+        leak.
+        Arity: strftime reads the clock only with one positional
+        argument, no star argument and no keywords; ctime, gmtime,
+        localtime and asctime only with no arguments and no keywords;
+        a bare read of any of the five is still a finding. time.sleep
+        and asyncio.sleep with a single argument holding a literal
+        numeric zero (0, 0.0, a signed zero, positional or the sole
+        keyword) yield execution instead of reading a clock; False,
+        0j and a second argument stay reads.
+        extra_time_attrs= / extra_dt_attrs= take "module.name" specs
+        and union into the module before the last dot; a spec with no
+        dot lands in time, or in datetime for extra_dt_attrs=.
+        Defaults are never replaced.
+        Arming: clock_paths=None arms on any tracked *.py defining
+        class Clock; clock_paths= arms on any listed path that exists
+        and skips that class scan. clock_path (clock.py by default)
+        and every clock_paths entry exempt a file by exact path or by
+        a "/" prefixed suffix. paths= limits which modules are
+        examined, and examined_n below min_surface is VACUOUS. An
+        unarmed check reports PASS when the tree has a parseable
+        module, and VACUOUS with zero examined modules under
+        require_armed=True; an unparseable *.py is forwarded either
+        way, so the runner still fails the gate.
 
     Why:
         Tests and production must share one clock; a raw now() call
         makes time uninjectable.
 
     Proven in:
-        AST Call scan after resolving time/datetime bindings.
+        AST scan over resolved time, asyncio and datetime imports,
+        matching calls and attribute reads in source order.
 
     Not this:
         Not a ban on datetime.timedelta. Not a ban on Clock.sleep.
-        Not a requirement to invent a Clock where none exists.
+        Not a requirement to invent a Clock where none exists. Not a
+        report of np.datetime64("now"), pd.Timestamp.now(),
+        loop.time(), getattr(time, "time")(), __import__("time"),
+        datetime.date(2020, 1, 1).today(), or an unaliased dotted call
+        such as import a.b then a.b.sleep(). Not a report of
+        clock_settime, mktime, or another monotonic-based function
+        with variadic arity. Not a report of a bare name read such as
+        read = time after from time import time.
     """
 
     id = "injected-clock"

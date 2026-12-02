@@ -48,6 +48,8 @@ def injected_clock_should_be_vacuous_when_required_seam_is_absent():
 
     assert state is State.VACUOUS
 
+    assert report.results["injected-clock"].examined_n == 0
+
     assert report.exit_code == 2
 
 
@@ -244,10 +246,13 @@ def injected_clock_should_pass_when_sleep_is_zero():
         "import asyncio\n"
         "import time\n"
         "time.sleep(0)\n"
+        "time.sleep(+0)\n"
+        "time.sleep(seconds=0)\n"
         "time.sleep(-0.0)\n"
         "async def wait():\n"
         "    await asyncio.sleep(0.0)\n"
         "    await asyncio.sleep(delay=0)\n"
+        "    await asyncio.sleep(seconds=0)\n"
     )
 
     result = InjectedClock().check(ws)
@@ -317,14 +322,47 @@ def injected_clock_should_fail_when_clock_paths_omits_the_directory_prefix():
     assert result.examined_n == 1
 
 
+def injected_clock_should_fail_when_clock_paths_arms_without_a_clock_type():
+    ws = FakeWorkspace(files={
+        "pkg/clock.py": "value = 1\n",
+        "pkg/app.py": "import time\nnow = time.time()\n",
+    })
+
+    result = InjectedClock(clock_paths=("pkg/clock.py",)).check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "time.time"
+
+
+def injected_clock_should_pass_when_paths_excludes_the_reading_module():
+    ws = FakeWorkspace(files={
+        "pkg/clock.py": "value = 1\n",
+        "pkg/app.py": "value = 1\n",
+        "other/leak.py": "import time\nnow = time.time()\n",
+    })
+
+    result = InjectedClock(
+        clock_paths=("pkg/clock.py",), paths=("pkg/**/*.py",),
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+    assert result.examined_n == 1
+
+
 @pytest.mark.parametrize(
     ("source", "anchor"),
     [
         ("import time\nnow = time.time()\n", "time.time"),
         ("import time\nnow = time.time_ns()\n", "time.time_ns"),
+        ("import time\nnow = time.monotonic()\n", "time.monotonic"),
         ("import time\nnow = time.monotonic_ns()\n", "time.monotonic_ns"),
+        ("import time\nnow = time.perf_counter()\n", "time.perf_counter"),
         ("import time\nnow = time.perf_counter_ns()\n", "time.perf_counter_ns"),
+        ("import time\nnow = time.process_time()\n", "time.process_time"),
         ("import time\nnow = time.process_time_ns()\n", "time.process_time_ns"),
+        ("import time\nnow = time.thread_time()\n", "time.thread_time"),
         ("import time\nnow = time.thread_time_ns()\n", "time.thread_time_ns"),
         ("import time\nnow = time.clock_gettime(0)\n", "time.clock_gettime"),
         ("import time\nnow = time.clock_gettime_ns(0)\n",
@@ -364,6 +402,8 @@ def injected_clock_should_fail_when_clock_paths_omits_the_directory_prefix():
         ("from datetime import date\ntoday = date.today()\n",
          "datetime.today"),
         ("import datetime\nnow = datetime.datetime.now()\n", "datetime.now"),
+        ("import datetime\nnow = datetime.datetime.utcnow()\n",
+         "datetime.utcnow"),
         ("import datetime as dt\nnow = dt.datetime.now()\n", "datetime.now"),
     ],
 )
@@ -403,6 +443,88 @@ def injected_clock_should_pass_when_the_call_target_is_not_a_default_read(source
     result = InjectedClock().check(ws)
 
     assert result.state is State.PASS
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'import numpy as np\nstamp = np.datetime64("now")\n',
+        "import pandas as pd\nstamp = pd.Timestamp.now()\n",
+        "import asyncio\nloop = asyncio.new_event_loop()\nloop.time()\n",
+        'import time\nread = getattr(time, "time")\nnow = read()\n',
+        'now = __import__("time").time()\n',
+        "import datetime\nday = datetime.date(2020, 1, 1)\nday.today()\n",
+        "import datetime\nstamp = datetime.timedelta(0)\n",
+        "import asyncio.tasks\nasyncio.tasks.sleep(1)\n",
+        "from time import *\nnow = monotonic()\n",
+        "from time import time\nread = time\n",
+        "import time\ntime.clock_settime(0, 0)\n",
+        "import time\nstamp = time.mktime(tuple())\n",
+    ],
+)
+def injected_clock_should_pass_when_the_escape_form_stays_out_of_scope(source):
+    ws = _armed(source)
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.PASS
+
+
+def injected_clock_should_fail_when_an_unaliased_dotted_import_binds_its_first_segment():
+    ws = _armed("import asyncio.tasks\nasyncio.sleep(1)\n")
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "asyncio.sleep"
+
+
+def injected_clock_should_pass_when_clock_paths_disables_the_class_scan():
+    ws = FakeWorkspace(files={
+        "other/seam.py": "class Clock:\n    pass\n",
+        "app.py": "import time\nnow = time.time()\n",
+    })
+
+    result = InjectedClock(clock_paths=("pkg/clock.py",)).check(ws)
+
+    assert result.state is State.PASS
+
+
+def injected_clock_should_pass_when_a_configured_clock_path_exempts_the_seam_file():
+    ws = FakeWorkspace(files={
+        "seam.py": (
+            "import time\n"
+            "class Clock:\n"
+            "    pass\n"
+            "time.sleep(1)\n"
+        ),
+        "app.py": "value = 1\n",
+    })
+
+    result = InjectedClock(clock_path="seam.py").check(ws)
+
+    assert result.state is State.PASS
+
+    assert result.examined_n == 1
+
+
+def injected_clock_should_pass_when_the_clock_path_suffix_exempts_the_seam_file():
+    ws = FakeWorkspace(files={
+        "svc/clock.py": (
+            "import time\n"
+            "class Clock:\n"
+            "    pass\n"
+            "time.sleep(1)\n"
+        ),
+        "svc/app.py": "value = 1\n",
+    })
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.PASS
+
+    assert result.examined_n == 1
 
 
 def injected_clock_should_report_every_hit_when_a_file_reads_several_clocks():
@@ -458,6 +580,27 @@ def injected_clock_should_fail_when_a_gated_clock_is_captured_without_a_call():
     assert result.state is State.FAIL
 
     assert result.findings[0].anchor == "time.localtime"
+
+
+@pytest.mark.parametrize(
+    ("source", "anchor"),
+    [
+        ("import time\nfn = time.strftime\n", "time.strftime"),
+        ("import time\nfn = time.ctime\n", "time.ctime"),
+        ("import time\nfn = time.gmtime\n", "time.gmtime"),
+        ("import time\nfn = time.asctime\n", "time.asctime"),
+    ],
+)
+def injected_clock_should_fail_when_a_gated_read_is_captured_without_a_call(
+    source, anchor
+):
+    ws = _armed(source)
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == anchor
 
 
 def injected_clock_should_pass_when_a_clock_attribute_is_reassigned():
@@ -566,6 +709,19 @@ def injected_clock_should_fail_when_a_dotted_extra_spec_keeps_the_whole_module_p
     assert result.state is State.FAIL
 
     assert result.findings[0].anchor == "os.path.getmtime"
+
+
+def injected_clock_should_be_vacuous_when_examined_modules_stay_below_min_surface():
+    ws = FakeWorkspace(files={
+        "clock.py": "class Clock:\n    pass\n",
+        "app.py": "value = 1\n",
+    })
+
+    result = InjectedClock(min_surface=2).check(ws)
+
+    assert result.state is State.VACUOUS
+
+    assert result.examined_n == 1
 
 
 def injected_clock_should_fail_when_a_dotless_dt_extra_spec_matches_a_datetime_call():

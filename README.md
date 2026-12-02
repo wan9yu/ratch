@@ -50,7 +50,8 @@ and CI install, run pytest, then `ratch check --compact`.
 - `doc-counts-match-ssot` — README `catalog_n` equals `discover()` (meta)
 - `docs-equal-fresh-render` — the generated region matches a live render (meta)
 - `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` parent walks
-- `injected-clock` — bound stdlib time/datetime calls only if a Clock type exists; `extra_time_attrs=` / `extra_dt_attrs=`
+- `injected-clock` — raw `time` / `asyncio` / `datetime` reads outside the seam, called or captured; `strftime` and the argument-free conversions are arity gated, a literal-zero sleep yields instead of reading; `extra_time_attrs=` / `extra_dt_attrs=`;
+  `clock_path` / `clock_paths=` exempt by exact path or directory suffix, `clock_paths=` arms on an existing file without a Clock type, `require_armed=` turns an absent seam VACUOUS
 - `confined-import` — listed imports stay in `allow_paths=`; empty `names=` is VACUOUS
 - `doc-cli-examples-valid` — documented ratch commands parse
 - `no-autoclose-keywords-in-commits` — commit messages that would auto-close issues

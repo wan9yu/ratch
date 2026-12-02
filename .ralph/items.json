@@ -147,7 +147,7 @@
         "Post audit: launch the reviewer subagent with the staged diff and ask whether any docstring claim is not backed by a test, then fix and re-run both gates.",
         "Set passes to true, append the progress entry with the audit verdict, and commit."
       ],
-      "passes": false,
+      "passes": true,
       "regression_notes": ""
     }
   ]

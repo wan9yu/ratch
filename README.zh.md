@@ -52,7 +52,8 @@ python -m ratch describe no-forbidden-literal
 - `doc-counts-match-ssot` — README 的 `catalog_n` 等于 `discover()`（meta）
 - `docs-equal-fresh-render` — 生成区等于现场渲染（meta）
 - `tests-repo-root-ssot` — 测试共用一个 ROOT，不自己 walk `__file__` 父目录
-- `injected-clock` — 有 Clock 类型时禁止绑定后的 stdlib time/datetime 调用；`extra_time_attrs=` / `extra_dt_attrs=`
+- `injected-clock` — 接缝之外的 `time` / `asyncio` / `datetime` 读取，调用与裸引用都算；`strftime` 和无参转换按参数个数判定，字面零 sleep 是让出执行而非读取；`extra_time_attrs=` / `extra_dt_attrs=`；
+  `clock_path` / `clock_paths=` 按完整路径或目录后缀豁免，`clock_paths=` 只要有文件即启用，无需 Clock 类型，`require_armed=` 让缺失的接缝变成 VACUOUS
 - `confined-import` — 列出的 import 只许在 `allow_paths=`；空 `names=` 为 VACUOUS
 - `doc-cli-examples-valid` — 文档里的 ratch 命令能被 argparse 解析
 - `no-autoclose-keywords-in-commits` — 提交说明不会误关 issue
