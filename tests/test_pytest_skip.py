@@ -45,11 +45,10 @@ def no_pytest_skip_should_bite_its_plants_when_checked_against_its_own_fixture(t
 def no_pytest_skip_should_be_discoverable_when_registered_as_an_entry_point():
     from ratch.registry import discover
 
-    found = discover().get('no-pytest-skip')
+    actual_plugin = discover().get('no-pytest-skip')
 
-    expected = NoPytestSkip
-
-    assert found is expected
+    expected_plugin = NoPytestSkip
+    assert actual_plugin is expected_plugin
 
 
 def no_pytest_skip_should_ignore_e2e_when_paths_selects_invariants():

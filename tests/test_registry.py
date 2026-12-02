@@ -7,28 +7,27 @@ from ratch.registry import discover, load_manifest
 def discover_should_resolve_no_forbidden_literal_when_the_package_is_installed():
     loaded = discover()
 
-    found = loaded['no-forbidden-literal']
+    actual_plugin = loaded['no-forbidden-literal']
 
-    expected = NoForbiddenLiteral
-
-    assert found is expected
+    expected_plugin = NoForbiddenLiteral
+    assert actual_plugin is expected_plugin
 
 
 def load_manifest_should_return_no_checks_when_no_manifest_exists(tmp_path):
     checks = load_manifest(tmp_path)
 
-    found = len(checks)
+    actual_count = len(checks)
 
-    assert found == 0
+    assert actual_count == 0
 
 
 def no_forbidden_literal_should_raise_when_min_surface_is_zero():
-    expected = ValueError
+    expected_error = ValueError
 
-    with pytest.raises(expected):
+    with pytest.raises(expected_error):
         NoForbiddenLiteral(min_surface=0)
 
-    assert expected is ValueError
+    assert expected_error is ValueError
 
 
 def load_manifest_should_return_manifest_checks_when_a_manifest_module_exists(tmp_path):

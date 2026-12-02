@@ -146,8 +146,7 @@ def no_first_person_should_bite_every_plant_when_checked_against_its_own_fixture
 def no_first_person_should_be_discoverable_when_registered_as_an_entry_point():
     from ratch.registry import discover
 
-    found = discover().get('no-first-person')
+    actual_plugin = discover().get('no-first-person')
 
-    expected = NoFirstPerson
-
-    assert found is expected
+    expected_plugin = NoFirstPerson
+    assert actual_plugin is expected_plugin

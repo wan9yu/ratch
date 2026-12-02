@@ -13,13 +13,12 @@ def run_exit_code_should_return_fail_code_when_fail_and_vacuous_both_present():
 
 
 def run_exit_code_should_return_zero_when_results_are_empty():
-    code = run_exit_code([])
+    results = []
 
-    found = code
+    actual_code = run_exit_code(results)
 
-    expected = 0
-
-    assert found == expected
+    expected_code = 0
+    assert actual_code == expected_code
 
 
 def run_exit_code_should_return_error_code_when_an_error_is_present():

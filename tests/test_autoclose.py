@@ -12,21 +12,19 @@ NoAutocloseKeywords = importlib.import_module(
 def no_autoclose_keywords_should_fail_when_a_commit_closes_an_issue():
     ws = FakeWorkspace(files={'a.py': 'x = 1\n'}, git_log_text='Fixes #12\n\x1e')
 
-    found = NoAutocloseKeywords().check(ws).state
+    actual_state = NoAutocloseKeywords().check(ws).state
 
-    expected = State.FAIL
-
-    assert found is expected
+    expected_state = State.FAIL
+    assert actual_state is expected_state
 
 
 def no_autoclose_keywords_should_pass_when_messages_are_plain():
     ws = FakeWorkspace(files={'a.py': 'x = 1\n'}, git_log_text='tighten the parser\n\x1e')
 
-    found = NoAutocloseKeywords().check(ws).state
+    actual_state = NoAutocloseKeywords().check(ws).state
 
-    expected = State.PASS
-
-    assert found is expected
+    expected_state = State.PASS
+    assert actual_state is expected_state
 
 
 def no_autoclose_keywords_should_bite_its_plants_when_checked_against_its_own_fixture(tmp_path):

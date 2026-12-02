@@ -54,32 +54,30 @@ def _collect(cwd, extra_args=(), env=None):
 
 
 def resolve_plugin_should_return_the_class_when_spec_is_module_colon_name():
-    cls = resolve_plugin('ratch.checks.forbidden_literal:NoForbiddenLiteral')
+    spec = 'ratch.checks.forbidden_literal:NoForbiddenLiteral'
 
-    found = cls
+    actual_class = resolve_plugin(spec)
 
-    expected = NoForbiddenLiteral
-
-    assert found is expected
+    expected_class = NoForbiddenLiteral
+    assert actual_class is expected_class
 
 
 def resolve_plugin_should_raise_when_spec_has_no_colon():
-    expected = ValueError
+    expected_error = ValueError
 
-    with pytest.raises(expected):
+    with pytest.raises(expected_error):
         resolve_plugin("ratch.checks.forbidden_literal")
 
-    assert expected is ValueError
+    assert expected_error is ValueError
 
 
 def iter_ratch_check_ids_should_match_the_manifest_when_a_manifest_exists(tmp_path):
     (tmp_path / 'ratch_checks.py').write_text(_ONE_CHECK, encoding='utf-8')
 
-    found = iter_ratch_check_ids(tmp_path)
+    actual_ids = iter_ratch_check_ids(tmp_path)
 
-    expected = ['no-forbidden-literal']
-
-    assert found == expected
+    expected_ids = ['no-forbidden-literal']
+    assert actual_ids == expected_ids
 
 
 def pytest_ratch_should_collect_manifest_ids_when_flag_is_on(tmp_path):
@@ -110,7 +108,6 @@ def pytest_ratch_plugin_should_collect_dotted_path_when_flag_is_set(tmp_path):
     (plugin / "trivial_ratch_plugin.py").write_text(_TRIVIAL_PLUGIN, encoding="utf-8")
     env = dict(os.environ)
     env["PYTHONPATH"] = str(plugin) + os.pathsep + env.get("PYTHONPATH", "")
-
     proc = _collect(
         repo,
         extra_args=("--ratch", "--ratch-plugin=trivial_ratch_plugin:TrivialCheck"),

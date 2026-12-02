@@ -9,31 +9,32 @@ from ratch.testing import FakeWorkspace
 def derive_state_should_be_fail_when_findings_present_below_min_surface():
     finding = Finding(rule_id="r", path="p", anchor="a")
 
-    state = derive_state(State.PASS, examined_n=0, unparseable_n=0,
-                          tolerates_unparseable=True, findings=[finding],
-                          min_surface=5, has_unexpired_waiver=False)
+    actual_state = derive_state(State.PASS, examined_n=0, unparseable_n=0,
+                                tolerates_unparseable=True, findings=[finding],
+                                min_surface=5, has_unexpired_waiver=False)
 
-    assert state is State.FAIL
+    assert actual_state is State.FAIL
 
 
 def derive_state_should_be_vacuous_when_below_min_surface_and_no_findings():
-    state = derive_state(State.PASS, examined_n=1, unparseable_n=0,
-                          tolerates_unparseable=True, findings=[],
-                          min_surface=5, has_unexpired_waiver=False)
+    actual_state = derive_state(State.PASS, examined_n=1, unparseable_n=0,
+                                tolerates_unparseable=True, findings=[],
+                                min_surface=5, has_unexpired_waiver=False)
 
-    expected = State.VACUOUS
+    expected_state = State.VACUOUS
 
-    assert state is expected
+    assert actual_state is expected_state
 
 
 def derive_state_should_be_not_applicable_when_nothing_addressable_and_waiver_unexpired():
-    state = derive_state(State.PASS, examined_n=0, unparseable_n=0,
-                          tolerates_unparseable=True, findings=[],
-                          min_surface=1, has_unexpired_waiver=True, skipped_n=0)
+    actual_state = derive_state(State.PASS, examined_n=0, unparseable_n=0,
+                                tolerates_unparseable=True, findings=[],
+                                min_surface=1, has_unexpired_waiver=True,
+                                skipped_n=0)
 
-    expected = State.NOT_APPLICABLE
+    expected_state = State.NOT_APPLICABLE
 
-    assert state is expected
+    assert actual_state is expected_state
 
 
 class _StubCheck:
@@ -106,17 +107,17 @@ def runner_should_mark_error_and_keep_running_other_checks_when_a_check_raises()
 
 
 def runner_should_size_workers_to_the_value_when_jobs_is_an_int():
-    workers = _worker_count(3)
+    actual_workers = _worker_count(3)
 
-    expected = 3
+    expected_workers = 3
 
-    assert workers == expected
+    assert actual_workers == expected_workers
 
 
 def runner_should_size_workers_to_cpu_minus_two_when_jobs_is_auto():
     with mock.patch("ratch.runner.os.cpu_count", return_value=8):
-        workers = _worker_count("auto")
+        actual_workers = _worker_count("auto")
 
-    expected = 6
+    expected_workers = 6
 
-    assert workers == expected
+    assert actual_workers == expected_workers

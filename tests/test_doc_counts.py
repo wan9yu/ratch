@@ -47,11 +47,11 @@ def doc_counts_should_pass_when_catalog_n_matches_discover():
 
 
 def render_checks_region_should_equal_discover_n_when_called():
-    found = render_checks_region()
+    actual_region = render_checks_region()
 
-    expected = f'catalog_n={len(discover())}\n'
+    expected_region = f'catalog_n={len(discover())}\n'
 
-    assert found == expected
+    assert actual_region == expected_region
 
 
 def doc_counts_should_bite_its_plants_when_checked_against_its_own_fixture(tmp_path):

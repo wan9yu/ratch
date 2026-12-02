@@ -84,7 +84,6 @@ def the_repository_should_carry_no_forbidden_literal_when_every_tracked_file_is_
 
 def the_ci_workflow_should_deep_checkout_and_run_both_gates_when_read_from_disk():
     import importlib
-
     root = importlib.import_module("tests.repo_root").ROOT
 
     workflow = (root / ".github" / "workflows" / "ci.yml").read_text()

@@ -29,11 +29,10 @@ def tests_repo_root_ssot_should_fail_when_a_test_indexes_file_parents():
 def tests_repo_root_ssot_should_pass_when_tests_import_the_helper():
     ws = FakeWorkspace(files={'tests/repo_root.py': 'ROOT = 1\n', 'tests/t.py': 'from tests.repo_root import ROOT\n'})
 
-    found = RepoRootSSot().check(ws).state
+    actual_state = RepoRootSSot().check(ws).state
 
-    expected = State.PASS
-
-    assert found is expected
+    expected_state = State.PASS
+    assert actual_state is expected_state
 
 
 def tests_repo_root_ssot_should_bite_its_plants_when_checked_against_its_own_fixture(tmp_path):

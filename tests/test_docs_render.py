@@ -14,13 +14,13 @@ _END = "<!-- ratch:generated:checks:end -->"
 
 
 def docs_equal_fresh_render_should_be_vacuous_when_readme_is_absent():
-    result = DocsEqualFreshRender().check(FakeWorkspace(files={'a.py': 'x = 1\n'}))
+    ws = FakeWorkspace(files={'a.py': 'x = 1\n'})
 
-    found = result.state
+    result = DocsEqualFreshRender().check(ws)
 
-    expected = State.VACUOUS
-
-    assert found is expected
+    actual_state = result.state
+    expected_state = State.VACUOUS
+    assert actual_state is expected_state
 
 
 def docs_equal_fresh_render_should_fail_when_the_region_is_stale():

@@ -16,11 +16,11 @@ def loc_cap_should_fail_when_a_python_file_exceeds_the_ceiling():
 
 
 def loc_cap_should_pass_when_files_are_under_the_ceiling():
-    found = LocCap().check(FakeWorkspace(files={'a.py': 'x = 1\n'})).state
+    actual_state = LocCap().check(FakeWorkspace(files={'a.py': 'x = 1\n'})).state
 
-    expected = State.PASS
+    expected_state = State.PASS
 
-    assert found is expected
+    assert actual_state is expected_state
 
 
 def loc_cap_should_bite_its_plants_when_checked_against_its_own_fixture(tmp_path):

@@ -112,8 +112,7 @@ def plugin_registry_should_bite_its_plants_when_checked_against_its_own_fixture(
 def plugin_registry_should_be_discoverable_when_registered_as_an_entry_point():
     from ratch.registry import discover
 
-    found = discover().get('plugin-registry')
+    actual_plugin = discover().get('plugin-registry')
 
-    expected = PluginRegistry
-
-    assert found is expected
+    expected_plugin = PluginRegistry
+    assert actual_plugin is expected_plugin

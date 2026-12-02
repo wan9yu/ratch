@@ -38,7 +38,7 @@ python -m ratch describe no-forbidden-literal
 - `no-pytest-skip` — skip 掉却显示绿灯的测试；e2e 用 `paths=` 收窄
 - `no-hash-named-test` — 文件名带一段随后没人认得的十六进制
 - `todo-has-issue-ref` — 没有 issue 引用的欠债标记
-- `bdd-test-conventions` — 测试名读成一句话；`prefix=` / `blank_blocks=` / `forbid_comment_labels=`
+- `bdd-test-conventions` — 测试名读成一句话；正文恰好两个空行，分成 given / when / then 三段；`prefix=` / `blank_blocks=` / `forbid_comment_labels=`
 - `no-circular-import` — 只有一种 import 顺序能装上的包
 - `no-reassurance-words` — 让读者停止核对的安抚腔
 - `loc-cap` — Python 模块超过 1000 行

@@ -69,13 +69,10 @@ def main_should_list_discovered_plugins_when_invoked_with_list(
 
 def main_should_describe_a_plugin_when_the_id_is_known(monkeypatch, capsys):
     import ratch.cli as cli_mod
-
     niced = []
     monkeypatch.setattr(os, "nice", lambda n: niced.append(n))
-
     def boom(*_a, **_k):
         raise AssertionError("Workspace")
-
     monkeypatch.setattr(cli_mod, "Workspace", boom)
 
     code = main(["describe", "no-forbidden-literal"])

@@ -29,61 +29,56 @@ def _ws(log=_LOG):
 
 
 def parse_log_should_read_insert_and_delete_counts_when_numstat_line_is_plain():
-    commits = _parse_log('\x1e1700000000\n12\t3\tratch/cli.py\n')
+    log = '\x1e1700000000\n12\t3\tratch/cli.py\n'
 
-    found = commits
+    actual_commits = _parse_log(log)
 
-    expected = [(1700000000, [('ratch/cli.py', 12, 3)])]
-
-    assert found == expected
+    expected_commits = [(1700000000, [('ratch/cli.py', 12, 3)])]
+    assert actual_commits == expected_commits
 
 
 def parse_log_should_keep_the_path_when_the_entry_is_binary():
-    commits = _parse_log('\x1e1700000000\n-\t-\tbin.dat\n')
+    log = '\x1e1700000000\n-\t-\tbin.dat\n'
 
-    found = commits
+    actual_commits = _parse_log(log)
 
-    expected = [(1700000000, [('bin.dat', None, None)])]
-
-    assert found == expected
+    expected_commits = [(1700000000, [('bin.dat', None, None)])]
+    assert actual_commits == expected_commits
 
 
 def parse_log_should_keep_a_touch_when_net_is_zero():
-    commits = _parse_log('\x1e1700000000\n5\t5\ta.py\n')
+    log = '\x1e1700000000\n5\t5\ta.py\n'
 
-    found = commits
+    actual_commits = _parse_log(log)
 
-    expected = [(1700000000, [('a.py', 5, 5)])]
-
-    assert found == expected
+    expected_commits = [(1700000000, [('a.py', 5, 5)])]
+    assert actual_commits == expected_commits
 
 
 def parse_log_should_keep_the_new_path_when_the_entry_is_a_rename():
-    commits = _parse_log('\x1e1700000000\n10\t0\told.py => new.py\n')
+    log = '\x1e1700000000\n10\t0\told.py => new.py\n'
 
-    found = commits
+    actual_commits = _parse_log(log)
 
-    expected = [(1700000000, [('new.py', 10, 0)])]
-
-    assert found == expected
+    expected_commits = [(1700000000, [('new.py', 10, 0)])]
+    assert actual_commits == expected_commits
 
 
 def parse_log_should_keep_the_new_path_when_the_entry_is_a_brace_rename():
-    commits = _parse_log('\x1e1700000000\n8\t1\tdir/{a.py => b.py}\n')
+    log = '\x1e1700000000\n8\t1\tdir/{a.py => b.py}\n'
 
-    found = commits
+    actual_commits = _parse_log(log)
 
-    expected = [(1700000000, [('dir/b.py', 8, 1)])]
-
-    assert found == expected
+    expected_commits = [(1700000000, [('dir/b.py', 8, 1)])]
+    assert actual_commits == expected_commits
 
 
 def growth_char_should_be_blank_when_net_is_zero():
-    found = _growth_char(0)
+    actual_char = _growth_char(0)
 
-    expected = ' '
+    expected_char = ' '
 
-    assert found == expected
+    assert actual_char == expected_char
 
 
 def growth_char_should_use_a_positive_glyph_when_net_grows():
@@ -120,23 +115,23 @@ def commit_heatmap_should_group_files_under_their_top_directory_when_rendering()
 
 
 def commit_heatmap_should_be_vacuous_when_git_log_is_empty():
-    result = CommitHeatmap().check(_ws(''))
+    ws = _ws('')
 
-    found = result.state
+    result = CommitHeatmap().check(ws)
 
-    expected = State.VACUOUS
-
-    assert found is expected
+    actual_state = result.state
+    expected_state = State.VACUOUS
+    assert actual_state is expected_state
 
 
 def runner_should_exit_zero_when_only_commit_heatmap_is_vacuous():
-    report = Runner(use_nice=False).run([CommitHeatmap()], _ws(''))
+    ws = _ws('')
 
-    found = report.exit_code
+    report = Runner(use_nice=False).run([CommitHeatmap()], ws)
 
-    expected = 0
-
-    assert found == expected
+    actual_code = report.exit_code
+    expected_code = 0
+    assert actual_code == expected_code
 
 
 def commit_heatmap_should_be_discoverable_when_registered_as_an_entry_point():

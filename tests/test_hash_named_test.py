@@ -38,8 +38,7 @@ def no_hash_named_test_should_bite_its_plants_when_checked_against_its_own_fixtu
 def no_hash_named_test_should_be_discoverable_when_registered_as_an_entry_point():
     from ratch.registry import discover
 
-    found = discover().get('no-hash-named-test')
+    actual_plugin = discover().get('no-hash-named-test')
 
-    expected = NoHashNamedTest
-
-    assert found is expected
+    expected_plugin = NoHashNamedTest
+    assert actual_plugin is expected_plugin

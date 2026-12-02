@@ -15,11 +15,10 @@ InjectedClock = importlib.import_module(
 def injected_clock_should_pass_when_no_clock_type_exists():
     ws = FakeWorkspace(files={'app.py': 'import time\nnow = time.time()\n'})
 
-    found = InjectedClock().check(ws).state
+    actual_state = InjectedClock().check(ws).state
 
-    expected = State.PASS
-
-    assert found is expected
+    expected_state = State.PASS
+    assert actual_state is expected_state
 
 
 def injected_clock_should_fail_when_unarmed_tree_has_unparseable_py():
@@ -30,10 +29,8 @@ def injected_clock_should_fail_when_unarmed_tree_has_unparseable_py():
 
     report = Runner(use_nice=False).run([InjectedClock()], ws)
 
-    state = report.results["injected-clock"].state
-
-    assert state is State.FAIL
-
+    actual_state = report.results["injected-clock"].state
+    assert actual_state is State.FAIL
     assert report.exit_code == 1
 
 
@@ -44,12 +41,9 @@ def injected_clock_should_be_vacuous_when_required_seam_is_absent():
         [InjectedClock(require_armed=True)], ws,
     )
 
-    state = report.results["injected-clock"].state
-
-    assert state is State.VACUOUS
-
+    actual_state = report.results["injected-clock"].state
+    assert actual_state is State.VACUOUS
     assert report.results["injected-clock"].examined_n == 0
-
     assert report.exit_code == 2
 
 
@@ -64,7 +58,6 @@ def injected_clock_should_fail_when_required_seam_is_absent_and_tree_has_unparse
     )
 
     assert report.results["injected-clock"].state is State.FAIL
-
     assert report.exit_code == 1
 
 
@@ -72,26 +65,22 @@ def injected_clock_should_pass_when_seam_is_absent_and_not_required():
     ws = FakeWorkspace(files={"app.py": "import time\nnow = time.time()\n"})
 
     result = InjectedClock(require_armed=False).check(ws)
-
-    assert result.state is State.PASS
-
-    assert result.examined_n == 1
-
     report = Runner(use_nice=False).run(
         [InjectedClock(require_armed=False)], ws,
     )
 
+    assert result.state is State.PASS
+    assert result.examined_n == 1
     assert report.exit_code == 0
 
 
 def injected_clock_should_fail_when_a_clock_exists_and_time_is_raw():
     ws = FakeWorkspace(files={'clock.py': 'class Clock:\n    pass\n', 'app.py': 'import time\nnow = time.time()\n'})
 
-    found = InjectedClock().check(ws).state
+    actual_state = InjectedClock().check(ws).state
 
-    expected = State.FAIL
-
-    assert found is expected
+    expected_state = State.FAIL
+    assert actual_state is expected_state
 
 
 def _armed(app):
@@ -131,11 +120,8 @@ def injected_clock_should_report_the_first_leak_when_calls_are_out_of_source_ord
     result = InjectedClock().check(ws)
 
     assert result.state is State.FAIL
-
     first = result.findings[0]
-
     assert first.line == 3
-
     assert "sleep" not in first.anchor
 
 
@@ -173,16 +159,14 @@ def injected_clock_should_fail_when_time_is_imported_under_an_alias():
 
 def injected_clock_should_fail_when_extra_time_attr_is_arrow_now():
     ws = _armed("import arrow\nstamp = arrow.now()\n")
-
-    result = InjectedClock(extra_time_attrs=("arrow.now",)).check(ws)
-
-    assert result.state is State.FAIL
-
-    assert result.findings[0].anchor == "arrow.now"
-
     plain = _armed("import arrow\nstamp = arrow.now()\n")
 
-    assert InjectedClock().check(plain).state is State.PASS
+    result = InjectedClock(extra_time_attrs=("arrow.now",)).check(ws)
+    quiet = InjectedClock().check(plain)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == "arrow.now"
+    assert quiet.state is State.PASS
 
 
 def injected_clock_should_fail_when_date_today_is_imported_from_datetime():
@@ -207,7 +191,6 @@ def injected_clock_should_fail_when_localtime_is_called_without_arguments():
     result = InjectedClock().check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "time.localtime"
 
 
@@ -217,7 +200,6 @@ def injected_clock_should_pass_when_localtime_converts_a_supplied_timestamp():
     result = InjectedClock().check(ws)
 
     assert result.state is State.PASS
-
     assert result.findings == []
 
 
@@ -227,7 +209,6 @@ def injected_clock_should_fail_when_strftime_formats_the_current_time():
     result = InjectedClock().check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "time.strftime"
 
 
@@ -237,7 +218,6 @@ def injected_clock_should_pass_when_strftime_formats_a_supplied_time():
     result = InjectedClock().check(ws)
 
     assert result.state is State.PASS
-
     assert result.findings == []
 
 
@@ -258,7 +238,6 @@ def injected_clock_should_pass_when_sleep_is_zero():
     result = InjectedClock().check(ws)
 
     assert result.state is State.PASS
-
     assert result.findings == []
 
 
@@ -268,7 +247,6 @@ def injected_clock_should_fail_when_extra_time_attr_keeps_the_default_reads():
     result = InjectedClock(extra_time_attrs=("run",)).check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "time.time"
 
 
@@ -318,7 +296,6 @@ def injected_clock_should_fail_when_clock_paths_omits_the_directory_prefix():
     result = InjectedClock(clock_paths=("clock.py",)).check(ws)
 
     assert result.state is State.FAIL
-
     assert result.examined_n == 1
 
 
@@ -331,7 +308,6 @@ def injected_clock_should_fail_when_clock_paths_arms_without_a_clock_type():
     result = InjectedClock(clock_paths=("pkg/clock.py",)).check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "time.time"
 
 
@@ -347,7 +323,6 @@ def injected_clock_should_pass_when_paths_excludes_the_reading_module():
     ).check(ws)
 
     assert result.state is State.PASS
-
     assert result.examined_n == 1
 
 
@@ -415,7 +390,6 @@ def injected_clock_should_report_the_qualified_anchor_when_a_default_read_is_cal
     result = InjectedClock().check(ws)
 
     assert result.state is State.FAIL
-
     assert anchor in {finding.anchor for finding in result.findings}
 
 
@@ -476,7 +450,6 @@ def injected_clock_should_fail_when_an_unaliased_dotted_import_binds_its_first_s
     result = InjectedClock().check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "asyncio.sleep"
 
 
@@ -505,7 +478,6 @@ def injected_clock_should_pass_when_a_configured_clock_path_exempts_the_seam_fil
     result = InjectedClock(clock_path="seam.py").check(ws)
 
     assert result.state is State.PASS
-
     assert result.examined_n == 1
 
 
@@ -523,7 +495,6 @@ def injected_clock_should_pass_when_the_clock_path_suffix_exempts_the_seam_file(
     result = InjectedClock().check(ws)
 
     assert result.state is State.PASS
-
     assert result.examined_n == 1
 
 
@@ -540,11 +511,9 @@ def injected_clock_should_report_every_hit_when_a_file_reads_several_clocks():
     result = InjectedClock().check(ws)
 
     assert result.state is State.FAIL
-
     assert [finding.anchor for finding in result.findings] == [
         "time.time", "time.monotonic_ns", "asyncio.sleep",
     ]
-
     assert [finding.line for finding in result.findings] == [3, 4, 6]
 
 
@@ -554,7 +523,6 @@ def injected_clock_should_fail_when_clock_is_assigned_to_a_name():
     result = InjectedClock().check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "time.monotonic"
 
 
@@ -568,7 +536,6 @@ def injected_clock_should_fail_when_clock_is_a_default_argument():
     result = InjectedClock().check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "time.time"
 
 
@@ -578,7 +545,6 @@ def injected_clock_should_fail_when_a_gated_clock_is_captured_without_a_call():
     result = InjectedClock().check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "time.localtime"
 
 
@@ -599,7 +565,6 @@ def injected_clock_should_fail_when_a_gated_read_is_captured_without_a_call(
     result = InjectedClock().check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == anchor
 
 
@@ -609,7 +574,6 @@ def injected_clock_should_pass_when_a_clock_attribute_is_reassigned():
     result = InjectedClock().check(ws)
 
     assert result.state is State.PASS
-
     assert result.findings == []
 
 
@@ -619,9 +583,7 @@ def injected_clock_should_report_one_finding_when_a_clock_is_both_called_and_cap
     result = InjectedClock().check(ws)
 
     assert result.state is State.FAIL
-
     assert [finding.line for finding in result.findings] == [2, 3]
-
     assert sum(1 for finding in result.findings if finding.line == 2) == 1
 
 
@@ -637,7 +599,6 @@ def injected_clock_should_fail_when_a_guarded_shadow_follows_a_real_import():
     result = InjectedClock().check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "time.time"
 
 
@@ -667,7 +628,6 @@ def injected_clock_should_fail_when_a_type_checking_guard_has_an_else_import():
     result = InjectedClock().check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "time.time"
 
 
@@ -685,7 +645,6 @@ def injected_clock_should_fail_when_a_dotless_extra_spec_matches_a_time_call():
     result = InjectedClock(extra_time_attrs=("run",)).check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "time.run"
 
 
@@ -695,7 +654,6 @@ def injected_clock_should_fail_when_an_extra_spec_names_the_receiver_module():
     result = InjectedClock(extra_time_attrs=("asyncio.run",)).check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "asyncio.run"
 
 
@@ -707,7 +665,6 @@ def injected_clock_should_fail_when_a_dotted_extra_spec_keeps_the_whole_module_p
     ).check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "os.path.getmtime"
 
 
@@ -720,7 +677,6 @@ def injected_clock_should_be_vacuous_when_examined_modules_stay_below_min_surfac
     result = InjectedClock(min_surface=2).check(ws)
 
     assert result.state is State.VACUOUS
-
     assert result.examined_n == 1
 
 
@@ -730,5 +686,4 @@ def injected_clock_should_fail_when_a_dotless_dt_extra_spec_matches_a_datetime_c
     result = InjectedClock(extra_dt_attrs=("fromtimestamp",)).check(ws)
 
     assert result.state is State.FAIL
-
     assert result.findings[0].anchor == "datetime.fromtimestamp"

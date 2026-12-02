@@ -20,11 +20,10 @@ def doc_cli_examples_valid_should_fail_when_a_ratch_verb_is_unknown():
 def doc_cli_examples_valid_should_pass_when_examples_match_argparse():
     ws = FakeWorkspace(files={'README.md': 'run `ratch check`\n'})
 
-    found = DocCliExamplesValid().check(ws).state
+    actual_state = DocCliExamplesValid().check(ws).state
 
-    expected = State.PASS
-
-    assert found is expected
+    expected_state = State.PASS
+    assert actual_state is expected_state
 
 
 def doc_cli_examples_valid_should_bite_its_plants_when_checked_against_its_own_fixture(tmp_path):

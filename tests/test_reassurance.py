@@ -21,11 +21,10 @@ def no_reassurance_words_should_fail_when_markdown_soothes_the_reader():
 def no_reassurance_words_should_pass_when_markdown_is_plain():
     ws = FakeWorkspace(files={'note.md': 'a machine can prove it.\n'})
 
-    found = NoReassuranceWords().check(ws).state
+    actual_state = NoReassuranceWords().check(ws).state
 
-    expected = State.PASS
-
-    assert found is expected
+    expected_state = State.PASS
+    assert actual_state is expected_state
 
 
 def no_reassurance_words_should_bite_its_plants_when_checked_against_its_own_fixture(tmp_path):

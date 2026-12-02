@@ -23,13 +23,13 @@ def catalog_size_should_pass_when_the_workspace_has_plugins():
 
 
 def catalog_size_should_be_vacuous_when_the_catalog_is_empty():
-    result = CatalogSize().check(FakeWorkspace(files={'a.py': 'x = 1\n'}))
+    ws = FakeWorkspace(files={'a.py': 'x = 1\n'})
 
-    found = result.state
+    result = CatalogSize().check(ws)
 
-    expected = State.VACUOUS
-
-    assert found is expected
+    actual_state = result.state
+    expected_state = State.VACUOUS
+    assert actual_state is expected_state
 
 
 def runner_should_exit_zero_when_only_an_eye_is_vacuous():

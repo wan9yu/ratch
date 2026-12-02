@@ -36,7 +36,7 @@ and CI install, run pytest, then `ratch check --compact`.
 - `no-pytest-skip` — skipped tests that read green; `paths=` for invariants vs e2e
 - `no-hash-named-test` — test files named with a forgotten hex suffix
 - `todo-has-issue-ref` — debt markers without an issue citation
-- `bdd-test-conventions` — test names that read as a sentence; `prefix=` / `blank_blocks=` / `forbid_comment_labels=`
+- `bdd-test-conventions` — test names that read as a sentence; exactly two blank lines split a body into given / when / then; `prefix=` / `blank_blocks=` / `forbid_comment_labels=`
 - `no-circular-import` — a package that only imports in one order
 - `no-reassurance-words` — prose that tells the reader to stop checking
 - `loc-cap` — Python modules over 1000 lines

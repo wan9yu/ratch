@@ -109,11 +109,80 @@ def test_foo():
 def bdd_test_conventions_should_be_discoverable_when_registered_as_an_entry_point():
     from ratch.registry import discover
 
-    found = discover().get('bdd-test-conventions')
+    actual_plugin = discover().get('bdd-test-conventions')
 
-    expected = BddTestConventions
+    expected_plugin = BddTestConventions
+    assert actual_plugin is expected_plugin
 
-    assert found is expected
+
+def bdd_test_conventions_should_fail_when_a_body_has_more_than_three_blocks():
+    src = (
+        "def foo_should_bar_when_baz():\n"
+        "    x = 1\n\n"
+        "    y = 2\n\n"
+        "    assert x\n\n"
+        "    assert y\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions().check(ws)
+
+    assert result.state is State.FAIL
+
+
+def bdd_test_conventions_should_fail_when_a_gap_holds_two_blank_lines():
+    src = (
+        "def foo_should_bar_when_baz():\n"
+        "    x = 1\n\n"
+        "\n"
+        "    y = 2\n\n"
+        "    assert x\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions().check(ws)
+
+    assert result.state is State.FAIL
+
+
+def bdd_test_conventions_should_pass_when_a_multiline_string_holds_a_blank_line():
+    src = (
+        "def foo_should_bar_when_baz():\n"
+        "    first = 1\n"
+        "\n"
+        "    doc = '''a\n"
+        "\n"
+        "    b'''\n"
+        "\n"
+        "    assert doc\n"
+    )
+
+    result = BddTestConventions().check(
+        FakeWorkspace(files={"tests/t.py": src}),
+    )
+
+    assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_pass_when_a_multiline_expression_holds_a_blank_line():
+    src = (
+        "def foo_should_bar_when_baz():\n"
+        "    first = 1\n"
+        "\n"
+        "    values = [\n"
+        "        1,\n"
+        "\n"
+        "        2,\n"
+        "    ]\n"
+        "\n"
+        "    assert values\n"
+    )
+
+    result = BddTestConventions().check(
+        FakeWorkspace(files={"tests/t.py": src}),
+    )
+
+    assert result.state is State.PASS
 
 
 def bdd_test_conventions_should_ignore_helpers_when_prefix_is_test_():

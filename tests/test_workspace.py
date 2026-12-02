@@ -117,7 +117,6 @@ def read_should_return_cached_content_when_called_twice_after_file_removal(tmp_p
 def tracked_files_should_return_cached_result_when_called_twice_with_same_glob(tmp_path):
     repo = make_tmp_repo(tmp_path, {"a.py": "X = 1\n", "b.py": "Y = 2\n"})
     ws = Workspace(repo, "worktree")
-
     first = ws.tracked_files("*.py")
 
     def _forbidden_run_git(*args, **kwargs):
@@ -126,7 +125,6 @@ def tracked_files_should_return_cached_result_when_called_twice_with_same_glob(t
 
     ws._run_git = _forbidden_run_git
     second = ws.tracked_files("*.py")
-
     assert second == first
 
 

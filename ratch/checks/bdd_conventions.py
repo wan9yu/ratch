@@ -9,6 +9,13 @@ from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
 
+def _shape_ok(blank_blocks, node, lines):
+    if not blank_blocks:
+        return True
+    blocks, blanks = _body_shape(node, lines)
+    return blocks == blank_blocks and blanks == blank_blocks - 1
+
+
 def _is_bdd_name(name, prefix):
     if prefix and not name.startswith(prefix):
         return None
@@ -19,20 +26,24 @@ def _is_bdd_name(name, prefix):
     return "or" not in name.split("_")
 
 
-def _paragraph_n(node, lines):
-    start = node.lineno
-    end = node.end_lineno or node.lineno
-    body = lines[start:end]
-    groups = 0
-    in_group = False
-    for line in body:
-        if line.strip():
-            if not in_group:
-                groups += 1
-                in_group = True
-        else:
-            in_group = False
-    return groups
+def _body_shape(node, lines):
+    """Return (blocks, blank lines) between a def body's statements."""
+    blocks = 1
+    blanks = 0
+    prev_end = node.lineno
+    for stmt in node.body:
+        start = min(
+            [stmt.lineno]
+            + [dec.lineno for dec in getattr(stmt, "decorator_list", [])]
+        )
+        gap = [
+            line for line in lines[prev_end:start - 1] if not line.strip()
+        ]
+        if gap:
+            blocks += 1
+            blanks += len(gap)
+        prev_end = stmt.end_lineno or stmt.lineno
+    return blocks, blanks
 
 
 class BddTestConventions:
@@ -43,9 +54,13 @@ class BddTestConventions:
         _should_ and _when_ and must not use or as a snake_case segment.
         prefix="" (this repo) inspects every public def and forbids a
         test_ prefix. prefix="test_" inspects only that prefix (helpers
-        are ignored). blank_blocks=3 requires two blank-line gaps;
-        blank_blocks=0 skips body shape. forbid_comment_labels=()
-        is idle; a nonempty tuple flags a standalone `# label` line.
+        are ignored). blank_blocks=3 requires exactly three blocks
+        split by exactly two blank lines, one per gap: given, when,
+        then. Fewer blocks, more blocks, a doubled gap or a stray blank
+        line fails. blank_blocks=0 skips body shape. A blank line inside
+        a multi-line string or bracket expression is not a separator.
+        forbid_comment_labels=() is idle; a nonempty tuple flags a
+        standalone `# label` line.
 
     Why:
         A test name that reads as a sentence is the readable spec; a
@@ -54,8 +69,9 @@ class BddTestConventions:
 
     Proven in:
         A test name reads as subject_should_outcome_when_condition,
-        with no test_ prefix and no or segment. Two blank lines in the
-        body mark three blocks. Standalone comment labels are optional.
+        with no test_ prefix and no or segment. Exactly two blank lines
+        split the body into given, when and then. Standalone comment
+        labels are optional.
 
     Not this:
         Not a requirement on private helpers. Not a ban on tokens that
@@ -115,10 +131,10 @@ class BddTestConventions:
                                 message=f"bdd name: {name}")
                     )
                     continue
-                if self.blank_blocks and _paragraph_n(node, lines) < self.blank_blocks:
+                if not _shape_ok(self.blank_blocks, node, lines):
                     findings.append(
                         Finding(self.id, path, name,
-                                message=f"bdd blank: {name}")
+                                message=f"bdd shape: {name}")
                     )
             for line in lines:
                 token = line.strip()
@@ -156,6 +172,30 @@ class BddTestConventions:
             label="dense-body",
             planted_ws=FakeWorkspace(
                 files={"tests/t.py": f"def foo_should_bar_when_baz():\n{body}\n"}
+            ),
+            expected=(self.id, "tests/t.py", "foo_should_bar_when_baz"),
+        )
+        loose = (
+            "    x = 1\n\n    y = 2\n\n    assert x\n\n    assert y\n"
+        )
+        yield Plant(
+            label="loose-body",
+            planted_ws=FakeWorkspace(
+                files={
+                    "tests/t.py":
+                        f"def foo_should_bar_when_baz():\n{loose}"
+                }
+            ),
+            expected=(self.id, "tests/t.py", "foo_should_bar_when_baz"),
+        )
+        wide = "    x = 1\n\n\n    y = 2\n\n    assert x\n"
+        yield Plant(
+            label="wide-gap",
+            planted_ws=FakeWorkspace(
+                files={
+                    "tests/t.py":
+                        f"def foo_should_bar_when_baz():\n{wide}"
+                }
             ),
             expected=(self.id, "tests/t.py", "foo_should_bar_when_baz"),
         )
