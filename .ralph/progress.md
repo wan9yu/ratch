@@ -63,3 +63,32 @@ Audits:
 - Post audit (`reviewer`, `opencode-go/qwen4-max`): PASS, no blockers. The reviewer confirmed the sort, the tuple unpack, the single caller, the source ordered first finding, and the anchor format independence of the new test. One P2 note: on a shared line, an outer call with a smaller column offset sorts first; both hits report the same line, so no change was made.
 
 Notes for the next iteration: item 4 (per module attribute table and import bindings) is the next unfinished item and has no prerequisite. No item is blocked. The audit scratch file written under the bundle directory this iteration was removed before staging, so only the two code files and the bundle state files are staged.
+
+## Iteration 4 — item 4: per module attribute table and import bindings
+
+Item: "Matching resolves a call through a per module attribute table and a set of import bindings, so asyncio.sleep and the nanoseconds family are reported while asyncio.run is not, and every hit is reported with a qualified anchor." Chosen because items 1 to 3 pass and this is the next unfinished functional item with no prerequisite; the plan ranks the matching core fourth because every later item builds on it.
+
+Decision rationale: the flat `_TIME_ATTRS` and `_DT_ATTRS` sets held four time attributes and three datetime attributes, `_bindings` kept one binding per local name, and `_raw_call_attr` returned a bare attribute string with no module. The check now keeps `_DEFAULT_ATTRS` keyed by module: `time` with the nanosecond, process, thread and `clock_gettime` families plus `sleep`, `asyncio` with `sleep`, and `datetime` with `now`, `utcnow` and `today`. Constructor extras merge into fresh per-instance sets, with dotted specs landing in the module before the final dot and dotless specs landing in `time`, or in `datetime` for `extra_dt_attrs`. `_bindings` now collects a set of bindings per local name from absolute imports only, skips the body of an `if TYPE_CHECKING` guard, and keeps the else and elif branches because those statements run. `_resolved_hits` yields `(module, attribute)` pairs, and `check()` reports every hit with the anchor `module.attribute` and the source line.
+
+Assumptions recorded:
+- The five arity gated attributes stay out of the table; item 5 adds them and owns the extras repoint. Adding them here would report `time.strftime("%Y", stamp)` without an arity gate.
+- The anchor for `date.today()` is `datetime.today`, which follows the resolver's `(module, attribute)` pair; the plan pins only `time.time` and `asyncio.sleep`.
+- Per call, the resolved pairs are deduplicated and sorted, so one call target that resolves through two from-imports to the same anchor yields one finding, while two different anchors yield two findings.
+- `TYPE_CHECKING` is recognised as a bare name or an attribute with that name; only the guard body is skipped.
+- The class docstring still describes the pre-change vocabulary; item 8 rewrites it, so no docstring edit here.
+
+Changed files: `ratch/checks/injected_clock.py` (per module table, `_split_spec`, guard aware collector, set valued bindings, `(module, attribute)` resolver, multi finding loop, `time.time` and `asyncio.sleep` plants), `tests/test_injected_clock.py` (18 parametrized anchor cases, 7 parametrized clean cases, and 9 single tests: every hit with its line, guarded shadow, guarded only binding, else branch, dotless extra landing in time, dotless extra hitting `time.run`, `asyncio.run` extra, `os.path.getmtime` extra, `extra_dt_attrs` landing in datetime).
+
+Bite evidence: with only `ratch/checks/injected_clock.py` reverted to HEAD and the new test file kept, 25 tests failed and 26 passed. A separate probe of the first revision found that an else branch import under a TYPE_CHECKING guard was dropped; the collector was rewritten, a regression test was added, and re-probing showed FAIL on the else and elif forms while the guarded body and the nested guard stayed clean.
+
+Verification:
+- Baseline before the change: `python -m pytest -q` reported 239 passed, exit 0; `python -m ratch check` exited 0.
+- After the change: `python -m pytest -q` reported 272 passed, exit 0; `python -m ratch check` exited 0 with every listed gate PASS, including injected-clock.
+- After the else branch fix: `python -m pytest -q` reported 273 passed in 5.43s, exit 0; `python -m ratch check` exited 0 with every listed gate PASS, including injected-clock.
+
+Audits:
+- Pre audit (`reviewer`, `opencode-go/qwen4-max`): APPLIES. The reviewer confirmed every step premise, confirmed the helpers are private to this module so the shape changes are contained, and flagged four P2 clarifications: keep the five arity gated attributes for item 5, keep the date/datetime receiver restriction off bare from-import calls, define the TYPE_CHECKING guard shape including the else branch, and decide the two level attribute whitelist plus per call dedup.
+- Post audit (`reviewer`, `opencode-go/qwen4-max`): PASS on the first revision, with four P2 notes carried to item 8: TYPE_CHECKING detection breadth, skipped star imports, dotted extra reachability, and module granularity semantics such as `datetime.now()` on the module and the `datetime.now` anchor for `date.now()`. The audit did not catch the else branch false negative.
+- Follow-up post audit (`reviewer`, `opencode-go/qwen4-max`): PASS on the fixed diff. The reviewer confirmed the classify-current-first collector, the guard body and else split, elif handling, nesting, no duplicate collection, unchanged binding behavior, and that the new else branch test bites the pre-fix code and passes the BDD gate. One P2 note: the collector is recursive, so a pathologically deep expression would raise RecursionError, which the runner turns into ERROR; fail closed, no action taken.
+
+Notes for the next iteration: item 5 (arity gating) is the next unfinished item; its prerequisite, a matching core that reports every hit with a qualified anchor, is now true. No item is blocked. Only the two code files and the two bundle state files were staged; `.ralph/plan.md`, `.ralph/prompt.md` and `.ralph/loop.md` remain untracked.

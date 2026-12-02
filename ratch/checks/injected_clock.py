@@ -6,8 +6,26 @@ from ratch.checks import match_globs
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
-_TIME_ATTRS = frozenset({"time", "sleep", "monotonic", "perf_counter"})
-_DT_ATTRS = frozenset({"now", "utcnow", "today"})
+_DEFAULT_ATTRS = {
+    "time": frozenset({
+        "time", "time_ns",
+        "monotonic", "monotonic_ns",
+        "perf_counter", "perf_counter_ns",
+        "process_time", "process_time_ns",
+        "thread_time", "thread_time_ns",
+        "clock_gettime", "clock_gettime_ns",
+        "sleep",
+    }),
+    "asyncio": frozenset({"sleep"}),
+    "datetime": frozenset({"now", "utcnow", "today"}),
+}
+
+
+def _split_spec(spec, default_module):
+    module, _, name = spec.rpartition(".")
+    if not module:
+        return (default_module, spec)
+    return (module, name)
 
 
 def _has_clock_class(tree):
@@ -17,58 +35,87 @@ def _has_clock_class(tree):
     return False
 
 
+def _is_type_checking(test):
+    if isinstance(test, ast.Name):
+        return test.id == "TYPE_CHECKING"
+    if isinstance(test, ast.Attribute):
+        return test.attr == "TYPE_CHECKING"
+    return False
+
+
+def _collect_imports(node, guarded, out):
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        if not guarded:
+            out.append(node)
+        return
+    if isinstance(node, ast.If) and _is_type_checking(node.test):
+        for inner in node.body:
+            _collect_imports(inner, True, out)
+        for inner in node.orelse:
+            _collect_imports(inner, guarded, out)
+        return
+    for child in ast.iter_child_nodes(node):
+        _collect_imports(child, guarded, out)
+
+
 def _bindings(tree):
+    imports = []
+    _collect_imports(tree, False, imports)
     out = {}
-    for node in ast.walk(tree):
+    for node in imports:
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name in ("time", "datetime"):
-                    out[alias.asname or alias.name] = ("mod", alias.name)
-        elif isinstance(node, ast.ImportFrom) and node.module == "time":
-            for alias in node.names:
-                out[alias.asname or alias.name] = ("func", alias.name)
-        elif isinstance(node, ast.ImportFrom) and node.module == "datetime":
-            for alias in node.names:
-                if alias.name in ("datetime", "date"):
-                    out[alias.asname or alias.name] = ("cls", alias.name)
+                if alias.asname:
+                    local, module = alias.asname, alias.name
+                else:
+                    local = module = alias.name.split(".")[0]
+                out.setdefault(local, set()).add(("mod", module))
+            continue
+        if node.level or not node.module:
+            continue
+        for alias in node.names:
+            if alias.name == "*":
+                continue
+            out.setdefault(alias.asname or alias.name, set()).add(
+                ("from", node.module, alias.name)
+            )
     return out
 
 
-def _raw_call_attr(func, binds, time_attrs, dt_attrs):
+def _resolved_hits(func, binds, attrs):
+    hits = set()
     if isinstance(func, ast.Name):
-        bind = binds.get(func.id)
-        if bind is not None and bind[0] == "func" and bind[1] in time_attrs:
-            return bind[1]
-        return None
+        for bind in binds.get(func.id, ()):
+            if bind[0] == "from" and bind[2] in attrs.get(bind[1], ()):
+                hits.add((bind[1], bind[2]))
+        return hits
     if not isinstance(func, ast.Attribute):
-        return None
+        return hits
     if isinstance(func.value, ast.Name):
-        bind = binds.get(func.value.id)
-        if bind is None:
-            return None
-        kind, origin = bind
-        if kind == "mod" and origin == "time" and func.attr in time_attrs:
-            return func.attr
-        if func.attr in dt_attrs and (
-            (kind == "cls" and origin in ("date", "datetime"))
-            or (kind == "mod" and origin == "datetime")
-        ):
-            return func.attr
-        return None
+        for bind in binds.get(func.value.id, ()):
+            if bind[0] == "mod" and func.attr in attrs.get(bind[1], ()):
+                hits.add((bind[1], func.attr))
+            elif (
+                bind[0] == "from"
+                and bind[1] == "datetime"
+                and bind[2] in ("date", "datetime")
+                and func.attr in attrs.get("datetime", ())
+            ):
+                hits.add(("datetime", func.attr))
+        return hits
     if not isinstance(func.value, ast.Attribute):
-        return None
+        return hits
     if not isinstance(func.value.value, ast.Name):
-        return None
-    if (
-        binds.get(func.value.value.id) == ("mod", "datetime")
-        and func.value.attr in ("datetime", "date")
-        and func.attr in dt_attrs
-    ):
-        return func.attr
-    return None
+        return hits
+    if func.value.attr not in ("date", "datetime"):
+        return hits
+    for bind in binds.get(func.value.value.id, ()):
+        if bind == ("mod", "datetime") and func.attr in attrs.get("datetime", ()):
+            hits.add(("datetime", func.attr))
+    return hits
 
 
-def _time_hits(tree, time_attrs, dt_attrs):
+def _time_hits(tree, attrs):
     binds = _bindings(tree)
     calls = sorted(
         (node for node in ast.walk(tree) if isinstance(node, ast.Call)),
@@ -76,9 +123,8 @@ def _time_hits(tree, time_attrs, dt_attrs):
     )
     hits = []
     for node in calls:
-        hit = _raw_call_attr(node.func, binds, time_attrs, dt_attrs)
-        if hit is not None:
-            hits.append((hit, node.lineno))
+        for module, attr in sorted(_resolved_hits(node.func, binds, attrs)):
+            hits.append((f"{module}.{attr}", node.lineno))
     return hits
 
 
@@ -125,8 +171,16 @@ class InjectedClock:
         self.clock_path = clock_path
         self.clock_paths = None if clock_paths is None else tuple(clock_paths)
         self.paths = None if paths is None else tuple(paths)
-        self.time_attrs = _TIME_ATTRS | frozenset(extra_time_attrs)
-        self.dt_attrs = _DT_ATTRS | frozenset(extra_dt_attrs)
+        attrs = {module: set(names) for module, names in _DEFAULT_ATTRS.items()}
+        for spec in extra_time_attrs:
+            module, name = _split_spec(spec, "time")
+            attrs.setdefault(module, set()).add(name)
+        for spec in extra_dt_attrs:
+            module, name = _split_spec(spec, "datetime")
+            attrs.setdefault(module, set()).add(name)
+        self.attrs = {
+            module: frozenset(names) for module, names in attrs.items()
+        }
 
     def _state(self, findings, examined_n):
         if findings:
@@ -173,9 +227,8 @@ class InjectedClock:
             if self._clock_ok(path) or not match_globs(path, self.paths):
                 continue
             examined_n += 1
-            hits = _time_hits(tree, self.time_attrs, self.dt_attrs)
-            if hits:
-                anchor, line = hits[0]
+            hits = _time_hits(tree, self.attrs)
+            for anchor, line in hits:
                 findings.append(
                     Finding(self.id, path, anchor, line=line,
                             message=f"raw time: {anchor}")
@@ -194,7 +247,19 @@ class InjectedClock:
         yield Plant(
             label="raw-time",
             planted_ws=FakeWorkspace(files=files),
-            expected=(self.id, "app.py", "time"),
+            expected=(self.id, "app.py", "time.time"),
+        )
+        yield Plant(
+            label="raw-async-sleep",
+            planted_ws=FakeWorkspace(files={
+                "clock.py": "class Clock:\n    pass\n",
+                "app.py": (
+                    "import asyncio\n"
+                    "async def wait():\n"
+                    "    await asyncio.sleep(1)\n"
+                ),
+            }),
+            expected=(self.id, "app.py", "asyncio.sleep"),
         )
 
     def fixture(self, kit):

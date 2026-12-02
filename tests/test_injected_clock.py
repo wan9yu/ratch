@@ -1,5 +1,7 @@
 import importlib
 
+import pytest
+
 from ratch.registry import discover
 from ratch.result import State
 from ratch.runner import Runner
@@ -194,3 +196,193 @@ def injected_clock_should_fail_when_clock_paths_omits_the_directory_prefix():
     assert result.state is State.FAIL
 
     assert result.examined_n == 1
+
+
+@pytest.mark.parametrize(
+    ("source", "anchor"),
+    [
+        ("import time\nnow = time.time()\n", "time.time"),
+        ("import time\nnow = time.time_ns()\n", "time.time_ns"),
+        ("import time\nnow = time.monotonic_ns()\n", "time.monotonic_ns"),
+        ("import time\nnow = time.perf_counter_ns()\n", "time.perf_counter_ns"),
+        ("import time\nnow = time.process_time_ns()\n", "time.process_time_ns"),
+        ("import time\nnow = time.thread_time_ns()\n", "time.thread_time_ns"),
+        ("import time\nnow = time.clock_gettime(0)\n", "time.clock_gettime"),
+        ("import time\nnow = time.clock_gettime_ns(0)\n",
+         "time.clock_gettime_ns"),
+        ("import time\ntime.sleep(1)\n", "time.sleep"),
+        ("import time as t\nnow = t.time()\n", "time.time"),
+        ("from time import sleep\nsleep(1)\n", "time.sleep"),
+        (
+            "import asyncio\n"
+            "async def wait():\n"
+            "    await asyncio.sleep(1)\n",
+            "asyncio.sleep",
+        ),
+        (
+            "import asyncio as aio\n"
+            "async def wait():\n"
+            "    await aio.sleep(1)\n",
+            "asyncio.sleep",
+        ),
+        (
+            "from asyncio import sleep\n"
+            "async def wait():\n"
+            "    await sleep(1)\n",
+            "asyncio.sleep",
+        ),
+        ("from datetime import datetime\nnow = datetime.now()\n",
+         "datetime.now"),
+        ("from datetime import date\ntoday = date.today()\n",
+         "datetime.today"),
+        ("import datetime\nnow = datetime.datetime.now()\n", "datetime.now"),
+        ("import datetime as dt\nnow = dt.datetime.now()\n", "datetime.now"),
+    ],
+)
+def injected_clock_should_report_the_qualified_anchor_when_a_default_read_is_called(
+    source, anchor
+):
+    ws = _armed(source)
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.FAIL
+
+    assert anchor in {finding.anchor for finding in result.findings}
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import asyncio\nasyncio.run(main())\n",
+        "from datetime import timezone\nstamp = timezone.now()\n",
+        "import arrow\nstamp = arrow.datetime.now()\n",
+        "import asyncio.tasks as tasks\ntasks.sleep(1)\n",
+        "from .time import sleep\nsleep(1)\n",
+        "def run(clock):\n    clock.sleep(1)\n",
+        "SYSTEM_CLOCK.monotonic()\n",
+    ],
+)
+def injected_clock_should_pass_when_the_call_target_is_not_a_default_read(source):
+    ws = _armed(source)
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.PASS
+
+
+def injected_clock_should_report_every_hit_when_a_file_reads_several_clocks():
+    ws = _armed(
+        "import asyncio\n"
+        "import time\n"
+        "now = time.time()\n"
+        "stamp = time.monotonic_ns()\n"
+        "async def wait():\n"
+        "    await asyncio.sleep(1)\n"
+    )
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.FAIL
+
+    assert [finding.anchor for finding in result.findings] == [
+        "time.time", "time.monotonic_ns", "asyncio.sleep",
+    ]
+
+    assert [finding.line for finding in result.findings] == [3, 4, 6]
+
+
+def injected_clock_should_fail_when_a_guarded_shadow_follows_a_real_import():
+    ws = _armed(
+        "import time\n"
+        "from typing import TYPE_CHECKING\n"
+        "if TYPE_CHECKING:\n"
+        "    import arrow as time\n"
+        "now = time.time()\n"
+    )
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "time.time"
+
+
+def injected_clock_should_pass_when_a_guarded_import_is_the_only_binding():
+    ws = _armed(
+        "from typing import TYPE_CHECKING\n"
+        "if TYPE_CHECKING:\n"
+        "    import asyncio\n"
+        "asyncio.sleep(1)\n"
+    )
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.PASS
+
+
+def injected_clock_should_fail_when_a_type_checking_guard_has_an_else_import():
+    ws = _armed(
+        "from typing import TYPE_CHECKING\n"
+        "if TYPE_CHECKING:\n"
+        "    import arrow as time\n"
+        "else:\n"
+        "    import time\n"
+        "now = time.time()\n"
+    )
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "time.time"
+
+
+def injected_clock_should_pass_when_a_dotless_extra_spec_reaches_only_the_time_module():
+    ws = _armed("import asyncio\nasyncio.run(main())\n")
+
+    result = InjectedClock(extra_time_attrs=("run",)).check(ws)
+
+    assert result.state is State.PASS
+
+
+def injected_clock_should_fail_when_a_dotless_extra_spec_matches_a_time_call():
+    ws = _armed("import time\ntime.run()\n")
+
+    result = InjectedClock(extra_time_attrs=("run",)).check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "time.run"
+
+
+def injected_clock_should_fail_when_an_extra_spec_names_the_receiver_module():
+    ws = _armed("import asyncio\nasyncio.run(main())\n")
+
+    result = InjectedClock(extra_time_attrs=("asyncio.run",)).check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "asyncio.run"
+
+
+def injected_clock_should_fail_when_a_dotted_extra_spec_keeps_the_whole_module_path():
+    ws = _armed('import os.path as path\nstamp = path.getmtime("f")\n')
+
+    result = InjectedClock(
+        extra_time_attrs=("os.path.getmtime",),
+    ).check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "os.path.getmtime"
+
+
+def injected_clock_should_fail_when_a_dotless_dt_extra_spec_matches_a_datetime_call():
+    ws = _armed("import datetime\nnow = datetime.datetime.fromtimestamp(0)\n")
+
+    result = InjectedClock(extra_dt_attrs=("fromtimestamp",)).check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "datetime.fromtimestamp"
