@@ -15,10 +15,51 @@ _DEFAULT_ATTRS = {
         "thread_time", "thread_time_ns",
         "clock_gettime", "clock_gettime_ns",
         "sleep",
+        "ctime", "gmtime", "localtime", "asctime", "strftime",
     }),
     "asyncio": frozenset({"sleep"}),
     "datetime": frozenset({"now", "utcnow", "today"}),
 }
+
+_ZERO_SLEEP_MODULES = frozenset({"time", "asyncio"})
+_NO_ARG_READS = frozenset({"ctime", "gmtime", "localtime", "asctime"})
+
+
+def _is_zero_number(node):
+    if isinstance(node, ast.UnaryOp) and isinstance(
+        node.op, (ast.UAdd, ast.USub)
+    ):
+        node = node.operand
+    return (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float))
+        and not isinstance(node.value, bool)
+        and node.value == 0
+    )
+
+
+def _is_zero_sleep(call):
+    if len(call.args) == 1 and not call.keywords:
+        return _is_zero_number(call.args[0])
+    if not call.args and len(call.keywords) == 1:
+        return _is_zero_number(call.keywords[0].value)
+    return False
+
+
+def _arity_allows(module, attr, call):
+    if attr == "sleep" and module in _ZERO_SLEEP_MODULES:
+        return not _is_zero_sleep(call)
+    if module != "time":
+        return True
+    if attr == "strftime":
+        return (
+            len(call.args) == 1
+            and not isinstance(call.args[0], ast.Starred)
+            and not call.keywords
+        )
+    if attr in _NO_ARG_READS:
+        return not call.args and not call.keywords
+    return True
 
 
 def _split_spec(spec, default_module):
@@ -124,6 +165,8 @@ def _time_hits(tree, attrs):
     hits = []
     for node in calls:
         for module, attr in sorted(_resolved_hits(node.func, binds, attrs)):
+            if not _arity_allows(module, attr, node):
+                continue
             hits.append((f"{module}.{attr}", node.lineno))
     return hits
 

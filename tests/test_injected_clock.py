@@ -124,12 +124,18 @@ def injected_clock_should_fail_when_time_is_imported_under_an_alias():
     assert result.state is State.FAIL
 
 
-def injected_clock_should_fail_when_extra_time_attr_is_strftime():
-    ws = _armed("import time\ntime.strftime('%Y')\n")
+def injected_clock_should_fail_when_extra_time_attr_is_arrow_now():
+    ws = _armed("import arrow\nstamp = arrow.now()\n")
 
-    result = InjectedClock(extra_time_attrs=("strftime",)).check(ws)
+    result = InjectedClock(extra_time_attrs=("arrow.now",)).check(ws)
 
     assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "arrow.now"
+
+    plain = _armed("import arrow\nstamp = arrow.now()\n")
+
+    assert InjectedClock().check(plain).state is State.PASS
 
 
 def injected_clock_should_fail_when_date_today_is_imported_from_datetime():
@@ -146,6 +152,74 @@ def injected_clock_should_pass_when_strftime_is_called_on_a_datetime():
     result = InjectedClock(extra_time_attrs=("strftime",)).check(ws)
 
     assert result.state is State.PASS
+
+
+def injected_clock_should_fail_when_localtime_is_called_without_arguments():
+    ws = _armed("import time\nstamp = time.localtime()\n")
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "time.localtime"
+
+
+def injected_clock_should_pass_when_localtime_converts_a_supplied_timestamp():
+    ws = _armed("import time\nstamp = time.localtime(0)\n")
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.PASS
+
+    assert result.findings == []
+
+
+def injected_clock_should_fail_when_strftime_formats_the_current_time():
+    ws = _armed('import time\nstamp = time.strftime("%Y")\n')
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "time.strftime"
+
+
+def injected_clock_should_pass_when_strftime_formats_a_supplied_time():
+    ws = _armed('import time\nstamp = time.strftime("%Y", time.gmtime(0))\n')
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.PASS
+
+    assert result.findings == []
+
+
+def injected_clock_should_pass_when_sleep_is_zero():
+    ws = _armed(
+        "import asyncio\n"
+        "import time\n"
+        "time.sleep(0)\n"
+        "time.sleep(-0.0)\n"
+        "async def wait():\n"
+        "    await asyncio.sleep(0.0)\n"
+        "    await asyncio.sleep(delay=0)\n"
+    )
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.PASS
+
+    assert result.findings == []
+
+
+def injected_clock_should_fail_when_extra_time_attr_keeps_the_default_reads():
+    ws = _armed("import time\nnow = time.time()\n")
+
+    result = InjectedClock(extra_time_attrs=("run",)).check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.findings[0].anchor == "time.time"
 
 
 def injected_clock_should_bite_its_plants_when_checked_against_its_own_fixture(tmp_path):
@@ -211,6 +285,15 @@ def injected_clock_should_fail_when_clock_paths_omits_the_directory_prefix():
         ("import time\nnow = time.clock_gettime_ns(0)\n",
          "time.clock_gettime_ns"),
         ("import time\ntime.sleep(1)\n", "time.sleep"),
+        ("import time\ntime.sleep(False)\n", "time.sleep"),
+        ("import time\ntime.sleep(0j)\n", "time.sleep"),
+        ("import time\ntime.sleep(0, 1)\n", "time.sleep"),
+        ("import time\ntime.sleep(**opts)\n", "time.sleep"),
+        ("import time\nstamp = time.ctime()\n", "time.ctime"),
+        ("import time\nstamp = time.gmtime()\n", "time.gmtime"),
+        ("import time\nstamp = time.asctime()\n", "time.asctime"),
+        ("from time import strftime\nstamp = strftime('%Y')\n",
+         "time.strftime"),
         ("import time as t\nnow = t.time()\n", "time.time"),
         ("from time import sleep\nsleep(1)\n", "time.sleep"),
         (
@@ -261,6 +344,12 @@ def injected_clock_should_report_the_qualified_anchor_when_a_default_read_is_cal
         "from .time import sleep\nsleep(1)\n",
         "def run(clock):\n    clock.sleep(1)\n",
         "SYSTEM_CLOCK.monotonic()\n",
+        "import time\nstamp = time.ctime(0)\n",
+        "import time\nstamp = time.gmtime(stamp)\n",
+        "import time\nstamp = time.asctime(stamp)\n",
+        "import time\nstamp = time.ctime(secs=0)\n",
+        'import time\nstamp = time.strftime(fmt="%Y")\n',
+        "import time\nstamp = time.strftime(*formats)\n",
     ],
 )
 def injected_clock_should_pass_when_the_call_target_is_not_a_default_read(source):
