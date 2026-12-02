@@ -70,13 +70,15 @@ def _raw_call_attr(func, binds, time_attrs, dt_attrs):
 
 def _time_hits(tree, time_attrs, dt_attrs):
     binds = _bindings(tree)
+    calls = sorted(
+        (node for node in ast.walk(tree) if isinstance(node, ast.Call)),
+        key=lambda node: (node.lineno, node.col_offset),
+    )
     hits = []
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
+    for node in calls:
         hit = _raw_call_attr(node.func, binds, time_attrs, dt_attrs)
         if hit is not None:
-            hits.append(hit)
+            hits.append((hit, node.lineno))
     return hits
 
 
@@ -173,9 +175,10 @@ class InjectedClock:
             examined_n += 1
             hits = _time_hits(tree, self.time_attrs, self.dt_attrs)
             if hits:
+                anchor, line = hits[0]
                 findings.append(
-                    Finding(self.id, path, hits[0],
-                            message=f"raw time: {hits[0]}")
+                    Finding(self.id, path, anchor, line=line,
+                            message=f"raw time: {anchor}")
                 )
         return Result(
             self.id, self._state(findings, examined_n),

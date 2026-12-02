@@ -71,6 +71,25 @@ def injected_clock_should_fail_when_sleep_is_imported_from_time():
     assert result.state is State.FAIL
 
 
+def injected_clock_should_report_the_first_leak_when_calls_are_out_of_source_order():
+    ws = _armed(
+        "import time\n"
+        "def read():\n"
+        "    return time.time()\n"
+        "time.sleep(1)\n"
+    )
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.FAIL
+
+    first = result.findings[0]
+
+    assert first.line == 3
+
+    assert "sleep" not in first.anchor
+
+
 def injected_clock_should_fail_when_datetime_now_is_imported_from_datetime():
     ws = _armed("from datetime import datetime\ndatetime.now()\n")
 

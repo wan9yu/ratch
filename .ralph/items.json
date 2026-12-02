@@ -61,7 +61,7 @@
         "Post audit: launch the reviewer subagent with the staged diff, fix any blocking finding, and re-run both gates.",
         "Set passes to true, append the progress entry with both audit verdicts, and commit."
       ],
-      "passes": false,
+      "passes": true,
       "regression_notes": ""
     },
     {
