@@ -134,16 +134,21 @@ class InjectedClock:
         return State.PASS
 
     def _clock_ok(self, path):
-        if self.clock_paths is not None:
-            return path in self.clock_paths
-        return path == self.clock_path or path.endswith("/" + self.clock_path)
+        entries = (
+            (self.clock_path,) if self.clock_paths is None
+            else self.clock_paths
+        )
+        return any(
+            path == entry or path.endswith("/" + entry)
+            for entry in entries
+        )
 
     def check(self, ws):
         trees = []
         found_clock = False
         tracked = list(ws.tracked_files())
         if self.clock_paths is not None:
-            found_clock = any(p in tracked for p in self.clock_paths)
+            found_clock = any(self._clock_ok(p) for p in tracked)
         for path in tracked:
             if not path.endswith(".py"):
                 continue

@@ -162,3 +162,16 @@ def injected_clock_should_fail_when_clock_paths_exists_and_app_reads_time():
     ).check(ws)
 
     assert result.state is State.FAIL
+
+
+def injected_clock_should_fail_when_clock_paths_omits_the_directory_prefix():
+    ws = FakeWorkspace(files={
+        "pkg/clock.py": "class Clock:\n    pass\n",
+        "pkg/app.py": "import time\nnow = time.time()\n",
+    })
+
+    result = InjectedClock(clock_paths=("clock.py",)).check(ws)
+
+    assert result.state is State.FAIL
+
+    assert result.examined_n == 1
