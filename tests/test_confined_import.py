@@ -73,3 +73,32 @@ def confined_import_should_be_discoverable_when_registered_as_an_entry_point():
     loaded = catalog.get("confined-import")
 
     assert loaded is ConfinedImport
+
+
+def confined_import_should_fail_when_a_confined_module_arrives_through_a_from_import():
+    ws = FakeWorkspace(files={"app.py": "from urllib import request\n"})
+
+    result = ConfinedImport(names=("urllib.request",)).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.anchor for f in result.findings] == ["urllib.request"]
+
+
+def confined_import_should_fail_when_a_from_imported_submodule_calls_a_confined_attr():
+    ws = FakeWorkspace(files={
+        "app.py": "from urllib import request\nrequest.urlopen('https://x')\n",
+    })
+
+    result = ConfinedImport(attrs=("urllib.request.urlopen",)).check(ws)
+
+    assert result.state is State.FAIL
+
+
+def confined_import_should_pass_when_an_attr_name_matches_but_the_module_path_differs():
+    ws = FakeWorkspace(files={
+        "app.py": "from os import path\npath.unlink('x')\n",
+    })
+
+    result = ConfinedImport(attrs=("os.unlink",)).check(ws)
+
+    assert result.state is State.PASS

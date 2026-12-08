@@ -3,7 +3,8 @@ from unittest import mock
 
 from ratch.result import Finding, Result, State
 from ratch.runner import Runner, _worker_count, derive_state
-from ratch.testing import FakeWorkspace
+from ratch.testing import FakeWorkspace, make_tmp_repo
+from ratch.workspace import Workspace
 
 
 def derive_state_should_be_fail_when_findings_present_below_min_surface():
@@ -11,7 +12,7 @@ def derive_state_should_be_fail_when_findings_present_below_min_surface():
 
     actual_state = derive_state(State.PASS, examined_n=0, unparseable_n=0,
                                 tolerates_unparseable=True, findings=[finding],
-                                min_surface=5, has_unexpired_waiver=False)
+                                min_surface=5)
 
     assert actual_state is State.FAIL
 
@@ -19,20 +20,29 @@ def derive_state_should_be_fail_when_findings_present_below_min_surface():
 def derive_state_should_be_vacuous_when_below_min_surface_and_no_findings():
     actual_state = derive_state(State.PASS, examined_n=1, unparseable_n=0,
                                 tolerates_unparseable=True, findings=[],
-                                min_surface=5, has_unexpired_waiver=False)
+                                min_surface=5)
 
     expected_state = State.VACUOUS
 
     assert actual_state is expected_state
 
 
-def derive_state_should_be_not_applicable_when_nothing_addressable_and_waiver_unexpired():
-    actual_state = derive_state(State.PASS, examined_n=0, unparseable_n=0,
-                                tolerates_unparseable=True, findings=[],
-                                min_surface=1, has_unexpired_waiver=True,
-                                skipped_n=0)
+def derive_state_should_pass_not_applicable_through_when_a_check_reports_it():
+    actual_state = derive_state(State.NOT_APPLICABLE, examined_n=0,
+                                unparseable_n=0, tolerates_unparseable=False,
+                                findings=[], min_surface=1)
 
     expected_state = State.NOT_APPLICABLE
+
+    assert actual_state is expected_state
+
+
+def derive_state_should_be_fail_when_a_selected_file_is_unparseable():
+    actual_state = derive_state(State.PASS, examined_n=1, unparseable_n=1,
+                                tolerates_unparseable=False, findings=[],
+                                min_surface=1)
+
+    expected_state = State.FAIL
 
     assert actual_state is expected_state
 
@@ -56,6 +66,33 @@ class _RaisingCheck:
 
     def check(self, ws):
         raise RuntimeError("boom")
+
+
+class _AstCheck:
+    kind = "check"
+    tolerates_unparseable = False
+    min_surface = 1
+
+    def __init__(self, check_id):
+        self.id = check_id
+
+    def check(self, ws):
+        tree = ws.ast("broken.py")
+        return Result(
+            check_id=self.id, state=State.PASS,
+            examined_n=1 if tree is not None else 0,
+            unparseable_n=ws.unparseable_n,
+        )
+
+
+class _ThinCheck:
+    id = "thin"
+    kind = "check"
+    tolerates_unparseable = True
+    min_surface = 2
+
+    def check(self, ws):
+        return Result(check_id="thin", state=State.PASS, examined_n=1)
 
 
 def runner_should_exit_three_when_gate_check_returns_warn():
@@ -102,8 +139,43 @@ def runner_should_mark_error_and_keep_running_other_checks_when_a_check_raises()
     report = Runner(use_nice=False).run([raising, ok], FakeWorkspace({}))
 
     assert report.results["boom"].state is State.ERROR
+    assert report.results["boom"].diagnostic == "RuntimeError: boom"
     assert report.results["ok"].state is State.PASS
     assert report.exit_code == 3
+
+
+def runner_should_explain_vacuous_when_examined_is_below_min_surface():
+    report = Runner(use_nice=False).run([_ThinCheck()], FakeWorkspace({}))
+
+    result = report.results["thin"]
+
+    assert result.state is State.VACUOUS
+    assert result.diagnostic == "examined 1 < min_surface 2"
+
+
+def runner_should_attach_an_unparseable_finding_when_a_selected_file_has_a_syntax_error():
+    ws = FakeWorkspace(files={"broken.py": "def (:\n"})
+
+    report = Runner(use_nice=False).run([_AstCheck("ast")], ws)
+
+    result = report.results["ast"]
+    assert result.state is State.FAIL
+    assert [f.identity for f in result.findings] == [
+        ("ast", "broken.py", "unparseable"),
+    ]
+
+
+def runner_should_count_a_parse_failure_per_check_when_two_checks_read_one_broken_file(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"broken.py": "def (:\n"})
+    ws = Workspace(repo, "worktree")
+
+    report = Runner(use_nice=False).run(
+        [_AstCheck("first"), _AstCheck("second")], ws,
+    )
+
+    assert report.results["first"].unparseable_n == 1
+    assert report.results["second"].unparseable_n == 1
+    assert report.results["second"].state is State.FAIL
 
 
 def runner_should_size_workers_to_the_value_when_jobs_is_an_int():

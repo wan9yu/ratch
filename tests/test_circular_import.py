@@ -47,6 +47,8 @@ def missing_dependency_should_error_when_package_import_raises_modulenotfound(tm
 
     assert result.state is State.ERROR
     assert not result.findings
+    assert result.diagnostic.startswith("import failed: ")
+    assert "totally_absent_dep_xyz" in result.diagnostic
 
 
 def no_circular_import_should_bite_its_plants_when_checked_against_its_own_fixture():

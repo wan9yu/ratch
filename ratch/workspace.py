@@ -12,12 +12,11 @@ fixture (the FakeWorkspace twin), not in the check signature —
 mirroring the corpus's injected-Clock discipline, so a subprocess/
 behavioral check can exist while its self-tests stay deterministic.
 
-Counters skipped_n and unparseable_n are plain increments with no lock.
-The runner shares one Workspace across its thread pool, so an increment
-can be lost; a lost increment undercounts a report and can never move a
-positive count back to zero. That is an intentional tradeoff, not a
-correctness hole: the runner only asks whether unparseable_n is above
-zero.
+Counters skipped_n and unparseable_n are tracked per check view: read,
+AST and tracked caches are shared, but one check's parse failure never
+becomes another check's count. Shared caches are written without a lock;
+a duplicate computation is benign and the last write holds the same
+value.
 """
 
 import ast as _ast
@@ -60,28 +59,44 @@ class Workspace:
         return text
 
     def tracked_files(self, glob=None):
+        kept, _skipped = self._tracked_entries(glob)
+        return list(kept)
+
+    def _tracked_entries(self, glob=None):
         key = (self.view, glob)
-        if key in self._tracked_cache:
-            return list(self._tracked_cache[key])
+        cached = self._tracked_cache.get(key)
+        if cached is not None:
+            kept, skipped = cached
+            return list(kept), list(skipped)
         args = ["ls-files", "-s", "-z"]
         if glob is not None:
             args += ["--", glob]
         out = self._run_git(args).stdout
         kept = []
+        skipped = []
         for entry in out.split("\x00"):
             if not entry:
                 continue
             meta, _, path = entry.partition("\t")
             mode = meta.split()[0]
             if mode in ("120000", "160000"):
-                self.skipped_n += 1
+                skipped.append(path)
                 continue
-            if b"\x00" in self._raw_bytes(path):
-                self.skipped_n += 1
+            try:
+                raw = self._raw_bytes(path)
+            except FileNotFoundError:
+                skipped.append(path)
+                continue
+            if b"\x00" in raw:
+                skipped.append(path)
                 continue
             kept.append(path)
-        self._tracked_cache[key] = list(kept)
-        return kept
+        self._tracked_cache[key] = (list(kept), list(skipped))
+        self.skipped_n += len(skipped)
+        return kept, list(skipped)
+
+    def counter_view(self):
+        return WorkspaceView(self)
 
     def _raw_bytes(self, path):
         if self.view == "worktree":
@@ -193,3 +208,43 @@ class Workspace:
                         raise RuntimeError("unsafe archive path " + member.name)
                     tar.extract(member, dest)
         return dest
+
+
+class WorkspaceView:
+    """One check's counter view over a shared Workspace cache.
+
+    Reads, git calls and caches delegate to the parent; skipped and
+    unparseable paths belong to this view, so one check's evidence never
+    becomes another check's count.
+    """
+
+    def __init__(self, parent):
+        self._parent = parent
+        self._skipped = set()
+        self._unparseable = set()
+
+    def __getattr__(self, name):
+        return getattr(self._parent, name)
+
+    @property
+    def skipped_n(self):
+        return len(self._skipped)
+
+    @property
+    def unparseable_n(self):
+        return len(self._unparseable)
+
+    @property
+    def unparseable_paths(self):
+        return tuple(sorted(self._unparseable))
+
+    def tracked_files(self, glob=None):
+        kept, skipped = self._parent._tracked_entries(glob)
+        self._skipped.update(skipped)
+        return list(kept)
+
+    def ast(self, path):
+        tree = self._parent.ast(path)
+        if tree is None:
+            self._unparseable.add(path)
+        return tree

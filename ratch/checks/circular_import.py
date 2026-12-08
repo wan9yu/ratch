@@ -92,7 +92,12 @@ class NoCircularImport:
                 findings=[Finding(self.id, self.package, anchor,
                                   message=f"circular import: {anchor}")],
             )
-        return Result(self.id, State.ERROR, examined_n=0)
+        detail = stderr.strip().splitlines()
+        reason = detail[-1] if detail else "no stderr"
+        return Result(
+            self.id, State.ERROR, examined_n=0,
+            diagnostic=f"import failed: {reason}",
+        )
 
     def plants(self, ws):
         root = pathlib.Path(tempfile.mkdtemp(prefix="ratch-circ-"))

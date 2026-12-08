@@ -26,10 +26,13 @@ def _confine_hits(tree, names, attr_pairs):
             if not node.module:
                 continue
             mod = node.module
-            if mod in names or mod.split(".")[0] in names:
-                hits.append(mod)
             for alias in node.names:
+                dotted = f"{mod}.{alias.name}"
                 binds[alias.asname or alias.name] = (mod, alias.name)
+                if dotted in names:
+                    hits.append(dotted)
+                elif mod in names or mod.split(".")[0] in names:
+                    hits.append(mod)
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
@@ -45,6 +48,10 @@ def _confine_hits(tree, names, attr_pairs):
             bind = binds.get(func.value.id)
             if isinstance(bind, str) and (bind, func.attr) in attr_pairs:
                 hits.append(func.attr)
+            elif isinstance(bind, tuple):
+                mod, name = bind
+                if (f"{mod}.{name}", func.attr) in attr_pairs:
+                    hits.append(func.attr)
     return hits
 
 
@@ -54,9 +61,9 @@ class ConfinedImport:
     Rule:
         names=() and attrs=() is idle: VACUOUS, no scan. When set,
         tracked *.py outside allow_paths must not import those modules
-        (aliases count, unused imports count) or call attrs such as
-        os.pidfd_open. allow_paths= uses match_globs; empty means no
-        reviewed seam.
+        (aliases count, unused imports count, and from pkg import sub
+        matches pkg.sub) or call attrs such as os.pidfd_open.
+        allow_paths= uses match_globs; empty means no reviewed seam.
 
     Why:
         A wait primitive copied into a second module reopens a
@@ -68,6 +75,8 @@ class ConfinedImport:
     Not this:
         Not injected-clock (Call-only, Clock-armed). Not a ban on
         asyncio everywhere. Not a default names list from a CPython bug.
+        Not a resolver for relative imports: from . import leaf is not
+        matched, because the package context is not in the AST.
     """
 
     id = "confined-import"
@@ -133,6 +142,15 @@ class ConfinedImport:
             planted_ws=FakeWorkspace(files={"app.py": f"import {name}\n"}),
             expected=(self.id, "app.py", name),
         )
+        if "." in name:
+            package, _, leaf = name.rpartition(".")
+            yield Plant(
+                label="from-leak",
+                planted_ws=FakeWorkspace(
+                    files={"app.py": f"from {package} import {leaf}\n"}
+                ),
+                expected=(self.id, "app.py", name),
+            )
 
     def fixture(self, kit):
         return FakeWorkspace(files={"app.py": "x = 1\n"})

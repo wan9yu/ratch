@@ -38,6 +38,7 @@ class FakeWorkspace:
         self._today = today or datetime.date.today()
         self.skipped_n = 0
         self.unparseable_n = 0
+        self._unparseable_paths = set()
         self._plugin_classes = dict(plugin_classes or {})
 
     def tracked_files(self, glob=None):
@@ -54,7 +55,12 @@ class FakeWorkspace:
             return ast.parse(self.read(path))
         except SyntaxError:
             self.unparseable_n += 1
+            self._unparseable_paths.add(path)
             return None
+
+    @property
+    def unparseable_paths(self):
+        return tuple(sorted(self._unparseable_paths))
 
     def git_grep(self, pattern, cached=False, head=False):
         rx = re.compile(pattern)

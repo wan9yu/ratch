@@ -245,3 +245,26 @@ def tmp_tree_should_materialize_staged_content_when_view_is_index(tmp_path):
     dest = ws.tmp_tree()
 
     assert (pathlib.Path(dest) / "pkg" / "a.py").read_text() == "INDEX = 2\n"
+
+
+def tracked_files_should_skip_a_deleted_file_when_it_is_tracked_but_missing_on_disk(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n", "b.py": "y = 2\n"})
+    (repo / "b.py").unlink()
+
+    ws = Workspace(repo, "worktree")
+
+    assert ws.tracked_files() == ["a.py"]
+    assert ws.skipped_n == 1
+
+
+def counter_view_should_count_a_parse_failure_when_two_views_share_one_broken_file(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"broken.py": "def (:\n"})
+    ws = Workspace(repo, "worktree")
+
+    first = ws.counter_view()
+    second = ws.counter_view()
+    first.ast("broken.py")
+    second.ast("broken.py")
+
+    assert first.unparseable_n == 1
+    assert second.unparseable_n == 1

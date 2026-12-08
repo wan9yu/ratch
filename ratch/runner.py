@@ -23,20 +23,14 @@ VACUOUS's exit code (2) is numerically higher than FAIL's (1).
 """
 import concurrent.futures
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from ratch.result import Result, State, run_exit_code
+from ratch.result import Finding, Result, State, run_exit_code
 
 
 def derive_state(raw, examined_n, unparseable_n, tolerates_unparseable,
-                  findings, min_surface, has_unexpired_waiver, skipped_n=0):
-    """Re-derive the shipped state for one check from its raw report.
-
-    ``addressable`` is everything the check could have ruled on: what
-    it examined, what it skipped, and what it could not parse. A check
-    with nothing addressable and an unexpired waiver is not applicable
-    rather than vacuous.
-    """
+                 findings, min_surface):
+    """Re-derive the shipped state for one check from its raw report."""
     if raw is State.ERROR:
         return State.ERROR
     if raw is State.NOT_APPLICABLE:
@@ -45,9 +39,6 @@ def derive_state(raw, examined_n, unparseable_n, tolerates_unparseable,
         return State.FAIL
     if findings:
         return State.FAIL
-    addressable = examined_n + skipped_n + unparseable_n
-    if addressable == 0 and has_unexpired_waiver:
-        return State.NOT_APPLICABLE
     if examined_n < min_surface:
         return State.VACUOUS
     return State.PASS
@@ -73,6 +64,7 @@ class RunReport:
     view: str
     results: dict
     exit_code: int
+    entries: list = field(default_factory=list)
 
 
 class Runner:
@@ -88,8 +80,13 @@ class Runner:
             os.nice(self.nice)
 
         workers = _worker_count(self.jobs)
+
+        def run_check(check):
+            view = ws.counter_view() if hasattr(ws, "counter_view") else ws
+            return self._run_one(check, view)
+
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-            pairs = list(pool.map(lambda check: self._run_one(check, ws), checks))
+            pairs = list(pool.map(run_check, checks))
 
         results = {check.id: result for check, result in pairs}
         gates = [
@@ -97,24 +94,47 @@ class Runner:
             if getattr(check, "kind", "gate") != "eye"
         ]
         exit_code = run_exit_code(gates)
-        return RunReport(view=ws.view, results=results, exit_code=exit_code)
+        return RunReport(
+            view=ws.view, results=results, exit_code=exit_code,
+            entries=[(check.id, result) for check, result in pairs],
+        )
 
     def _run_one(self, check, ws):
         # A crashing check must never abort the run or count as a pass:
         # capture it as this check's own ERROR result and move on.
         try:
             r = check.check(ws)
-        except Exception:
-            r = Result(check_id=check.id, state=State.ERROR)
+        except Exception as exc:
+            r = Result(
+                check_id=check.id, state=State.ERROR,
+                diagnostic=f"{type(exc).__name__}: {exc}",
+            )
 
         # EXIT/PRECEDENCE carry no WARN entry, so any WARN that survived
         # here would silently exit 0. Coerce every kind's WARN to ERROR.
         if r.state is State.WARN:
             r.state = State.ERROR
+            if not r.diagnostic:
+                r.diagnostic = "WARN coerced to ERROR"
 
         min_surface = getattr(check, "min_surface", 1)
         r.state = derive_state(
-            r.state, r.examined_n, r.unparseable_n, check.tolerates_unparseable,
-            r.findings, min_surface, False, skipped_n=r.skipped_n,
+            r.state, r.examined_n, r.unparseable_n,
+            check.tolerates_unparseable, r.findings, min_surface,
         )
+        if r.state is State.FAIL and not check.tolerates_unparseable:
+            self._add_unparseable_findings(check, ws, r)
+        if r.state is State.VACUOUS and not r.diagnostic:
+            r.diagnostic = f"examined {r.examined_n} < min_surface {min_surface}"
         return check, r
+
+    @staticmethod
+    def _add_unparseable_findings(check, ws, result):
+        paths = getattr(ws, "unparseable_paths", ())
+        known = {(finding.path, finding.anchor) for finding in result.findings}
+        for path in paths:
+            if (path, "unparseable") in known:
+                continue
+            result.findings.append(Finding(
+                check.id, path, "unparseable", message="unparseable file",
+            ))

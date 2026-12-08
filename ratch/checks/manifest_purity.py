@@ -118,6 +118,7 @@ class ManifestPurity:
                 self.id, State.ERROR, examined_n=0,
                 skipped_n=ws.skipped_n, unparseable_n=ws.unparseable_n,
                 findings=[],
+                diagnostic=f"unparseable: {_MANIFEST}",
             )
         findings = _ambient_findings(self.id, _MANIFEST, tree)
         if findings:
@@ -129,10 +130,11 @@ class ManifestPurity:
         try:
             first = _load(source, "ratch_checks_purity_a")
             second = _load(source, "ratch_checks_purity_b")
-        except Exception:
+        except Exception as exc:
             return Result(
                 self.id, State.ERROR, examined_n=0,
                 skipped_n=ws.skipped_n, findings=[],
+                diagnostic=f"{type(exc).__name__}: {exc}",
             )
         if not hasattr(first, "CHECKS") or not hasattr(second, "CHECKS"):
             return Result(

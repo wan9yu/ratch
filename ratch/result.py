@@ -61,6 +61,7 @@ class Result:
     unparseable_n: int = 0
     findings: list[Finding] = field(default_factory=list)
     measured: MeasuredValue | None = None
+    diagnostic: str = ""
 
 
 def run_exit_code(results: Iterable[Result]) -> int:

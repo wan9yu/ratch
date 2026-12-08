@@ -112,3 +112,21 @@ def manifest_purity_should_be_discoverable_when_registered_as_an_entry_point():
 
     expected_plugin = ManifestPurity
     assert actual_plugin is expected_plugin
+
+
+def manifest_purity_should_error_with_a_diagnostic_when_the_manifest_does_not_parse():
+    ws = FakeWorkspace(files={"ratch_checks.py": "def (:\n"})
+
+    result = ManifestPurity().check(ws)
+
+    assert result.state is State.ERROR
+    assert result.diagnostic == "unparseable: ratch_checks.py"
+
+
+def manifest_purity_should_error_with_a_diagnostic_when_a_load_raises():
+    ws = FakeWorkspace(files={"ratch_checks.py": "raise RuntimeError('boom')\n"})
+
+    result = ManifestPurity().check(ws)
+
+    assert result.state is State.ERROR
+    assert result.diagnostic == "RuntimeError: boom"
