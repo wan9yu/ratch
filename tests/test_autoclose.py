@@ -75,3 +75,16 @@ def no_autoclose_keywords_should_error_when_rng_is_not_an_ancestor(tmp_path):
 
     assert result.state is State.ERROR
     assert "is not an ancestor of HEAD" in result.diagnostic
+
+
+def no_autoclose_keywords_should_fail_when_the_repo_is_shallow():
+    ws = FakeWorkspace(
+        files={'a.py': 'x = 1\n'},
+        git_log_text='tighten the parser\n\x1e',
+        shallow=True,
+    )
+
+    result = NoAutocloseKeywords().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == "shallow"

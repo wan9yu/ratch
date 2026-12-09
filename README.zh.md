@@ -44,10 +44,10 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 - `no-pytest-skip` — skip 掉却显示绿灯的测试；e2e 用 `paths=` 收窄
 - `no-hash-named-test` — 文件名带一段随后没人认得的十六进制
 - `todo-has-issue-ref` — 没有 issue 引用的欠债标记
-- `bdd-test-conventions` — 测试名读成一句话；正文恰好两个空行，分成 given / when / then 三段；`prefix=` / `blank_blocks=` / `forbid_comment_labels=`
+- `bdd-test-conventions` — 测试名读成一句话；正文恰好两个空行，分成 given / when / then 三段；`prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=`
 - `no-circular-import` — 只有一种 import 顺序能装上的包
 - `no-reassurance-words` — 让读者停止核对的安抚腔
-- `loc-cap` — Python 模块超过 1000 行
+- `loc-cap` — Python 模块超过 1000 行；`budgets=` 为指定文件设上限，stale 或 missing 都 FAIL
 - `no-external-font-cdn` — 已交付 HTML/CSS/JS 去拉远程字体；没有网页文件则为不适用
 
 **约定也必须套在约定上：**
@@ -59,10 +59,10 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 - `docs-equal-fresh-render` — 生成区等于现场渲染（meta）
 - `tests-repo-root-ssot` — 测试共用一个 ROOT，不自己 walk `__file__` 父目录
 - `injected-clock` — 接缝之外的 `time` / `asyncio` / `datetime` 读取，调用与裸引用都算；`strftime` 和无参转换按参数个数判定，字面零 sleep 是让出执行而非读取；`extra_time_attrs=` / `extra_dt_attrs=`；
-  `clock_path` / `clock_paths=` 按完整路径或目录后缀豁免，`clock_paths=` 只要有文件即启用，无需 Clock 类型，`require_armed=` 让缺失的接缝变成 VACUOUS
+  `clock_path` / `clock_paths=` 按完整路径或目录后缀豁免，`clock_paths=` 只要有文件即启用，无需 Clock 类型，`require_armed=` 让缺失的接缝变成 VACUOUS，`budgets=` 钉住单个文件的 clock 读取数
 - `confined-import` — 列出的 import 只许在 `allow_paths=`；空 `names=` 为 VACUOUS
 - `doc-cli-examples-valid` — 文档里的 ratch 命令能被 argparse 解析
-- `no-autoclose-keywords-in-commits` — 提交说明不会误关 issue
+- `no-autoclose-keywords-in-commits` — 提交说明不会误关 issue；`rng=` 锚定扫描；浅克隆 FAIL
 
 **眼睛** — 证据，从不让一次运行失败：
 

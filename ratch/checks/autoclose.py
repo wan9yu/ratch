@@ -54,6 +54,13 @@ class NoAutocloseKeywords:
         return State.PASS
 
     def check(self, ws):
+        if ws.is_shallow():
+            findings = [Finding(self.id, "<git>", "shallow",
+                                message="shallow clone; history is incomplete")]
+            return Result(
+                self.id, State.FAIL, examined_n=1,
+                skipped_n=ws.skipped_n, findings=findings,
+            )
         error = anchor_error(ws, self.rng)
         if error:
             return Result(

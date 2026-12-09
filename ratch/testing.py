@@ -29,9 +29,11 @@ class FakeWorkspace:
     """A Workspace-shaped view backed by an in-memory ``{path: text}`` dict."""
 
     def __init__(self, files, view="worktree", run_table=None, git_log_text="",
-                 identity=None, today=None, plugin_classes=None):
+                 identity=None, today=None, plugin_classes=None,
+                 shallow=False):
         self.files = dict(files)
         self.view = view
+        self.shallow = shallow
         self.run_table = dict(run_table or {})
         self.git_log_text = git_log_text
         self._identity = dict(identity or {"name": "", "email": ""})
@@ -76,6 +78,9 @@ class FakeWorkspace:
 
     def git_is_ancestor(self, rev):
         return True
+
+    def is_shallow(self):
+        return self.shallow
 
     def commit_identity(self):
         return dict(self._identity)

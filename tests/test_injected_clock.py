@@ -723,6 +723,15 @@ def injected_clock_should_fail_when_a_budget_is_stale_because_the_file_has_no_re
     assert [f.anchor for f in result.findings] == ["stale"]
 
 
+def injected_clock_should_fail_when_a_file_has_fewer_reads_than_its_budget():
+    ws = _armed("import time\nnow = time.time()\n")
+
+    result = InjectedClock(budgets={"app.py": 2}).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.anchor for f in result.findings] == ["stale"]
+
+
 def injected_clock_should_fail_when_a_budget_names_an_unexamined_path():
     ws = _armed("value = 1\n")
 

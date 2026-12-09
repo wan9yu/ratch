@@ -298,3 +298,24 @@ def git_log_should_raise_when_an_anchored_range_does_not_resolve(tmp_path):
 
     with pytest.raises(RuntimeError):
         ws.git_log(rng=missing + "..HEAD")
+
+
+def is_shallow_should_be_false_when_the_repository_has_full_history(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+
+    ws = Workspace(repo, "worktree")
+
+    assert ws.is_shallow() is False
+
+
+def is_shallow_should_be_true_when_the_clone_is_depth_one(tmp_path):
+    origin = make_tmp_repo(tmp_path / "origin", {"a.py": "x = 1\n"})
+    clone = tmp_path / "clone"
+    subprocess.run(
+        ["git", "clone", "-q", "--depth", "1", origin.as_uri(), str(clone)],
+        capture_output=True, check=True,
+    )
+
+    ws = Workspace(clone, "worktree")
+
+    assert ws.is_shallow() is True

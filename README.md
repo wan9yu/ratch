@@ -44,10 +44,10 @@ and CI install, run pytest, then `ratch check --compact`.
 - `no-pytest-skip` — skipped tests that read green; `paths=` for invariants vs e2e
 - `no-hash-named-test` — test files named with a forgotten hex suffix
 - `todo-has-issue-ref` — debt markers without an issue citation
-- `bdd-test-conventions` — test names that read as a sentence; exactly two blank lines split a body into given / when / then; `prefix=` / `blank_blocks=` / `forbid_comment_labels=`
+- `bdd-test-conventions` — test names that read as a sentence; exactly two blank lines split a body into given / when / then; `prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=`
 - `no-circular-import` — a package that only imports in one order
 - `no-reassurance-words` — prose that tells the reader to stop checking
-- `loc-cap` — Python modules over 1000 lines
+- `loc-cap` — Python modules over 1000 lines; `budgets=` grandfathers a named file, and a stale or missing budget FAILs
 - `no-external-font-cdn` — shipped HTML/CSS/JS fetching remote webfonts; no web files is not-applicable
 
 **The agreement must apply to the agreement:**
@@ -59,10 +59,10 @@ and CI install, run pytest, then `ratch check --compact`.
 - `docs-equal-fresh-render` — the generated region matches a live render (meta)
 - `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` parent walks
 - `injected-clock` — raw `time` / `asyncio` / `datetime` reads outside the seam, called or captured; `strftime` and the argument-free conversions are arity gated, a literal-zero sleep yields instead of reading; `extra_time_attrs=` / `extra_dt_attrs=`;
-  `clock_path` / `clock_paths=` exempt by exact path or directory suffix, `clock_paths=` arms on an existing file without a Clock type, `require_armed=` turns an absent seam VACUOUS
+  `clock_path` / `clock_paths=` exempt by exact path or directory suffix, `clock_paths=` arms on an existing file without a Clock type, `require_armed=` turns an absent seam VACUOUS, `budgets=` pins a file's clock reads
 - `confined-import` — listed imports stay in `allow_paths=`; empty `names=` is VACUOUS
 - `doc-cli-examples-valid` — documented ratch commands parse
-- `no-autoclose-keywords-in-commits` — commit messages that would auto-close issues
+- `no-autoclose-keywords-in-commits` — commit messages that would auto-close issues; `rng=` anchors the scan; a shallow clone FAILs
 
 **Eyes** — evidence, never a failed run:
 

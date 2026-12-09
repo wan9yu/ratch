@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import re
-from subprocess import CompletedProcess
 
 from ratch.check import Plant
 from ratch.checks import anchor_error, anchor_measure
@@ -74,8 +73,7 @@ class NoAiSignatures:
         return State.PASS
 
     def _is_shallow(self, ws):
-        proc = ws.run(["git", "rev-parse", "--is-shallow-repository"])
-        return proc.stdout.strip() == "true"
+        return ws.is_shallow()
 
     def _scan(self, haystack, path, prefix, findings):
         for pattern in self.patterns:
@@ -154,8 +152,6 @@ class NoAiSignatures:
         body = f"feat: thing\n\nCo-Authored-By: {bot} <{bot}-bot@example.test>\n"
         planted = FakeWorkspace(
             files={"ok.py": "x = 1\n"},
-            run_table={("git", "rev-parse", "--is-shallow-repository"):
-                       CompletedProcess([], 0, stdout="false\n")},
             git_log_text=_log_text([(sha, "Dev", "dev@example.test",
                                      "Dev", "dev@example.test", body)]),
         )
@@ -168,8 +164,6 @@ class NoAiSignatures:
     def fixture(self, kit):
         return FakeWorkspace(
             files={"clean.py": "x = 1\n"},
-            run_table={("git", "rev-parse", "--is-shallow-repository"):
-                       CompletedProcess([], 0, stdout="false\n")},
             git_log_text=_log_text([("feedface12345678", "Dev", "dev@example.test",
                                      "Dev", "dev@example.test", "feat: initial\n")]),
         )

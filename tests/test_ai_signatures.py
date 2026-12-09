@@ -1,4 +1,3 @@
-from subprocess import CompletedProcess
 
 from ratch.checks.ai_signatures import NoAiSignatures
 from ratch.result import State
@@ -14,17 +13,11 @@ def _log(*commits):
     return "\n".join(recs) + "\n"
 
 
-def _not_shallow():
-    return {("git", "rev-parse", "--is-shallow-repository"):
-            CompletedProcess([], 0, stdout="false\n")}
-
-
 def no_ai_signatures_should_fail_when_a_co_author_trailer_is_in_history():
     sha = "1a2b3c4d5e6f7a8b"
     body = "feat: thing\n\nCo-Authored-By: Bot <bot@example.test>\n"
     ws = FakeWorkspace(
         files={"ok.py": "x = 1\n"},
-        run_table=_not_shallow(),
         git_log_text=_log((sha, "Dev", "dev@example.test", "Dev", "dev@example.test", body)),
     )
 
@@ -42,7 +35,6 @@ def no_ai_signatures_should_fail_when_a_robot_emoji_appears_in_an_author_name():
     robot = "\N{ROBOT FACE}"
     ws = FakeWorkspace(
         files={"ok.py": "x = 1\n"},
-        run_table=_not_shallow(),
         git_log_text=_log((sha, f"{robot} agent", "a@example.test",
                            "Dev", "d@example.test", "chore: tick\n")),
     )
@@ -59,7 +51,6 @@ def no_ai_signatures_should_fail_when_a_robot_emoji_appears_in_an_author_name():
 def no_ai_signatures_should_pass_when_history_carries_no_attribution_shape():
     ws = FakeWorkspace(
         files={"ok.py": "x = 1\n"},
-        run_table=_not_shallow(),
         git_log_text=_log(("abc123abc123", "Dev", "dev@example.test",
                            "Dev", "dev@example.test", "feat: initial\n")),
     )
@@ -75,9 +66,8 @@ def no_ai_signatures_should_fail_when_the_repo_is_shallow():
     trailer = "feat: x\n\nCo-Authored-By: Bot <bot@example.test>\n"
     ws = FakeWorkspace(
         files={"ok.py": "x = 1\n"},
-        run_table={("git", "rev-parse", "--is-shallow-repository"):
-                   CompletedProcess([], 0, stdout="true\n")},
         git_log_text=_log((sha, "Dev", "dev@example.test", "Dev", "dev@example.test", trailer)),
+        shallow=True,
     )
 
     result = NoAiSignatures().check(ws)
@@ -91,7 +81,6 @@ def no_ai_signatures_should_fail_when_trailer_uses_github_lowercase_casing():
     body = "feat: thing\n\nCo-authored-by: Bot <bot@example.test>\n"
     ws = FakeWorkspace(
         files={"ok.py": "x = 1\n"},
-        run_table=_not_shallow(),
         git_log_text=_log((sha, "Dev", "dev@example.test", "Dev", "dev@example.test", body)),
     )
 
@@ -111,7 +100,6 @@ def no_ai_signatures_should_bite_on_every_plant_when_checked_against_its_own_fix
 def no_ai_signatures_should_pass_and_note_the_range_when_rng_anchors_an_ancestor():
     ws = FakeWorkspace(
         files={"ok.py": "x = 1\n"},
-        run_table=_not_shallow(),
         git_log_text=_log(("1a2b3c4d5e6f7a8b", "Dev", "dev@example.test",
                            "Dev", "dev@example.test", "chore: tick\n")),
     )
@@ -124,7 +112,7 @@ def no_ai_signatures_should_pass_and_note_the_range_when_rng_anchors_an_ancestor
 
 
 def no_ai_signatures_should_error_when_rng_is_not_a_full_sha():
-    ws = FakeWorkspace(files={"ok.py": "x = 1\n"}, run_table=_not_shallow())
+    ws = FakeWorkspace(files={"ok.py": "x = 1\n"})
 
     result = NoAiSignatures(rng="v1.0.0..HEAD").check(ws)
 
@@ -145,7 +133,6 @@ def no_ai_signatures_should_error_when_rng_is_not_an_ancestor(tmp_path):
 def no_ai_signatures_should_omit_the_range_when_log_is_not_a_source():
     ws = FakeWorkspace(
         files={"ok.py": "x = 1\n"},
-        run_table=_not_shallow(),
     )
 
     result = NoAiSignatures(rng="a" * 40, sources=("files",)).check(ws)

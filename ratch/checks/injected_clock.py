@@ -217,10 +217,10 @@ class InjectedClock:
         and union into the module before the last dot; a spec with no
         dot lands in time, or in datetime for extra_dt_attrs=.
         Defaults are never replaced.
-        budgets={path: n} grandfathers a file at n clock reads (n >= 1);
-        a file over its budget, a budget for an unexamined path, or a
-        budgeted file with no reads is a finding. No budget is written or
-        lowered by the check.
+        budgets={path: n} pins a file to exactly n clock reads (n >= 1);
+        more or fewer is a finding (raise or lower the budget), a budget
+        for an unexamined path is missing, and no budget is written by the
+        check.
         Arming: clock_paths=None arms on any tracked *.py defining
         class Clock; clock_paths= arms on any listed path that exists
         and skips that class scan. clock_path (clock.py by default)
@@ -318,10 +318,10 @@ class InjectedClock:
                 self.id, path, str(len(hits)),
                 message=f"{len(hits)} clock reads > budget {budget}",
             )]
-        if not hits:
+        if len(hits) < budget:
             return [Finding(
                 self.id, path, "stale",
-                message="stale budget: no clock reads",
+                message=f"{len(hits)} clock reads < budget {budget}; lower it",
             )]
         return []
 

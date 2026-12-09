@@ -173,6 +173,10 @@ class Workspace:
         proc = self._run_git(["merge-base", "--is-ancestor", rev, "HEAD"])
         return proc.returncode == 0
 
+    def is_shallow(self):
+        proc = self._run_git(["rev-parse", "--is-shallow-repository"])
+        return proc.stdout.strip() == "true"
+
     def run(self, argv, cwd=None, env=None):
         return subprocess.run(
             argv,
