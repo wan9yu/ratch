@@ -5,6 +5,7 @@ import re
 from subprocess import CompletedProcess
 
 from ratch.check import Plant
+from ratch.checks import anchor_error, anchor_measure
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -22,6 +23,9 @@ class NoAiSignatures:
     Rule:
         No commit message or committer/author identity, across the entire
         reachable history, may match any configured attribution shape.
+        rng= narrows the scan to <rng>..HEAD: rng is a full 40-hex commit
+        SHA, must be an ancestor of HEAD, and a bad anchor is ERROR. The
+        default None scans the whole history.
 
     Why:
         An AI attribution trailer or bot identity is a provenance leak that
@@ -53,13 +57,14 @@ class NoAiSignatures:
         r"Assisted by",
         "\N{ROBOT FACE}",
         r"[\w.+-]+@users\.noreply\.[\w.]+",
-    ), min_surface=1, sources=("log",), files=()):
+    ), min_surface=1, sources=("log",), files=(), rng=None):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.patterns = tuple(patterns)
         self.min_surface = min_surface
         self.sources = tuple(sources)
         self.files = tuple(files)
+        self.rng = rng
 
     def _state(self, findings, examined_n):
         if findings:
@@ -93,10 +98,24 @@ class NoAiSignatures:
                 self.id, State.FAIL, examined_n=1,
                 skipped_n=ws.skipped_n, findings=findings,
             )
-        if "log" in self.sources:
-            raw = ws.git_log(
-                fmt="%H%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x00",
+        error = anchor_error(ws, self.rng)
+        if error:
+            return Result(
+                self.id, State.ERROR, examined_n=0,
+                skipped_n=ws.skipped_n, diagnostic=error,
             )
+        if "log" in self.sources:
+            range_spec = f"{self.rng}..HEAD" if self.rng else None
+            try:
+                raw = ws.git_log(
+                    fmt="%H%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x00",
+                    rng=range_spec,
+                )
+            except RuntimeError as exc:
+                return Result(
+                    self.id, State.ERROR, examined_n=0,
+                    skipped_n=ws.skipped_n, diagnostic=str(exc),
+                )
             fields = raw.split("\x00")
             for i in range(0, len(fields) - 5, 6):
                 sha = fields[i].strip()
@@ -124,6 +143,9 @@ class NoAiSignatures:
             self.id, self._state(findings, examined_n),
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=0, findings=findings,
+            measured=anchor_measure(
+                ws, self.rng if "log" in self.sources else None,
+            ),
         )
 
     def plants(self, ws):

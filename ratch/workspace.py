@@ -164,7 +164,14 @@ class Workspace:
         args = ["log", "--format=" + fmt, *(extra or ())]
         if rng is not None:
             args.append(rng)
-        return self._run_git(args).stdout
+        proc = self._run_git(args)
+        if rng is not None and proc.returncode != 0:
+            raise RuntimeError(proc.stderr.strip() or "git log failed")
+        return proc.stdout
+
+    def git_is_ancestor(self, rev):
+        proc = self._run_git(["merge-base", "--is-ancestor", rev, "HEAD"])
+        return proc.returncode == 0
 
     def run(self, argv, cwd=None, env=None):
         return subprocess.run(

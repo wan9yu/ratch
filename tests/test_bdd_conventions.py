@@ -278,3 +278,12 @@ def bdd_test_conventions_should_pass_when_a_comment_label_has_more_words():
     ).check(ws)
 
     assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_pass_when_require_when_is_false_and_a_name_has_no_condition():
+    src = "def foo_should_bar():\n    x = 1\n\n    y = 2\n\n    assert x\n"
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(require_when=False).check(ws)
+
+    assert result.state is State.PASS

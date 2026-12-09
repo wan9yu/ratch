@@ -2,7 +2,8 @@ import importlib
 
 from ratch.registry import discover
 from ratch.result import State
-from ratch.testing import FakeWorkspace, assert_bites
+from ratch.testing import FakeWorkspace, assert_bites, make_tmp_repo
+from ratch.workspace import Workspace
 
 NoAutocloseKeywords = importlib.import_module(
     "ratch.checks.autoclose"
@@ -41,3 +42,36 @@ def no_autoclose_keywords_should_be_discoverable_when_registered_as_an_entry_poi
     loaded = catalog.get("no-autoclose-keywords-in-commits")
 
     assert loaded is NoAutocloseKeywords
+
+
+def no_autoclose_keywords_should_pass_and_note_the_range_when_rng_anchors_an_ancestor():
+    ws = FakeWorkspace(
+        files={'a.py': 'x = 1\n'}, git_log_text='tighten the parser\n\x1e',
+    )
+
+    result = NoAutocloseKeywords(rng="a" * 40).check(ws)
+
+    assert result.state is State.PASS
+    assert result.measured is not None
+    assert ("a" * 40) in str(result.measured.value)
+
+
+def no_autoclose_keywords_should_error_when_rng_is_not_a_full_sha():
+    ws = FakeWorkspace(
+        files={'a.py': 'x = 1\n'}, git_log_text='tighten the parser\n\x1e',
+    )
+
+    result = NoAutocloseKeywords(rng="v1.0.0..HEAD").check(ws)
+
+    assert result.state is State.ERROR
+    assert result.diagnostic == "rng must be a full 40-hex commit SHA"
+
+
+def no_autoclose_keywords_should_error_when_rng_is_not_an_ancestor(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+    ws = Workspace(repo, "worktree")
+
+    result = NoAutocloseKeywords(rng="0" * 40).check(ws)
+
+    assert result.state is State.ERROR
+    assert "is not an ancestor of HEAD" in result.diagnostic

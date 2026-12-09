@@ -2,6 +2,7 @@
 import re
 
 from ratch.check import Plant
+from ratch.checks import anchor_error, anchor_measure
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -16,7 +17,9 @@ class NoAutocloseKeywords:
 
     Rule:
         git log subjects and bodies must not match fix/close/resolve
-        plus a hash-number issue citation.
+        plus a hash-number issue citation. rng= narrows the scan to
+        <rng>..HEAD: rng is a full 40-hex commit SHA, must be an
+        ancestor of HEAD, and a bad anchor is ERROR.
 
     Why:
         Agent-written trailers close issues by accident; the message
@@ -37,10 +40,11 @@ class NoAutocloseKeywords:
     confidence = "inferred"
     tolerates_unparseable = False
 
-    def __init__(self, min_surface=1):
+    def __init__(self, min_surface=1, rng=None):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
+        self.rng = rng
 
     def _state(self, findings, examined_n):
         if findings:
@@ -50,7 +54,20 @@ class NoAutocloseKeywords:
         return State.PASS
 
     def check(self, ws):
-        text = ws.git_log(fmt="%s%n%b%n%x1e")
+        error = anchor_error(ws, self.rng)
+        if error:
+            return Result(
+                self.id, State.ERROR, examined_n=0,
+                skipped_n=ws.skipped_n, diagnostic=error,
+            )
+        range_spec = f"{self.rng}..HEAD" if self.rng else None
+        try:
+            text = ws.git_log(fmt="%s%n%b%n%x1e", rng=range_spec)
+        except RuntimeError as exc:
+            return Result(
+                self.id, State.ERROR, examined_n=0,
+                skipped_n=ws.skipped_n, diagnostic=str(exc),
+            )
         records = [block.strip() for block in text.split("\x1e") if block.strip()]
         findings = []
         examined_n = len(records)
@@ -64,6 +81,7 @@ class NoAutocloseKeywords:
         return Result(
             self.id, self._state(findings, examined_n),
             examined_n=examined_n, skipped_n=ws.skipped_n, findings=findings,
+            measured=anchor_measure(ws, self.rng),
         )
 
     def plants(self, ws):

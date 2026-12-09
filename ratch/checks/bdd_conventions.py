@@ -56,12 +56,14 @@ def _shape_ok(blank_blocks, node, lines, header_end):
     return blocks == blank_blocks and blanks == blank_blocks - 1
 
 
-def _is_bdd_name(name, prefix):
+def _is_bdd_name(name, prefix, require_when):
     if prefix and not name.startswith(prefix):
         return None
     if not prefix and name.startswith("test_"):
         return False
-    if "_should_" not in name or "_when_" not in name:
+    if "_should_" not in name:
+        return False
+    if require_when and "_when_" not in name:
         return False
     return "or" not in name.split("_")
 
@@ -99,6 +101,8 @@ class BddTestConventions:
         then. Fewer blocks, more blocks, a doubled gap or a stray blank
         line fails. blank_blocks=0 skips body shape. A blank line inside
         a multi-line string or bracket expression is not a separator.
+        require_when=True (default) also requires the _when_ condition
+        clause; False accepts subject_should_outcome names.
         forbid_comment_labels=() is idle; a nonempty tuple flags a
         standalone `# label` line.
 
@@ -109,7 +113,8 @@ class BddTestConventions:
 
     Proven in:
         A test name reads as subject_should_outcome_when_condition,
-        with no test_ prefix and no or segment. Exactly two blank lines
+        with no test_ prefix and no or segment. require_when=False
+        accepts subject_should_outcome. Exactly two blank lines
         split the body into given, when and then. Standalone comment
         labels are optional.
 
@@ -128,12 +133,13 @@ class BddTestConventions:
     tolerates_unparseable = False
 
     def __init__(self, min_surface=1, prefix="", blank_blocks=3,
-                 forbid_comment_labels=()):
+                 forbid_comment_labels=(), require_when=True):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
         self.prefix = prefix
         self.blank_blocks = blank_blocks
+        self.require_when = require_when
         self.forbid_comment_labels = frozenset(
             label.lower() for label in forbid_comment_labels
         )
@@ -163,7 +169,7 @@ class BddTestConventions:
                 name = node.name
                 if name.startswith("_"):
                     continue
-                verdict = _is_bdd_name(name, self.prefix)
+                verdict = _is_bdd_name(name, self.prefix, self.require_when)
                 if verdict is None:
                     continue
                 if not verdict:

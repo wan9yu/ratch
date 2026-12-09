@@ -74,6 +74,9 @@ class FakeWorkspace:
     def git_log(self, rng=None, fmt="%H", extra=None):
         return self.git_log_text
 
+    def git_is_ancestor(self, rev):
+        return True
+
     def commit_identity(self):
         return dict(self._identity)
 

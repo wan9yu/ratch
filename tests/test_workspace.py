@@ -5,6 +5,8 @@ import os
 import pathlib
 import subprocess
 
+import pytest
+
 from ratch.testing import make_tmp_repo
 from ratch.workspace import Workspace
 
@@ -268,3 +270,31 @@ def counter_view_should_count_a_parse_failure_when_two_views_share_one_broken_fi
 
     assert first.unparseable_n == 1
     assert second.unparseable_n == 1
+
+
+def git_log_should_scan_only_commits_after_the_anchor_when_rng_is_given(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+    anchor = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    (repo / "a.py").write_text("x = 2\n")
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-am", "second"],
+        capture_output=True, check=True,
+    )
+
+    ws = Workspace(repo, "worktree")
+    log = ws.git_log(rng=anchor + "..HEAD", fmt="%s")
+
+    assert log.strip() == "second"
+
+
+def git_log_should_raise_when_an_anchored_range_does_not_resolve(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+
+    ws = Workspace(repo, "worktree")
+    missing = "0" * 40
+
+    with pytest.raises(RuntimeError):
+        ws.git_log(rng=missing + "..HEAD")

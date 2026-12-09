@@ -217,6 +217,10 @@ class InjectedClock:
         and union into the module before the last dot; a spec with no
         dot lands in time, or in datetime for extra_dt_attrs=.
         Defaults are never replaced.
+        budgets={path: n} grandfathers a file at n clock reads (n >= 1);
+        a file over its budget, a budget for an unexamined path, or a
+        budgeted file with no reads is a finding. No budget is written or
+        lowered by the check.
         Arming: clock_paths=None arms on any tracked *.py defining
         class Clock; clock_paths= arms on any listed path that exists
         and skips that class scan. clock_path (clock.py by default)
@@ -259,7 +263,7 @@ class InjectedClock:
     def __init__(self, min_surface=1, clock_path="clock.py",
                  clock_paths=None, paths=None,
                  extra_time_attrs=(), extra_dt_attrs=(),
-                 require_armed=False):
+                 require_armed=False, budgets=None):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
@@ -267,6 +271,12 @@ class InjectedClock:
         self.clock_path = clock_path
         self.clock_paths = None if clock_paths is None else tuple(clock_paths)
         self.paths = None if paths is None else tuple(paths)
+        self.budgets = {}
+        for path, cap in (budgets or {}).items():
+            if (not isinstance(cap, int) or isinstance(cap, bool)
+                    or cap < 1):
+                raise ValueError("budgets must be positive ints")
+            self.budgets[str(path)] = cap
         attrs = {module: set(names) for module, names in _DEFAULT_ATTRS.items()}
         for spec in extra_time_attrs:
             module, name = _split_spec(spec, "time")
@@ -295,6 +305,26 @@ class InjectedClock:
             for entry in entries
         )
 
+    def _file_findings(self, path, hits):
+        budget = self.budgets.get(path)
+        if budget is None:
+            return [
+                Finding(self.id, path, anchor, line=line,
+                        message=f"raw time: {anchor}")
+                for anchor, line in hits
+            ]
+        if len(hits) > budget:
+            return [Finding(
+                self.id, path, str(len(hits)),
+                message=f"{len(hits)} clock reads > budget {budget}",
+            )]
+        if not hits:
+            return [Finding(
+                self.id, path, "stale",
+                message="stale budget: no clock reads",
+            )]
+        return []
+
     def check(self, ws):
         trees = []
         found_clock = False
@@ -322,15 +352,19 @@ class InjectedClock:
             )
         findings = []
         examined_n = 0
+        seen = set()
         for path, tree in trees:
             if self._clock_ok(path) or not match_globs(path, self.paths):
                 continue
             examined_n += 1
+            seen.add(path)
             hits = _time_hits(tree, self.attrs)
-            for anchor, line in hits:
+            findings.extend(self._file_findings(path, hits))
+        for path in self.budgets:
+            if path not in seen:
                 findings.append(
-                    Finding(self.id, path, anchor, line=line,
-                            message=f"raw time: {anchor}")
+                    Finding(self.id, path, "missing",
+                            message="budget for an unexamined path")
                 )
         return Result(
             self.id, self._state(findings, examined_n),

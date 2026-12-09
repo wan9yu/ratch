@@ -2,7 +2,9 @@ from subprocess import CompletedProcess
 
 from ratch.checks.ai_signatures import NoAiSignatures
 from ratch.result import State
-from ratch.testing import FakeWorkspace, assert_bites
+from ratch.testing import FakeWorkspace, assert_bites, make_tmp_repo
+from ratch.workspace import Workspace
+
 
 # git renders `--format="...%B%x00"` as `sha\0an\0ae\0cn\0ce\0body\0`
 # per commit, joining records with "\n"; this mirrors those exact bytes so
@@ -104,3 +106,49 @@ def no_ai_signatures_should_bite_on_every_plant_when_checked_against_its_own_fix
     assert_bites(check, tmp_path)
 
     assert check.id
+
+
+def no_ai_signatures_should_pass_and_note_the_range_when_rng_anchors_an_ancestor():
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        run_table=_not_shallow(),
+        git_log_text=_log(("1a2b3c4d5e6f7a8b", "Dev", "dev@example.test",
+                           "Dev", "dev@example.test", "chore: tick\n")),
+    )
+
+    result = NoAiSignatures(rng="a" * 40).check(ws)
+
+    assert result.state is State.PASS
+    assert result.measured is not None
+    assert ("a" * 40) in str(result.measured.value)
+
+
+def no_ai_signatures_should_error_when_rng_is_not_a_full_sha():
+    ws = FakeWorkspace(files={"ok.py": "x = 1\n"}, run_table=_not_shallow())
+
+    result = NoAiSignatures(rng="v1.0.0..HEAD").check(ws)
+
+    assert result.state is State.ERROR
+    assert result.diagnostic == "rng must be a full 40-hex commit SHA"
+
+
+def no_ai_signatures_should_error_when_rng_is_not_an_ancestor(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"ok.py": "x = 1\n"})
+    ws = Workspace(repo, "worktree")
+
+    result = NoAiSignatures(rng="0" * 40).check(ws)
+
+    assert result.state is State.ERROR
+    assert "is not an ancestor of HEAD" in result.diagnostic
+
+
+def no_ai_signatures_should_omit_the_range_when_log_is_not_a_source():
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        run_table=_not_shallow(),
+    )
+
+    result = NoAiSignatures(rng="a" * 40, sources=("files",)).check(ws)
+
+    assert result.state is State.VACUOUS
+    assert result.measured is None

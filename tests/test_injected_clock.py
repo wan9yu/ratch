@@ -687,3 +687,55 @@ def injected_clock_should_fail_when_a_dotless_dt_extra_spec_matches_a_datetime_c
 
     assert result.state is State.FAIL
     assert result.findings[0].anchor == "datetime.fromtimestamp"
+
+
+def injected_clock_should_pass_when_a_file_stays_within_its_budget():
+    ws = _armed(
+        "import time\nnow = time.time()\nstamp = time.monotonic_ns()\n",
+    )
+
+    result = InjectedClock(budgets={"app.py": 2}).check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1
+
+
+def injected_clock_should_fail_when_a_file_exceeds_its_budget():
+    ws = _armed(
+        "import time\n"
+        "now = time.time()\n"
+        "stamp = time.monotonic_ns()\n"
+        "tick = time.perf_counter()\n"
+    )
+
+    result = InjectedClock(budgets={"app.py": 2}).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.anchor for f in result.findings] == ["3"]
+
+
+def injected_clock_should_fail_when_a_budget_is_stale_because_the_file_has_no_reads():
+    ws = _armed("value = 1\n")
+
+    result = InjectedClock(budgets={"app.py": 2}).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.anchor for f in result.findings] == ["stale"]
+
+
+def injected_clock_should_fail_when_a_budget_names_an_unexamined_path():
+    ws = _armed("value = 1\n")
+
+    result = InjectedClock(budgets={"other.py": 2}).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.anchor for f in result.findings] == ["missing"]
+
+
+def injected_clock_should_raise_when_a_budget_is_not_positive():
+    invalid_budget = {"app.py": 0}
+
+    with pytest.raises(ValueError) as raised:
+        InjectedClock(budgets=invalid_budget)
+
+    assert "budgets" in str(raised.value)

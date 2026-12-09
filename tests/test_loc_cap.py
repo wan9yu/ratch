@@ -1,5 +1,7 @@
 import importlib
 
+import pytest
+
 from ratch.registry import discover
 from ratch.result import State
 from ratch.testing import FakeWorkspace, assert_bites
@@ -55,3 +57,48 @@ def loc_cap_should_fail_when_paths_selects_an_oversize_module():
     result = LocCap(paths=("pkg/**/*.py",)).check(ws)
 
     assert result.state is State.FAIL
+
+
+def loc_cap_should_pass_when_a_grandfathered_file_stays_within_its_budget():
+    ws = FakeWorkspace(files={"a.py": "x = 1\n" * 4})
+
+    result = LocCap(max_lines=2, budgets={"a.py": 5}).check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1
+
+
+def loc_cap_should_fail_when_a_file_exceeds_its_budget():
+    ws = FakeWorkspace(files={"a.py": "x = 1\n" * 4})
+
+    result = LocCap(max_lines=2, budgets={"a.py": 3}).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.anchor for f in result.findings] == ["4"]
+
+
+def loc_cap_should_fail_when_a_budget_is_stale_because_the_file_is_under_max_lines():
+    ws = FakeWorkspace(files={"a.py": "x = 1\n"})
+
+    result = LocCap(max_lines=2, budgets={"a.py": 3}).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.anchor for f in result.findings] == ["stale"]
+
+
+def loc_cap_should_fail_when_a_budget_names_an_unexamined_path():
+    ws = FakeWorkspace(files={"a.py": "x = 1\n"})
+
+    result = LocCap(max_lines=2, budgets={"other.py": 3}).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.anchor for f in result.findings] == ["missing"]
+
+
+def loc_cap_should_raise_when_a_budget_is_below_max_lines():
+    invalid_budget = {"a.py": 900}
+
+    with pytest.raises(ValueError) as raised:
+        LocCap(max_lines=1000, budgets=invalid_budget)
+
+    assert "budgets" in str(raised.value)
