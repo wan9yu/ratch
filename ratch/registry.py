@@ -9,7 +9,7 @@ import importlib.metadata
 import importlib.util
 import pathlib
 
-__all__ = ["discover", "load_manifest"]
+__all__ = ["discover", "load_manifest", "resolve_root"]
 
 
 def discover():
@@ -34,3 +34,16 @@ def load_manifest(repo_root):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return list(module.CHECKS)
+
+
+def resolve_root(start=None):
+    """Return the nearest ancestor holding ratch_checks.py or .git."""
+    root = pathlib.Path.cwd() if start is None else pathlib.Path(start)
+    root = root.resolve()
+    for candidate in (root, *root.parents):
+        if (
+            (candidate / "ratch_checks.py").is_file()
+            or (candidate / ".git").exists()
+        ):
+            return candidate
+    return root

@@ -20,6 +20,14 @@ non-zero; a gate with empty needles is VACUOUS (exit 2) until you pass
 enabled, catalog, or meta; `ratch describe no-forbidden-literal` prints
 the docstring. They do not run checks.
 
+To run the same manifest from pytest, add `--ratch` to `addopts`; the
+plugin resolves `ratch_checks.py` from the pytest rootdir and walks up
+to the repository root. `--ratch` without a manifest is a usage error,
+and a run with no enabled checks prints one line on stderr. A check
+that examined nothing is VACUOUS (exit 2); NOT_APPLICABLE (exit 0)
+means the check has no surface in this repository, as with
+`no-external-font-cdn` in a repo with no web files.
+
 This repository is gated by its own root `ratch_checks.py`. `./build.sh`
 and CI install, run pytest, then `ratch check --compact`.
 
@@ -27,7 +35,7 @@ and CI install, run pytest, then `ratch check --compact`.
 
 - `no-forbidden-literal` — configured tokens in content, paths, or the tip commit; empty `patterns=` is VACUOUS; `exclude_paths=` skips content and filename
 - `no-first-person` — record prose without first-person voice
-- `no-ai-signatures` — attribution trailers; `sources=` can add tags and files; a shallow clone FAILs
+- `no-ai-signatures` — attribution trailers; `sources=` can add tags and files; `rng=` anchors the scan to a commit SHA; a shallow clone FAILs
 
 **Debris agents leave in the tree:**
 

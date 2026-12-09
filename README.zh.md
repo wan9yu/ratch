@@ -23,13 +23,19 @@ python -m ratch describe no-forbidden-literal
 
 闸失败则非零退出；空 `patterns=` / `needles=` 为 VACUOUS（退出 2），逼你配针。眼睛只打印，不改退出码。`ratch list` 标 enabled / catalog / meta。
 
+pytest 里跑同一份 manifest：把 `--ratch` 加进 `addopts`；插件从 pytest
+rootdir 向上找到仓库根再解析 `ratch_checks.py`。`--ratch` 没有 manifest
+是用法错误；没有启用任何检查时会在 stderr 打一行。什么都没检查到的检查是
+VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库没有适用面，
+例如没有网页文件的仓库里的 `no-external-font-cdn`。
+
 ## 插件
 
 **出处** — 提交身份不再是某个人：
 
 - `no-forbidden-literal` — 你传入的字面量；空 `patterns=` 为 VACUOUS；`exclude_paths=` 跳过内容和文件名
 - `no-first-person` — 记录散文去掉第一人称
-- `no-ai-signatures` — 归属拖车；`sources=` 可加 tags/files；浅克隆 FAIL
+- `no-ai-signatures` — 归属拖车；`sources=` 可加 tags/files；`rng=` 把扫描锚定到某个 commit SHA；浅克隆 FAIL
 
 **树里会留下的残渣：**
 

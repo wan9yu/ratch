@@ -106,11 +106,19 @@ class ManifestPurity:
             return State.VACUOUS
         return State.PASS
 
+    @staticmethod
+    def _missing_hint(ws):
+        root = getattr(ws, "repo_root", None)
+        if root is not None and (pathlib.Path(root) / _MANIFEST).is_file():
+            return "ratch_checks.py is not tracked; git add ratch_checks.py"
+        return "ratch_checks.py is absent; create it at the repo root"
+
     def check(self, ws):
         if _MANIFEST not in ws.tracked_files():
             return Result(
                 self.id, self._state([], 0),
                 examined_n=0, skipped_n=ws.skipped_n, findings=[],
+                diagnostic=self._missing_hint(ws),
             )
         tree = ws.ast(_MANIFEST)
         if tree is None:

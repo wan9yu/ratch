@@ -1,6 +1,7 @@
 from ratch.checks.manifest_purity import ManifestPurity
 from ratch.result import State
-from ratch.testing import FakeWorkspace, assert_bites
+from ratch.testing import FakeWorkspace, assert_bites, make_tmp_repo
+from ratch.workspace import Workspace
 
 _CLEAN = (
     "from ratch.checks.forbidden_literal import NoForbiddenLiteral\n"
@@ -15,6 +16,17 @@ def manifest_purity_should_be_vacuous_when_no_manifest_file_exists():
 
     assert result.state is State.VACUOUS
     assert result.examined_n == 0
+    assert "ratch_checks.py is absent" in result.diagnostic
+
+
+def manifest_purity_should_ask_for_git_add_when_the_manifest_is_untracked(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"ok.py": "x = 1\n"})
+    (repo / "ratch_checks.py").write_text(_CLEAN)
+
+    result = ManifestPurity().check(Workspace(repo, "worktree"))
+
+    assert result.state is State.VACUOUS
+    assert "git add ratch_checks.py" in result.diagnostic
 
 
 def manifest_purity_should_fail_when_the_manifest_reads_os_environ():

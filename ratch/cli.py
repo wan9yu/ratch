@@ -6,10 +6,9 @@ Only check builds a Workspace and a Runner (and may request nicing).
 import argparse
 import inspect
 import os
-import pathlib
 import sys
 
-from ratch.registry import discover, load_manifest
+from ratch.registry import discover, load_manifest, resolve_root
 from ratch.reporter import render_text
 from ratch.runner import Runner
 from ratch.workspace import Workspace
@@ -58,17 +57,25 @@ def cmd_describe(check_id):
 def main(argv=None):
     args = build_parser().parse_args(argv)
 
-    cwd = pathlib.Path.cwd()
+    root = resolve_root()
     if args.command == "list":
-        return cmd_list(cwd)
+        return cmd_list(root)
     if args.command == "describe":
         return cmd_describe(args.id)
 
     if args.compact:
         os.environ["RATCH_COMPACT"] = "1"
     view = "index" if args.staged else "worktree"
-    ws = Workspace(cwd, view)
-    checks = load_manifest(cwd)
+    ws = Workspace(root, view)
+    checks = load_manifest(root)
+    if not checks:
+        manifest = root / "ratch_checks.py"
+        if manifest.is_file():
+            print(f"0 checks enabled: {manifest} defines no checks",
+                  file=sys.stderr)
+        else:
+            print(f"0 checks enabled: no ratch_checks.py at {root}",
+                  file=sys.stderr)
     report = Runner(use_nice=True).run(checks, ws)
     print(render_text(report))
     return report.exit_code

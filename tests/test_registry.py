@@ -1,7 +1,7 @@
 import pytest
 
 from ratch.checks.forbidden_literal import NoForbiddenLiteral
-from ratch.registry import discover, load_manifest
+from ratch.registry import discover, load_manifest, resolve_root
 
 
 def discover_should_resolve_no_forbidden_literal_when_the_package_is_installed():
@@ -19,6 +19,38 @@ def load_manifest_should_return_no_checks_when_no_manifest_exists(tmp_path):
     actual_count = len(checks)
 
     assert actual_count == 0
+
+
+def resolve_root_should_walk_up_to_the_repository_root_when_start_is_a_subdirectory(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    sub = repo / "pkg" / "sub"
+    sub.mkdir(parents=True)
+
+    actual_root = resolve_root(sub)
+
+    assert actual_root == repo
+
+
+def resolve_root_should_prefer_a_nearer_manifest_when_one_exists(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    inner = repo / "pkg"
+    inner.mkdir()
+    (inner / "ratch_checks.py").write_text("CHECKS = []\n")
+
+    actual_root = resolve_root(inner)
+
+    assert actual_root == inner
+
+
+def resolve_root_should_return_the_start_when_no_marker_exists(tmp_path):
+    start = tmp_path / "plain"
+    start.mkdir()
+
+    actual_root = resolve_root(start)
+
+    assert actual_root == start
 
 
 def no_forbidden_literal_should_raise_when_min_surface_is_zero():

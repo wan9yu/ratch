@@ -93,3 +93,40 @@ def main_should_return_one_when_the_describe_id_is_unknown(capsys):
 
     assert code == 1
     assert "no-such-check" in err
+
+
+def main_should_print_a_zero_check_line_when_no_manifest_exists(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert f"no ratch_checks.py at {tmp_path.resolve()}" in captured.err
+
+
+def main_should_print_a_zero_check_line_when_the_manifest_defines_no_checks(tmp_path, monkeypatch, capsys):
+    (tmp_path / "ratch_checks.py").write_text("CHECKS = []\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert "defines no checks" in captured.err
+
+
+def main_should_resolve_the_root_from_a_subdirectory_when_no_manifest_exists(tmp_path, monkeypatch, capsys):
+    (tmp_path / ".git").mkdir()
+    sub = tmp_path / "pkg"
+    sub.mkdir()
+    monkeypatch.chdir(sub)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert f"no ratch_checks.py at {tmp_path.resolve()}" in captured.err

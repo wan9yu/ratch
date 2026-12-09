@@ -98,6 +98,31 @@ def pytest_ratch_should_collect_nothing_extra_when_flag_is_off(tmp_path):
     assert "ratch:" not in proc.stdout
 
 
+def pytest_ratch_should_raise_a_usage_error_when_the_flag_has_no_manifest(tmp_path):
+    repo = make_tmp_repo(
+        tmp_path / "repo",
+        files={"tests/test_ok.py": "def test_ok():\n    pass\n"},
+    )
+
+    proc = _collect(repo, extra_args=("--ratch",))
+
+    assert proc.returncode == 4
+    assert "ratch_checks.py" in proc.stderr
+
+
+def pytest_ratch_should_resolve_the_manifest_from_a_subdirectory_when_the_flag_is_on(tmp_path):
+    repo = make_tmp_repo(tmp_path / "repo", files={
+        "ratch_checks.py": _ONE_CHECK,
+        "tests/test_ok.py": "def test_ok():\n    pass\n",
+    })
+    sub = repo / "tests"
+
+    proc = _collect(sub, extra_args=("--ratch",))
+
+    assert proc.returncode == 0
+    assert "ratch:no-forbidden-literal" in proc.stdout
+
+
 def pytest_ratch_plugin_should_collect_dotted_path_when_flag_is_set(tmp_path):
     repo = make_tmp_repo(tmp_path / "repo", files={"ok.py": "x = 1\n"})
 
