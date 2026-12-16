@@ -27,6 +27,21 @@ def fakeworkspace_should_answer_from_its_dict_when_queried():
     assert grep == [("a.py", 2, "y = 2")]
 
 
+def fakeworkspace_should_match_the_workspace_glob_rules_when_a_glob_is_given():
+    ws = FakeWorkspace({
+        "a.py": "x = 1\n", "pkg/b.py": "y = 2\n", "README.md": "# x\n",
+    })
+    expected = {
+        "*.py": ["a.py", "pkg/b.py"],
+        "**/*.py": ["a.py", "pkg/b.py"],
+        "pkg": ["pkg/b.py"],
+    }
+
+    actual = {glob: ws.tracked_files(glob) for glob in expected}
+
+    assert actual == expected
+
+
 class _ToothlessCheck:
     id = "toothless"
 

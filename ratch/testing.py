@@ -6,13 +6,13 @@ a check both catches its planted violation and passes a clean fixture.
 """
 import ast
 import datetime
-import fnmatch
 import pathlib
 import re
 import subprocess
 import tempfile
 
 from ratch.result import State
+from ratch.workspace import glob_match
 
 
 class FakeClock:
@@ -46,7 +46,7 @@ class FakeWorkspace:
     def tracked_files(self, glob=None):
         paths = sorted(self.files)
         if glob is not None:
-            paths = [p for p in paths if fnmatch.fnmatch(p, glob)]
+            paths = [p for p in paths if glob_match(p, glob)]
         return paths
 
     def read(self, path):

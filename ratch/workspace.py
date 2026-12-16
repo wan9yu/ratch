@@ -31,6 +31,16 @@ import threading
 from ratch.checks import match_globs
 
 
+def glob_match(path, glob):
+    """Match a tracked path with the same rules in every view."""
+    if match_globs(path, (glob,)):
+        return True
+    prefix = glob.rstrip("/")
+    if not prefix or any(ch in prefix for ch in "*?["):
+        return False
+    return path.startswith(prefix + "/")
+
+
 class Workspace:
     def __init__(self, repo_root, view="worktree"):
         self.repo_root = pathlib.Path(repo_root)
@@ -42,11 +52,12 @@ class Workspace:
         self._tracked_cache = {}
         self._lock = threading.Lock()
 
-    def _run_git(self, args, text=True):
+    def _run_git(self, args, text=True, input=None):
         return subprocess.run(
             ["git", "-C", str(self.repo_root)] + args,
             capture_output=True,
             text=text,
+            input=input,
         )
 
     def read(self, path):
@@ -82,38 +93,62 @@ class Workspace:
                 args = ["ls-tree", "-r", "-z", "HEAD"]
             else:
                 args = ["ls-files", "-s", "-z"]
-                if glob is not None:
-                    args += ["--", glob]
             proc = self._run_git(args)
             if proc.returncode != 0:
                 raise RuntimeError(
                     proc.stderr.strip() or f"git {args[0]} failed",
                 )
-            out = proc.stdout
-            kept = []
-            skipped = []
-            for entry in out.split("\x00"):
+            parsed = []
+            seen_paths = set()
+            for entry in proc.stdout.split("\x00"):
                 if not entry:
                     continue
                 meta, _, path = entry.partition("\t")
-                if (
-                    self.view == "HEAD"
-                    and glob is not None
-                    and not match_globs(path, (glob,))
-                ):
+                if not path or path in seen_paths:
                     continue
-                mode = meta.split()[0]
-                if mode in ("120000", "160000"):
+                if glob is not None and not glob_match(path, glob):
+                    continue
+                parts = meta.split()
+                mode = parts[0] if parts else ""
+                if self.view == "HEAD":
+                    kind = parts[1] if len(parts) > 1 else ""
+                    sha = parts[2] if len(parts) > 2 else ""
+                    stage = "0"
+                else:
+                    kind = "blob"
+                    sha = parts[1] if len(parts) > 1 else ""
+                    stage = parts[2] if len(parts) > 2 else "0"
+                if self.view == "index" and stage != "0":
+                    raise RuntimeError("unmerged index path: " + path)
+                seen_paths.add(path)
+                parsed.append((path, mode, kind, sha))
+            shas = []
+            if self.view != "worktree":
+                for path, mode, kind, sha in parsed:
+                    if mode in ("120000", "160000") or kind == "commit":
+                        continue
+                    if (self.view, path) in self._read_cache:
+                        continue
+                    shas.append(sha)
+                shas = list(dict.fromkeys(shas))
+            blobs = self._cat_file_batch(shas) if shas else {}
+            kept = []
+            skipped = []
+            for path, mode, kind, sha in parsed:
+                if mode in ("120000", "160000") or kind == "commit":
                     skipped.append(path)
                     continue
                 if (self.view, path) in self._read_cache:
                     kept.append(path)
                     continue
-                try:
-                    raw = self._fetch_bytes(path)
-                except (FileNotFoundError, IsADirectoryError):
-                    skipped.append(path)
-                    continue
+                if self.view == "worktree":
+                    try:
+                        raw = self._fetch_bytes(path)
+                    except (FileNotFoundError, IsADirectoryError):
+                        skipped.append(path)
+                        continue
+                else:
+                    raw = blobs[sha]
                 if b"\x00" in raw:
                     skipped.append(path)
                     continue
@@ -124,6 +159,49 @@ class Workspace:
             self._tracked_cache[key] = (list(kept), list(skipped))
             self.skipped_n += len(skipped)
             return kept, list(skipped)
+
+    def _cat_file_batch(self, shas):
+        if not shas:
+            return {}
+        payload = "".join(sha + "\n" for sha in shas).encode("ascii")
+        proc = self._run_git(["cat-file", "--batch"], text=False, input=payload)
+        if proc.returncode != 0:
+            err = proc.stderr.decode("utf-8", errors="replace").strip()
+            raise RuntimeError(err or "git cat-file failed")
+        out = proc.stdout
+        pos = 0
+        result = {}
+        for sha in shas:
+            nl = out.find(b"\n", pos)
+            if nl < 0:
+                raise RuntimeError("truncated cat-file header")
+            header = out[pos:nl].decode("ascii", errors="replace")
+            pos = nl + 1
+            parts = header.split()
+            if len(parts) == 2 and parts[1] == "missing":
+                raise RuntimeError(f"missing blob {parts[0]}")
+            if len(parts) != 3:
+                raise RuntimeError(f"unexpected cat-file header: {header!r}")
+            got_sha, kind, size_text = parts
+            if got_sha != sha:
+                raise RuntimeError(f"cat-file sha mismatch: {got_sha}")
+            if kind != "blob":
+                raise RuntimeError(f"unexpected cat-file type: {kind}")
+            try:
+                size = int(size_text)
+            except ValueError as exc:
+                raise RuntimeError(f"bad cat-file size: {size_text!r}") from exc
+            data = out[pos:pos + size]
+            if len(data) != size:
+                raise RuntimeError("truncated cat-file content")
+            pos += size
+            if out[pos:pos + 1] != b"\n":
+                raise RuntimeError("missing newline after cat-file content")
+            pos += 1
+            result[sha] = data
+        if pos != len(out):
+            raise RuntimeError("trailing bytes after cat-file batch")
+        return result
 
     def counter_view(self):
         return WorkspaceView(self)
@@ -172,7 +250,10 @@ class Workspace:
     def commit_identity(self):
         if self.view == "HEAD":
             fmt = "%an%x00%ae%x00%cn%x00%ce%x00%s%x00%B"
-            out = self._run_git(["show", "-s", "--format=" + fmt, "HEAD"]).stdout
+            proc = self._run_git(["show", "-s", "--format=" + fmt, "HEAD"])
+            if proc.returncode != 0:
+                raise RuntimeError(proc.stderr.strip() or "git show failed")
+            out = proc.stdout
             name, email, committer_name, committer_email, subject, body = out.split("\x00", 5)
             return {
                 "name": name,
@@ -182,16 +263,31 @@ class Workspace:
                 "subject": subject,
                 "body": body,
             }
-        name = self._run_git(["config", "user.name"]).stdout.strip()
-        email = self._run_git(["config", "user.email"]).stdout.strip()
-        return {"name": name, "email": email}
+        name_proc = self._run_git(["config", "user.name"])
+        if name_proc.returncode not in (0, 1):
+            raise RuntimeError(name_proc.stderr.strip() or "git config failed")
+        email_proc = self._run_git(["config", "user.email"])
+        if email_proc.returncode not in (0, 1):
+            raise RuntimeError(email_proc.stderr.strip() or "git config failed")
+        return {
+            "name": name_proc.stdout.strip(),
+            "email": email_proc.stdout.strip(),
+        }
 
     def git_log(self, rng=None, fmt="%H", extra=None):
         args = ["log", "--format=" + fmt, *(extra or ())]
         if rng is not None:
             args.append(rng)
         proc = self._run_git(args)
-        if rng is not None and proc.returncode != 0:
+        if proc.returncode != 0:
+            if rng is not None:
+                raise RuntimeError(proc.stderr.strip() or "git log failed")
+            # Unborn HEAD: verify fails with 1 and symbolic-ref resolves;
+            # a corrupt ref fails symbolic-ref too, so it still raises.
+            verify = self._run_git(["rev-parse", "--verify", "-q", "HEAD"])
+            symref = self._run_git(["symbolic-ref", "-q", "HEAD"])
+            if verify.returncode == 1 and symref.returncode == 0:
+                return ""
             raise RuntimeError(proc.stderr.strip() or "git log failed")
         return proc.stdout
 
@@ -205,6 +301,8 @@ class Workspace:
 
     def is_shallow(self):
         proc = self._run_git(["rev-parse", "--is-shallow-repository"])
+        if proc.returncode != 0:
+            raise RuntimeError(proc.stderr.strip() or "git rev-parse failed")
         return proc.stdout.strip() == "true"
 
     def run(self, argv, cwd=None, env=None):
@@ -231,7 +329,10 @@ class Workspace:
     def tmp_tree(self):
         dest = pathlib.Path(tempfile.mkdtemp(prefix="ratch-tree-"))
         if self.view == "worktree":
-            for path in self._run_git(["ls-files", "-z"]).stdout.split("\x00"):
+            proc = self._run_git(["ls-files", "-z"])
+            if proc.returncode != 0:
+                raise RuntimeError(proc.stderr.strip() or "git ls-files failed")
+            for path in proc.stdout.split("\x00"):
                 if not path:
                     continue
                 try:
@@ -242,30 +343,48 @@ class Workspace:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data)
         elif self.view == "index":
-            self._run_git(["checkout-index", "-a", "--prefix=" + str(dest) + "/"])
+            proc = self._run_git(
+                ["checkout-index", "-a", "--prefix=" + str(dest) + "/"],
+            )
+            if proc.returncode != 0:
+                raise RuntimeError(
+                    proc.stderr.strip() or "git checkout-index failed",
+                )
         else:
-            archive = self._run_git(["archive", "HEAD"], text=False).stdout
-            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-                dest_root = dest.resolve()
-                for member in tar.getmembers():
-                    target = (dest / member.name).resolve()
-                    if target != dest_root and dest_root not in target.parents:
-                        raise RuntimeError("unsafe archive path " + member.name)
-                    if member.issym():
-                        link = (target.parent / member.linkname).resolve()
-                    elif member.islnk():
-                        link = (dest / member.linkname).resolve()
-                    else:
-                        link = None
-                    if (
-                        link is not None
-                        and link != dest_root
-                        and dest_root not in link.parents
-                    ):
-                        raise RuntimeError(
-                            "unsafe archive link " + member.linkname,
-                        )
-                    tar.extract(member, dest)
+            proc = self._run_git(["archive", "HEAD"], text=False)
+            if proc.returncode != 0:
+                err = proc.stderr.decode("utf-8", errors="replace").strip()
+                raise RuntimeError(err or "git archive failed")
+            archive = proc.stdout
+            try:
+                with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+                    dest_root = dest.resolve()
+                    for member in tar.getmembers():
+                        target = (dest / member.name).resolve()
+                        if (
+                            target != dest_root
+                            and dest_root not in target.parents
+                        ):
+                            raise RuntimeError(
+                                "unsafe archive path " + member.name,
+                            )
+                        if member.issym():
+                            link = (target.parent / member.linkname).resolve()
+                        elif member.islnk():
+                            link = (dest / member.linkname).resolve()
+                        else:
+                            link = None
+                        if (
+                            link is not None
+                            and link != dest_root
+                            and dest_root not in link.parents
+                        ):
+                            raise RuntimeError(
+                                "unsafe archive link " + member.linkname,
+                            )
+                        tar.extract(member, dest)
+            except (tarfile.TarError, OSError) as exc:
+                raise RuntimeError(f"archive read failed: {exc}") from exc
         return dest
 
 

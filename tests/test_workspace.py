@@ -10,6 +10,10 @@ import threading
 
 import pytest
 
+from ratch.checks.ai_signatures import NoAiSignatures
+from ratch.checks.autoclose import NoAutocloseKeywords
+from ratch.checks.commit_heatmap import CommitHeatmap
+from ratch.checks.conflict_markers import NoConflictMarkers
 from ratch.result import Result, State
 from ratch.runner import Runner
 from ratch.testing import make_tmp_repo
@@ -466,7 +470,7 @@ def tracked_files_should_not_refetch_when_a_glob_call_follows_the_unfiltered_cal
     assert calls.count("b.py") == 1
 
 
-def tracked_files_should_raise_when_an_index_blob_cannot_be_shown(tmp_path):
+def tracked_files_should_raise_when_an_index_entry_is_unmerged(tmp_path):
     repo = make_tmp_repo(tmp_path, {"a.py": "BASE = 1\n"})
     branch = subprocess.run(
         ["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"],
@@ -481,10 +485,18 @@ def tracked_files_should_raise_when_an_index_blob_cannot_be_shown(tmp_path):
     subprocess.run(["git", "-C", str(repo), "merge", "side"], capture_output=True)
 
     ws = Workspace(repo, "index")
-
+    original = ws._run_git
+    calls = []
+    def counting(args, text=True, input=None):
+        calls.append(tuple(args))
+        return original(args, text=text, input=input)
+    ws._run_git = counting
     with pytest.raises(RuntimeError) as raised:
         ws.tracked_files()
+
+    assert "unmerged" in str(raised.value)
     assert "a.py" in str(raised.value)
+    assert not any(c and c[0] in ("cat-file", "show") for c in calls)
 
 
 def tracked_files_should_fetch_each_blob_once_when_four_checks_run_in_parallel(tmp_path):
@@ -493,21 +505,26 @@ def tracked_files_should_fetch_each_blob_once_when_four_checks_run_in_parallel(t
     subprocess.run(["git", "-C", str(repo), "add", "c.py"], check=True)
     ws = Workspace(repo, "index")
     original = ws._run_git
+    batches = []
     shows = []
     lock = threading.Lock()
 
-    def counting(args, text=True):
+    def counting(args, text=True, input=None):
+        if args and args[0] == "cat-file":
+            with lock:
+                batches.append(tuple(args))
         if args and args[0] == "show":
             with lock:
                 shows.append(tuple(args))
-        return original(args, text)
+        return original(args, text=text, input=input)
     ws._run_git = counting
     report = Runner(jobs=4, use_nice=False).run(
         [_ReadCheck(f"c{i}") for i in range(4)], ws,
     )
 
     assert report.exit_code == 0
-    assert len(shows) == 3
+    assert len(batches) == 1
+    assert shows == []
 
 
 def tracked_files_should_not_read_a_worktree_file_again_when_read_follows(tmp_path):
@@ -558,7 +575,7 @@ def tmp_tree_should_raise_when_the_archive_holds_a_parent_path(tmp_path):
         tar.addfile(info)
 
     ws = Workspace(repo, "HEAD")
-    ws._run_git = lambda args, text=True: subprocess.CompletedProcess(
+    ws._run_git = lambda args, text=True, input=None: subprocess.CompletedProcess(
         args, 0, stdout=payload.getvalue(), stderr=b"",
     )
 
@@ -576,7 +593,7 @@ def tmp_tree_should_raise_when_the_archive_holds_a_symlink_outside_the_tree(tmp_
         tar.addfile(info)
 
     ws = Workspace(repo, "HEAD")
-    ws._run_git = lambda args, text=True: subprocess.CompletedProcess(
+    ws._run_git = lambda args, text=True, input=None: subprocess.CompletedProcess(
         args, 0, stdout=payload.getvalue(), stderr=b"",
     )
 
@@ -613,3 +630,321 @@ def git_grep_should_raise_when_git_returns_an_error(tmp_path):
         ws.git_grep("token")
 
     assert "not a git repository" in str(raised.value).lower()
+
+
+def tracked_files_should_fetch_one_batch_when_view_is_index_and_reads_follow(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "X = 1\n", "b.py": "Y = 2\n"})
+
+    ws = Workspace(repo, "index")
+    original = ws._run_git
+    calls = []
+    def counting(args, text=True, input=None):
+        calls.append(tuple(args))
+        return original(args, text=text, input=input)
+    ws._run_git = counting
+    tracked = ws.tracked_files()
+    first = ws.read("a.py")
+
+    assert tracked == ["a.py", "b.py"]
+    assert first == "X = 1\n"
+    assert sum(1 for c in calls if c[0] == "cat-file") == 1
+    assert not any(c[0] == "show" for c in calls)
+
+
+def tracked_files_should_skip_a_binary_blob_without_caching_it_when_view_is_index(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "X = 1\n"})
+    (repo / "blob.bin").write_bytes(b"a\x00b")
+    subprocess.run(["git", "-C", str(repo), "add", "blob.bin"], check=True)
+
+    ws = Workspace(repo, "index")
+    tracked = ws.tracked_files()
+
+    assert tracked == ["a.py"]
+    assert ("index", "blob.bin") not in ws._read_cache
+
+
+def tracked_files_should_fetch_a_shared_blob_once_when_two_paths_hold_it(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "SAME = 1\n", "b.py": "SAME = 1\n"})
+
+    ws = Workspace(repo, "index")
+    original = ws._run_git
+    payloads = []
+    def counting(args, text=True, input=None):
+        if args and args[0] == "cat-file":
+            payloads.append(input)
+        return original(args, text=text, input=input)
+    ws._run_git = counting
+    tracked = ws.tracked_files()
+    first = ws.read("a.py")
+
+    assert tracked == ["a.py", "b.py"]
+    assert first == "SAME = 1\n"
+    assert ws.read("b.py") == "SAME = 1\n"
+    assert len(payloads) == 1
+    assert len(payloads[0].decode().split()) == 1
+
+
+def tracked_files_should_cache_empty_content_when_a_blob_is_empty(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "X = 1\n", "empty.py": ""})
+    (repo / "new.py").write_text("Y = 2\n")
+    subprocess.run(["git", "-C", str(repo), "add", "-N", "new.py"], check=True)
+
+    ws = Workspace(repo, "index")
+    tracked = sorted(ws.tracked_files())
+
+    assert tracked == ["a.py", "empty.py", "new.py"]
+    assert ws.read("empty.py") == ""
+    assert ws.read("new.py") == ""
+
+
+def cat_file_batch_should_raise_when_a_response_is_malformed(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "X = 1\n"})
+    ws = Workspace(repo, "index")
+    sha = "a" * 40
+    bad_bodies = [
+        (0, (sha + " missing\n").encode()),
+        (0, (sha + " tree 0\n\n").encode()),
+        (0, (("b" * 40) + " blob 1\nx\n").encode()),
+        (0, (sha + " blob 5\nab").encode()),
+        (0, (sha + " blo").encode()),
+        (0, (sha + " blob 1\nx").encode()),
+        (0, (sha + " blob 1\nx\nextra").encode()),
+        (1, b""),
+    ]
+
+    def fake_for(code, body):
+        def fake(args, text=True, input=None):
+            return subprocess.CompletedProcess(
+                args, code, stdout=body, stderr=b"fatal\n",
+            )
+        return fake
+    errors = []
+    for code, body in bad_bodies:
+        ws._run_git = fake_for(code, body)
+        try:
+            ws._cat_file_batch([sha])
+        except RuntimeError as exc:
+            errors.append(str(exc))
+
+    assert len(errors) == len(bad_bodies)
+
+
+def tracked_files_should_return_a_conflicted_path_once_when_view_is_worktree(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "BASE = 1\n"})
+    branch = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "side"], check=True)
+    (repo / "a.py").write_text("SIDE = 2\n")
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-am", "side"], capture_output=True, check=True)
+    subprocess.run(["git", "-C", str(repo), "checkout", "-q", branch], check=True)
+    (repo / "a.py").write_text("MAIN = 3\n")
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-am", "main"], capture_output=True, check=True)
+    subprocess.run(["git", "-C", str(repo), "merge", "side"], capture_output=True)
+
+    ws = Workspace(repo, "worktree")
+    tracked = ws.tracked_files()
+    result = NoConflictMarkers().check(ws)
+
+    assert tracked == ["a.py"]
+    assert result.state is State.FAIL
+
+
+def tracked_files_should_match_the_same_globs_when_views_differ(tmp_path):
+    repo = make_tmp_repo(tmp_path, {
+        "a.py": "A = 1\n", "pkg/b.py": "B = 2\n", "README.md": "# x\n",
+    })
+    patterns = ("*.py", "pkg/*.py", "**/*.py", "pkg", "pkg/")
+    expected = {
+        "*.py": ["a.py", "pkg/b.py"],
+        "pkg/*.py": ["pkg/b.py"],
+        "**/*.py": ["a.py", "pkg/b.py"],
+        "pkg": ["pkg/b.py"],
+        "pkg/": ["pkg/b.py"],
+    }
+
+    actual = {}
+    for view in ("worktree", "index", "HEAD"):
+        ws = Workspace(repo, view)
+        actual[view] = {p: sorted(ws.tracked_files(p)) for p in patterns}
+
+    assert actual["worktree"] == expected
+    assert actual["index"] == expected
+    assert actual["HEAD"] == expected
+
+
+def is_shallow_should_raise_when_the_directory_is_not_a_git_repository(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    ws = Workspace(plain, "worktree")
+
+    with pytest.raises(RuntimeError):
+        ws.is_shallow()
+
+
+def git_log_should_raise_when_the_directory_is_not_a_git_repository(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    ws = Workspace(plain, "worktree")
+
+    with pytest.raises(RuntimeError):
+        ws.git_log()
+
+
+def git_log_should_return_empty_text_when_the_repository_has_no_commits(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+
+    ws = Workspace(repo, "worktree")
+    log = ws.git_log()
+
+    assert log == ""
+    assert ws.is_shallow() is False
+
+
+def git_log_should_raise_when_head_points_at_a_corrupt_ref(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+    branch = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    (repo / ".git" / "refs" / "heads" / branch).write_text("not-a-sha\n")
+
+    ws = Workspace(repo, "worktree")
+
+    with pytest.raises(RuntimeError):
+        ws.git_log()
+
+
+def commit_identity_should_raise_when_the_directory_is_not_a_git_repository(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    ws = Workspace(plain, "HEAD")
+
+    with pytest.raises(RuntimeError):
+        ws.commit_identity()
+
+
+def commit_identity_should_raise_when_the_head_show_fails(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+
+    ws = Workspace(repo, "HEAD")
+    ws._run_git = lambda args, text=True, input=None: subprocess.CompletedProcess(
+        args, 128, stdout="", stderr="fatal\n",
+    )
+
+    with pytest.raises(RuntimeError):
+        ws.commit_identity()
+
+
+def commit_identity_should_raise_when_git_config_errors(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+
+    ws = Workspace(repo, "worktree")
+    ws._run_git = lambda args, text=True, input=None: subprocess.CompletedProcess(
+        args, 2, stdout="", stderr="bad config\n",
+    )
+
+    with pytest.raises(RuntimeError):
+        ws.commit_identity()
+
+
+def tmp_tree_should_raise_when_ls_files_fails(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+
+    ws = Workspace(repo, "worktree")
+    ws._run_git = lambda args, text=True, input=None: subprocess.CompletedProcess(
+        args, 1, stdout="", stderr="nope\n",
+    )
+
+    with pytest.raises(RuntimeError):
+        ws.tmp_tree()
+
+
+def tmp_tree_should_raise_when_checkout_index_fails(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+
+    ws = Workspace(repo, "index")
+    ws._run_git = lambda args, text=True, input=None: subprocess.CompletedProcess(
+        args, 1, stdout="", stderr="nope\n",
+    )
+
+    with pytest.raises(RuntimeError):
+        ws.tmp_tree()
+
+
+def tmp_tree_should_raise_when_the_archive_body_is_not_a_tar(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+
+    ws = Workspace(repo, "HEAD")
+    ws._run_git = lambda args, text=True, input=None: subprocess.CompletedProcess(
+        args, 0, stdout=b"not a tar", stderr=b"",
+    )
+
+    with pytest.raises(RuntimeError):
+        ws.tmp_tree()
+
+
+def history_checks_should_error_when_the_workspace_is_not_a_git_repository(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    ws = Workspace(plain, "worktree")
+    report = Runner(use_nice=False).run(
+        [NoAiSignatures(), NoAutocloseKeywords()], ws,
+    )
+
+    assert report.results["no-ai-signatures"].state is State.ERROR
+    assert report.results["no-autoclose-keywords-in-commits"].state is State.ERROR
+
+
+def commit_heatmap_should_be_vacuous_when_the_repository_has_no_commits(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+
+    report = Runner(use_nice=False).run(
+        [CommitHeatmap()], Workspace(repo, "worktree"),
+    )
+
+    assert report.results["commit-heatmap"].state is State.VACUOUS
+
+
+def commit_heatmap_should_error_and_not_fail_the_run_when_the_workspace_is_not_a_git_repository(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    report = Runner(use_nice=False).run(
+        [CommitHeatmap()], Workspace(plain, "worktree"),
+    )
+
+    assert report.results["commit-heatmap"].state is State.ERROR
+    assert report.exit_code == 0
+
+
+def tmp_tree_should_raise_when_the_directory_is_not_a_git_repository(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    ws = Workspace(plain, "worktree")
+
+    with pytest.raises(RuntimeError):
+        ws.tmp_tree()
+
+
+def commit_identity_should_return_empty_identity_when_the_directory_is_not_a_git_repository(tmp_path, monkeypatch):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    empty = tmp_path / "none.gitconfig"
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", str(empty))
+
+    ws = Workspace(plain, "worktree")
+    identity = ws.commit_identity()
+
+    assert identity == {"name": "", "email": ""}
