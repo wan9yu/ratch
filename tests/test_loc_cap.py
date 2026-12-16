@@ -102,3 +102,20 @@ def loc_cap_should_raise_when_a_budget_is_below_max_lines():
         LocCap(max_lines=1000, budgets=invalid_budget)
 
     assert "budgets" in str(raised.value)
+
+
+def loc_cap_should_count_the_last_line_when_the_file_has_no_trailing_newline():
+    ws = FakeWorkspace(files={"a.py": "x = 1\n" * 1000 + "x = 1"})
+
+    result = LocCap(max_lines=1000).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.anchor for f in result.findings] == ["1001"]
+
+
+def loc_cap_should_pass_when_an_unterminated_file_stays_at_the_cap():
+    ws = FakeWorkspace(files={"a.py": "x = 1\n" * 999 + "x = 1"})
+
+    result = LocCap(max_lines=1000).check(ws)
+
+    assert result.state is State.PASS

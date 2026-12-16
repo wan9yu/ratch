@@ -1,14 +1,33 @@
 """Tests for the git-backed Workspace over the worktree/index/HEAD views."""
 
 import datetime
+import io
 import os
 import pathlib
 import subprocess
+import tarfile
+import threading
 
 import pytest
 
+from ratch.result import Result, State
+from ratch.runner import Runner
 from ratch.testing import make_tmp_repo
 from ratch.workspace import Workspace
+
+
+class _ReadCheck:
+    kind = "gate"
+    tolerates_unparseable = False
+    min_surface = 1
+
+    def __init__(self, check_id):
+        self.id = check_id
+
+    def check(self, ws):
+        ws.tracked_files()
+        ws.read("a.py")
+        return Result(check_id=self.id, state=State.PASS, examined_n=1)
 
 
 def read_should_return_file_content_when_view_is_worktree(tmp_path):
@@ -319,3 +338,278 @@ def is_shallow_should_be_true_when_the_clone_is_depth_one(tmp_path):
     ws = Workspace(clone, "worktree")
 
     assert ws.is_shallow() is True
+
+
+def git_is_ancestor_should_be_true_when_the_revision_is_head(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+    head = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+
+    ws = Workspace(repo, "worktree")
+    actual = ws.git_is_ancestor(head)
+
+    assert actual is True
+
+
+def git_is_ancestor_should_be_false_when_a_commit_is_not_on_the_head_history(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-am", "side", "--allow-empty"],
+        capture_output=True, check=True,
+    )
+    side = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    subprocess.run(
+        ["git", "-C", str(repo), "reset", "--hard", "HEAD~1"],
+        capture_output=True, check=True,
+    )
+
+    ws = Workspace(repo, "worktree")
+    actual = ws.git_is_ancestor(side)
+
+    assert actual is False
+
+
+def git_is_ancestor_should_raise_when_the_revision_cannot_be_resolved(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+
+    ws = Workspace(repo, "worktree")
+
+    with pytest.raises(RuntimeError):
+        ws.git_is_ancestor("0" * 40)
+
+
+def tracked_files_should_list_only_head_paths_when_view_is_head(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "COMMITTED = 1\n"})
+    (repo / "b.py").write_text("STAGED = 2\n")
+    subprocess.run(["git", "-C", str(repo), "add", "b.py"], check=True)
+
+    ws = Workspace(repo, "HEAD")
+
+    assert ws.tracked_files() == ["a.py"]
+
+
+def tracked_files_should_keep_a_head_path_when_the_index_removed_it(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "COMMITTED = 1\n"})
+    subprocess.run(["git", "-C", str(repo), "rm", "--cached", "-q", "a.py"], check=True)
+
+    head_ws = Workspace(repo, "HEAD")
+    index_ws = Workspace(repo, "index")
+
+    assert head_ws.tracked_files() == ["a.py"]
+    assert index_ws.tracked_files() == []
+    assert head_ws.read("a.py") == "COMMITTED = 1\n"
+
+
+def tracked_files_should_filter_by_glob_when_view_is_head(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "A = 1\n", "pkg/b.py": "B = 2\n"})
+
+    ws = Workspace(repo, "HEAD")
+
+    assert sorted(ws.tracked_files("*.py")) == ["a.py", "pkg/b.py"]
+    assert ws.tracked_files("pkg/*.py") == ["pkg/b.py"]
+    assert sorted(ws.tracked_files("**/*.py")) == ["a.py", "pkg/b.py"]
+
+
+def tracked_files_should_raise_when_the_head_cannot_be_listed(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+
+    ws = Workspace(repo, "HEAD")
+
+    with pytest.raises(RuntimeError) as raised:
+        ws.tracked_files()
+    assert "HEAD" in str(raised.value)
+
+
+def tracked_files_should_raise_when_the_directory_is_not_a_git_repository(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    ws = Workspace(plain, "worktree")
+
+    with pytest.raises(RuntimeError) as raised:
+        ws.tracked_files()
+    assert "not a git repository" in str(raised.value).lower()
+
+
+def tracked_files_should_skip_a_replaced_path_when_the_path_is_a_directory(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "X = 1\n", "b.py": "Y = 2\n"})
+    (repo / "a.py").unlink()
+    (repo / "a.py").mkdir()
+
+    ws = Workspace(repo, "worktree")
+
+    assert ws.tracked_files() == ["b.py"]
+    assert ws.skipped_n == 1
+
+
+def tracked_files_should_not_refetch_when_a_glob_call_follows_the_unfiltered_call(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "X = 1\n", "b.py": "Y = 2\n"})
+    ws = Workspace(repo, "worktree")
+    original = ws._fetch_bytes
+    calls = []
+
+    def counting(path):
+        calls.append(path)
+        return original(path)
+    ws._fetch_bytes = counting
+    ws.tracked_files()
+    ws.tracked_files("*.py")
+
+    assert calls.count("a.py") == 1
+    assert calls.count("b.py") == 1
+
+
+def tracked_files_should_raise_when_an_index_blob_cannot_be_shown(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "BASE = 1\n"})
+    branch = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "side"], check=True)
+    (repo / "a.py").write_text("SIDE = 2\n")
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-am", "side"], capture_output=True, check=True)
+    subprocess.run(["git", "-C", str(repo), "checkout", "-q", branch], check=True)
+    (repo / "a.py").write_text("MAIN = 3\n")
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-am", "main"], capture_output=True, check=True)
+    subprocess.run(["git", "-C", str(repo), "merge", "side"], capture_output=True)
+
+    ws = Workspace(repo, "index")
+
+    with pytest.raises(RuntimeError) as raised:
+        ws.tracked_files()
+    assert "a.py" in str(raised.value)
+
+
+def tracked_files_should_fetch_each_blob_once_when_four_checks_run_in_parallel(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "X = 1\n", "b.py": "Y = 2\n"})
+    (repo / "c.py").write_text("Z = 3\n")
+    subprocess.run(["git", "-C", str(repo), "add", "c.py"], check=True)
+    ws = Workspace(repo, "index")
+    original = ws._run_git
+    shows = []
+    lock = threading.Lock()
+
+    def counting(args, text=True):
+        if args and args[0] == "show":
+            with lock:
+                shows.append(tuple(args))
+        return original(args, text)
+    ws._run_git = counting
+    report = Runner(jobs=4, use_nice=False).run(
+        [_ReadCheck(f"c{i}") for i in range(4)], ws,
+    )
+
+    assert report.exit_code == 0
+    assert len(shows) == 3
+
+
+def tracked_files_should_not_read_a_worktree_file_again_when_read_follows(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "X = 1\n"})
+    ws = Workspace(repo, "worktree")
+    original = ws._fetch_bytes
+    calls = []
+
+    def counting(path):
+        calls.append(path)
+        return original(path)
+    ws._fetch_bytes = counting
+    ws.tracked_files()
+    ws.read("a.py")
+
+    assert calls.count("a.py") == 1
+
+
+def tmp_tree_should_skip_a_deleted_file_when_view_is_worktree(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "X = 1\n", "b.py": "Y = 2\n"})
+    (repo / "b.py").unlink()
+
+    ws = Workspace(repo, "worktree")
+    dest = pathlib.Path(ws.tmp_tree())
+
+    assert (dest / "a.py").read_text() == "X = 1\n"
+    assert not (dest / "b.py").exists()
+
+
+def tmp_tree_should_keep_a_binary_file_when_view_is_worktree(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "X = 1\n"})
+    (repo / "blob.bin").write_bytes(b"a\x00b")
+    subprocess.run(["git", "-C", str(repo), "add", "blob.bin"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "bin"], capture_output=True, check=True)
+
+    ws = Workspace(repo, "worktree")
+    dest = pathlib.Path(ws.tmp_tree())
+
+    assert (dest / "blob.bin").read_bytes() == b"a\x00b"
+
+
+def tmp_tree_should_raise_when_the_archive_holds_a_parent_path(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "X = 1\n"})
+    payload = io.BytesIO()
+    with tarfile.open(fileobj=payload, mode="w") as tar:
+        info = tarfile.TarInfo("../evil")
+        info.size = 0
+        tar.addfile(info)
+
+    ws = Workspace(repo, "HEAD")
+    ws._run_git = lambda args, text=True: subprocess.CompletedProcess(
+        args, 0, stdout=payload.getvalue(), stderr=b"",
+    )
+
+    with pytest.raises(RuntimeError):
+        ws.tmp_tree()
+
+
+def tmp_tree_should_raise_when_the_archive_holds_a_symlink_outside_the_tree(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "X = 1\n"})
+    payload = io.BytesIO()
+    with tarfile.open(fileobj=payload, mode="w") as tar:
+        info = tarfile.TarInfo("link")
+        info.type = tarfile.SYMTYPE
+        info.linkname = "../evil"
+        tar.addfile(info)
+
+    ws = Workspace(repo, "HEAD")
+    ws._run_git = lambda args, text=True: subprocess.CompletedProcess(
+        args, 0, stdout=payload.getvalue(), stderr=b"",
+    )
+
+    with pytest.raises(RuntimeError):
+        ws.tmp_tree()
+
+
+def git_grep_should_use_a_plain_path_when_head_is_true(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"hit.py": "bad = 'x'\n"})
+
+    ws = Workspace(repo, "HEAD")
+    hits = ws.git_grep("bad", head=True)
+
+    assert hits == [("hit.py", 1, "bad = 'x'")]
+
+
+def git_grep_should_see_staged_content_when_cached_is_true(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"hit.py": "clean\n"})
+    (repo / "hit.py").write_text("staged token\n")
+    subprocess.run(["git", "-C", str(repo), "add", "hit.py"], check=True)
+
+    ws = Workspace(repo, "index")
+    hits = ws.git_grep("staged", cached=True)
+
+    assert hits == [("hit.py", 1, "staged token")]
+
+
+def git_grep_should_raise_when_git_returns_an_error(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    ws = Workspace(plain, "worktree")
+
+    with pytest.raises(RuntimeError) as raised:
+        ws.git_grep("token")
+
+    assert "not a git repository" in str(raised.value).lower()

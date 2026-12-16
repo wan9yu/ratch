@@ -28,9 +28,23 @@ def build_parser():
     return parser
 
 
-def cmd_list(cwd):
+def _load_checks(root):
+    try:
+        return load_manifest(root)
+    except Exception as exc:
+        print(
+            f"ratch: manifest load failed: {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
+        return None
+
+
+def cmd_list(root):
     catalog = discover()
-    enabled = {check.id for check in load_manifest(cwd)}
+    checks = _load_checks(root)
+    if checks is None:
+        return 3
+    enabled = {check.id for check in checks}
     width = max([24, *(len(name) for name in catalog)]) + 1
     for name in sorted(catalog):
         if name in enabled:
@@ -67,7 +81,9 @@ def main(argv=None):
         os.environ["RATCH_COMPACT"] = "1"
     view = "index" if args.staged else "worktree"
     ws = Workspace(root, view)
-    checks = load_manifest(root)
+    checks = _load_checks(root)
+    if checks is None:
+        return 3
     if not checks:
         manifest = root / "ratch_checks.py"
         if manifest.is_file():

@@ -130,3 +130,40 @@ def main_should_resolve_the_root_from_a_subdirectory_when_no_manifest_exists(tmp
     captured = capsys.readouterr()
     assert code == 0
     assert f"no ratch_checks.py at {tmp_path.resolve()}" in captured.err
+
+
+def main_should_mark_a_manifest_check_enabled_when_listing(tmp_path, monkeypatch, capsys):
+    (tmp_path / "ratch_checks.py").write_text(_MANIFEST)
+    monkeypatch.chdir(tmp_path)
+
+    code = main(["list"])
+
+    out = capsys.readouterr().out
+    assert code == 0
+    line = [row for row in out.splitlines()
+            if row.startswith("no-forbidden-literal")][0]
+    assert line.rstrip().endswith("enabled")
+
+
+def main_should_report_a_manifest_load_failure_when_the_manifest_raises(tmp_path, monkeypatch, capsys):
+    (tmp_path / "ratch_checks.py").write_text("raise RuntimeError('boom')\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check"])
+
+    captured = capsys.readouterr()
+    assert code == 3
+    assert "manifest load failed" in captured.err
+    assert "RuntimeError: boom" in captured.err
+
+
+def main_should_report_a_manifest_load_failure_when_listing(tmp_path, monkeypatch, capsys):
+    (tmp_path / "ratch_checks.py").write_text("raise RuntimeError('boom')\n")
+    monkeypatch.chdir(tmp_path)
+
+    code = main(["list"])
+
+    captured = capsys.readouterr()
+    assert code == 3
+    assert "manifest load failed" in captured.err

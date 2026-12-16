@@ -1,4 +1,5 @@
 import importlib
+import subprocess
 
 from ratch.registry import discover
 from ratch.result import State
@@ -67,11 +68,33 @@ def no_autoclose_keywords_should_error_when_rng_is_not_a_full_sha():
     assert result.diagnostic == "rng must be a full 40-hex commit SHA"
 
 
-def no_autoclose_keywords_should_error_when_rng_is_not_an_ancestor(tmp_path):
+def no_autoclose_keywords_should_error_when_rng_cannot_be_resolved(tmp_path):
     repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
     ws = Workspace(repo, "worktree")
 
     result = NoAutocloseKeywords(rng="0" * 40).check(ws)
+
+    assert result.state is State.ERROR
+    assert "could not resolve rng" in result.diagnostic
+
+
+def no_autoclose_keywords_should_error_when_rng_is_not_an_ancestor(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"a.py": "x = 1\n"})
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-am", "second", "--allow-empty"],
+        capture_output=True, check=True,
+    )
+    side = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    subprocess.run(
+        ["git", "-C", str(repo), "reset", "--hard", "HEAD~1"],
+        capture_output=True, check=True,
+    )
+    ws = Workspace(repo, "worktree")
+
+    result = NoAutocloseKeywords(rng=side).check(ws)
 
     assert result.state is State.ERROR
     assert "is not an ancestor of HEAD" in result.diagnostic

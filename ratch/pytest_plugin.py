@@ -7,6 +7,7 @@ import importlib
 import pytest
 
 from ratch.registry import load_manifest, resolve_root
+from ratch.reporter import render_text
 from ratch.runner import Runner
 from ratch.workspace import Workspace
 
@@ -29,17 +30,26 @@ def pytest_addoption(parser):
 
 
 class RatchItem(pytest.Item):
-    def __init__(self, name, parent, check, root):
+    def __init__(self, name, parent, check, root, workspace=None):
         super().__init__(name, parent)
         self.check = check
         self.root = root
+        self.workspace = workspace
 
     def runtest(self):
-        report = Runner(use_nice=False).run(
-            [self.check], Workspace(self.root),
-        )
+        ws = self.workspace or Workspace(self.root)
+        report = Runner(use_nice=False).run([self.check], ws)
         if report.exit_code != 0:
-            pytest.fail(f"{self.check.id} exit_code {report.exit_code}")
+            pytest.fail(render_text(report), pytrace=False)
+
+
+def _manifest_checks(root):
+    try:
+        return list(load_manifest(root))
+    except Exception as exc:
+        raise pytest.UsageError(
+            f"ratch: manifest load failed: {type(exc).__name__}: {exc}",
+        ) from exc
 
 
 def pytest_collection_modifyitems(session, config, items):
@@ -50,13 +60,20 @@ def pytest_collection_modifyitems(session, config, items):
         raise pytest.UsageError(
             f"--ratch needs ratch_checks.py at {root}",
         )
-    checks = list(load_manifest(root))
+    checks = _manifest_checks(root)
     spec = config.getoption("--ratch-plugin")
     if spec:
         checks.append(resolve_plugin(spec)())
-    items.extend(
-        RatchItem.from_parent(
-            session, name=f"ratch:{check.id}", check=check, root=root,
-        )
-        for check in checks
-    )
+    workspace = Workspace(root)
+    totals = {}
+    for check in checks:
+        totals[check.id] = totals.get(check.id, 0) + 1
+    seen = {}
+    for check in checks:
+        seen[check.id] = seen.get(check.id, 0) + 1
+        name = f"ratch:{check.id}"
+        if totals[check.id] > 1 and seen[check.id] > 1:
+            name = f"{name}#{seen[check.id]}"
+        items.append(RatchItem.from_parent(
+            session, name=name, check=check, root=root, workspace=workspace,
+        ))

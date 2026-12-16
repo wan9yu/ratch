@@ -70,7 +70,7 @@ class RunReport:
 class Runner:
     """Runs checks across a thread pool and folds them into a RunReport."""
 
-    def __init__(self, jobs="auto", nice=10, use_nice=False):
+    def __init__(self, jobs: int | float | str = "auto", nice=10, use_nice=False):
         self.jobs = jobs
         self.nice = nice
         self.use_nice = use_nice

@@ -1,4 +1,6 @@
 
+import subprocess
+
 from ratch.checks.ai_signatures import NoAiSignatures
 from ratch.result import State
 from ratch.testing import FakeWorkspace, assert_bites, make_tmp_repo
@@ -120,11 +122,33 @@ def no_ai_signatures_should_error_when_rng_is_not_a_full_sha():
     assert result.diagnostic == "rng must be a full 40-hex commit SHA"
 
 
-def no_ai_signatures_should_error_when_rng_is_not_an_ancestor(tmp_path):
+def no_ai_signatures_should_error_when_rng_cannot_be_resolved(tmp_path):
     repo = make_tmp_repo(tmp_path, {"ok.py": "x = 1\n"})
     ws = Workspace(repo, "worktree")
 
     result = NoAiSignatures(rng="0" * 40).check(ws)
+
+    assert result.state is State.ERROR
+    assert "could not resolve rng" in result.diagnostic
+
+
+def no_ai_signatures_should_error_when_rng_is_not_an_ancestor(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"ok.py": "x = 1\n"})
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-am", "second", "--allow-empty"],
+        capture_output=True, check=True,
+    )
+    side = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    subprocess.run(
+        ["git", "-C", str(repo), "reset", "--hard", "HEAD~1"],
+        capture_output=True, check=True,
+    )
+    ws = Workspace(repo, "worktree")
+
+    result = NoAiSignatures(rng=side).check(ws)
 
     assert result.state is State.ERROR
     assert "is not an ancestor of HEAD" in result.diagnostic
@@ -139,3 +163,36 @@ def no_ai_signatures_should_omit_the_range_when_log_is_not_a_source():
 
     assert result.state is State.VACUOUS
     assert result.measured is None
+
+
+def no_ai_signatures_should_fail_when_a_tag_message_carries_an_attribution():
+    argv = (
+        "git", "for-each-ref", "refs/tags",
+        "--format=%(refname)%x00%(contents)",
+    )
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        run_table={
+            argv: subprocess.CompletedProcess(
+                [], 0,
+                stdout="refs/tags/v1\x00feat\n\nCo-Authored-By: Bot\n",
+            ),
+        },
+    )
+
+    result = NoAiSignatures(sources=("tags",)).check(ws)
+
+    assert result.state is State.FAIL
+    assert any(f.anchor == "tag:Co-Authored-By:" for f in result.findings)
+
+
+def no_ai_signatures_should_fail_when_a_listed_file_carries_an_attribution():
+    ws = FakeWorkspace(files={
+        "ok.py": "x = 1\n",
+        "README.md": "Co-Authored-By: Bot\n",
+    })
+
+    result = NoAiSignatures(sources=("files",), files=("README.md",)).check(ws)
+
+    assert result.state is State.FAIL
+    assert any(f.anchor == "README.md:Co-Authored-By:" for f in result.findings)

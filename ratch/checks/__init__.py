@@ -13,7 +13,11 @@ def anchor_error(ws, rng):
         return ""
     if not _HEX40.fullmatch(rng):
         return "rng must be a full 40-hex commit SHA"
-    if not ws.git_is_ancestor(rng):
+    try:
+        ancestor = ws.git_is_ancestor(rng)
+    except RuntimeError as exc:
+        return f"could not resolve rng {rng}: {exc}"
+    if not ancestor:
         return f"rng {rng} is not an ancestor of HEAD"
     return ""
 

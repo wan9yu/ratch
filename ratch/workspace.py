@@ -14,9 +14,9 @@ behavioral check can exist while its self-tests stay deterministic.
 
 Counters skipped_n and unparseable_n are tracked per check view: read,
 AST and tracked caches are shared, but one check's parse failure never
-becomes another check's count. Shared caches are written without a lock;
-a duplicate computation is benign and the last write holds the same
-value.
+becomes another check's count. The tracked listing runs under a lock so
+concurrent checks share one sniff and one text fetch per file; read/AST
+cache writes are idempotent and stay lock-free.
 """
 
 import ast as _ast
@@ -26,6 +26,9 @@ import pathlib
 import subprocess
 import tarfile
 import tempfile
+import threading
+
+from ratch.checks import match_globs
 
 
 class Workspace:
@@ -37,6 +40,7 @@ class Workspace:
         self._read_cache = {}
         self._ast_cache = {}
         self._tracked_cache = {}
+        self._lock = threading.Lock()
 
     def _run_git(self, args, text=True):
         return subprocess.run(
@@ -49,14 +53,19 @@ class Workspace:
         key = (self.view, path)
         if key in self._read_cache:
             return self._read_cache[key]
-        if self.view == "worktree":
-            data = (self.repo_root / path).read_bytes()
-        else:
-            spec = f":{path}" if self.view == "index" else f"HEAD:{path}"
-            data = self._run_git(["show", spec], text=False).stdout
-        text = data.decode("utf-8", errors="replace")
+        text = self._fetch_bytes(path).decode("utf-8", errors="replace")
         self._read_cache[key] = text
         return text
+
+    def _fetch_bytes(self, path):
+        if self.view == "worktree":
+            return (self.repo_root / path).read_bytes()
+        spec = f":{path}" if self.view == "index" else f"HEAD:{path}"
+        proc = self._run_git(["show", spec], text=False)
+        if proc.returncode != 0:
+            err = proc.stderr.decode("utf-8", errors="replace").strip()
+            raise RuntimeError(err or f"git show failed for {spec}")
+        return proc.stdout
 
     def tracked_files(self, glob=None):
         kept, _skipped = self._tracked_entries(glob)
@@ -64,45 +73,60 @@ class Workspace:
 
     def _tracked_entries(self, glob=None):
         key = (self.view, glob)
-        cached = self._tracked_cache.get(key)
-        if cached is not None:
-            kept, skipped = cached
-            return list(kept), list(skipped)
-        args = ["ls-files", "-s", "-z"]
-        if glob is not None:
-            args += ["--", glob]
-        out = self._run_git(args).stdout
-        kept = []
-        skipped = []
-        for entry in out.split("\x00"):
-            if not entry:
-                continue
-            meta, _, path = entry.partition("\t")
-            mode = meta.split()[0]
-            if mode in ("120000", "160000"):
-                skipped.append(path)
-                continue
-            try:
-                raw = self._raw_bytes(path)
-            except FileNotFoundError:
-                skipped.append(path)
-                continue
-            if b"\x00" in raw:
-                skipped.append(path)
-                continue
-            kept.append(path)
-        self._tracked_cache[key] = (list(kept), list(skipped))
-        self.skipped_n += len(skipped)
-        return kept, list(skipped)
+        with self._lock:
+            cached = self._tracked_cache.get(key)
+            if cached is not None:
+                kept, skipped = cached
+                return list(kept), list(skipped)
+            if self.view == "HEAD":
+                args = ["ls-tree", "-r", "-z", "HEAD"]
+            else:
+                args = ["ls-files", "-s", "-z"]
+                if glob is not None:
+                    args += ["--", glob]
+            proc = self._run_git(args)
+            if proc.returncode != 0:
+                raise RuntimeError(
+                    proc.stderr.strip() or f"git {args[0]} failed",
+                )
+            out = proc.stdout
+            kept = []
+            skipped = []
+            for entry in out.split("\x00"):
+                if not entry:
+                    continue
+                meta, _, path = entry.partition("\t")
+                if (
+                    self.view == "HEAD"
+                    and glob is not None
+                    and not match_globs(path, (glob,))
+                ):
+                    continue
+                mode = meta.split()[0]
+                if mode in ("120000", "160000"):
+                    skipped.append(path)
+                    continue
+                if (self.view, path) in self._read_cache:
+                    kept.append(path)
+                    continue
+                try:
+                    raw = self._fetch_bytes(path)
+                except (FileNotFoundError, IsADirectoryError):
+                    skipped.append(path)
+                    continue
+                if b"\x00" in raw:
+                    skipped.append(path)
+                    continue
+                self._read_cache[(self.view, path)] = raw.decode(
+                    "utf-8", errors="replace",
+                )
+                kept.append(path)
+            self._tracked_cache[key] = (list(kept), list(skipped))
+            self.skipped_n += len(skipped)
+            return kept, list(skipped)
 
     def counter_view(self):
         return WorkspaceView(self)
-
-    def _raw_bytes(self, path):
-        if self.view == "worktree":
-            return (self.repo_root / path).read_bytes()
-        spec = f":{path}" if self.view == "index" else f"HEAD:{path}"
-        return self._run_git(["show", spec], text=False).stdout
 
     def ast(self, path):
         key = (self.view, path)
@@ -125,7 +149,7 @@ class Workspace:
             args.append("HEAD")
         proc = self._run_git(args)
         if proc.returncode not in (0, 1):
-            raise RuntimeError(proc.stderr)
+            raise RuntimeError(proc.stderr.strip() or "git grep failed")
         hits = []
         for record in proc.stdout.split("\n"):
             if not record:
@@ -136,6 +160,8 @@ class Workspace:
             if len(parts) != 3:
                 continue
             path, lineno, text = parts
+            if head and path.startswith("HEAD:"):
+                path = path[len("HEAD:"):]
             try:
                 lineno_n = int(lineno)
             except ValueError:
@@ -171,7 +197,11 @@ class Workspace:
 
     def git_is_ancestor(self, rev):
         proc = self._run_git(["merge-base", "--is-ancestor", rev, "HEAD"])
-        return proc.returncode == 0
+        if proc.returncode == 0:
+            return True
+        if proc.returncode == 1:
+            return False
+        raise RuntimeError(proc.stderr.strip() or "git merge-base failed")
 
     def is_shallow(self):
         proc = self._run_git(["rev-parse", "--is-shallow-repository"])
@@ -204,9 +234,13 @@ class Workspace:
             for path in self._run_git(["ls-files", "-z"]).stdout.split("\x00"):
                 if not path:
                     continue
+                try:
+                    data = (self.repo_root / path).read_bytes()
+                except (FileNotFoundError, IsADirectoryError):
+                    continue
                 target = dest / path
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes((self.repo_root / path).read_bytes())
+                target.write_bytes(data)
         elif self.view == "index":
             self._run_git(["checkout-index", "-a", "--prefix=" + str(dest) + "/"])
         else:
@@ -217,6 +251,20 @@ class Workspace:
                     target = (dest / member.name).resolve()
                     if target != dest_root and dest_root not in target.parents:
                         raise RuntimeError("unsafe archive path " + member.name)
+                    if member.issym():
+                        link = (target.parent / member.linkname).resolve()
+                    elif member.islnk():
+                        link = (dest / member.linkname).resolve()
+                    else:
+                        link = None
+                    if (
+                        link is not None
+                        and link != dest_root
+                        and dest_root not in link.parents
+                    ):
+                        raise RuntimeError(
+                            "unsafe archive link " + member.linkname,
+                        )
                     tar.extract(member, dest)
         return dest
 

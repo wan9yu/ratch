@@ -193,3 +193,33 @@ def runner_should_size_workers_to_cpu_minus_two_when_jobs_is_auto():
     expected_workers = 6
 
     assert actual_workers == expected_workers
+
+
+def runner_should_round_a_float_jobs_setting_when_cpu_count_is_even():
+    with mock.patch("ratch.runner.os.cpu_count", return_value=8):
+        actual_workers = _worker_count(0.5)
+
+    expected_workers = 4
+
+    assert actual_workers == expected_workers
+
+
+def runner_should_floor_workers_at_one_when_the_machine_has_one_cpu():
+    with mock.patch("ratch.runner.os.cpu_count", return_value=1):
+        actual_fraction = _worker_count(0.5)
+        actual_auto = _worker_count("auto")
+
+    expected_workers = 1
+
+    assert actual_fraction == expected_workers
+    assert actual_auto == expected_workers
+
+
+def runner_should_floor_explicit_jobs_at_one_when_jobs_is_not_positive():
+    actual_zero = _worker_count(0)
+    actual_negative = _worker_count(-3)
+
+    expected_workers = 1
+
+    assert actual_zero == expected_workers
+    assert actual_negative == expected_workers

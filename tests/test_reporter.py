@@ -1,6 +1,6 @@
 """Behavior specs for render_text."""
 from ratch.reporter import render_text
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, MeasuredValue, MState, Result, State
 from ratch.runner import RunReport
 
 
@@ -26,6 +26,34 @@ def render_text_should_use_path_and_message_without_line_when_a_finding_has_no_l
     assert "pkg/x.py: banned literal present" in rendered
     assert "pkg/x.py:None:" not in rendered
     assert "pkg/x.py::" not in rendered
+
+
+def render_text_should_append_a_measured_value_when_it_is_single_line():
+    measured = MeasuredValue(
+        value="42", state=MState.MEASURED, source="probe", measured_at=None,
+    )
+    result = Result(check_id="heat", state=State.PASS, examined_n=1,
+                    measured=measured)
+    report = RunReport(view="worktree", results={"heat": result}, exit_code=0)
+
+    rendered = render_text(report)
+
+    assert "heat: PASS 42" in rendered
+
+
+def render_text_should_indent_a_measured_value_when_it_spans_lines():
+    measured = MeasuredValue(
+        value="row1\nrow2", state=MState.MEASURED, source="probe", measured_at=None,
+    )
+    result = Result(check_id="heat", state=State.PASS, examined_n=1,
+                    measured=measured)
+    report = RunReport(view="worktree", results={"heat": result}, exit_code=0)
+
+    rendered = render_text(report)
+
+    assert "heat: PASS" in rendered
+    assert "  row1" in rendered
+    assert "  row2" in rendered
 
 
 def render_text_should_number_duplicate_ids_when_two_instances_share_a_check_id():

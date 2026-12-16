@@ -53,6 +53,63 @@ def _collect(cwd, extra_args=(), env=None):
     )
 
 
+def _run_pytest(cwd, extra_args=(), env=None):
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", *extra_args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+
+_FAIL_MANIFEST = (
+    "from ratch.checks.forbidden_literal import NoForbiddenLiteral\n"
+    "CHECKS = [NoForbiddenLiteral(patterns=('ban[n]ed',))]\n"
+)
+
+_VACUOUS_MANIFEST = (
+    "from ratch.checks.loc_cap import LocCap\n"
+    "CHECKS = [LocCap(min_surface=10)]\n"
+)
+
+_ERROR_MANIFEST = (
+    "from ratch.checks.circular_import import NoCircularImport\n"
+    "CHECKS = [NoCircularImport(package='missing_pkg_xyz')]\n"
+)
+
+_DUPLICATE_MANIFEST = (
+    "from ratch.checks.loc_cap import LocCap\n"
+    "CHECKS = [LocCap(), LocCap()]\n"
+)
+
+_PROBE_MANIFEST = '''\
+from ratch.result import Result, State
+
+
+class Probe:
+    kind = "gate"
+    scope = "global"
+    tier = "A"
+    proven_in = ()
+    confidence = "inferred"
+    tolerates_unparseable = False
+    min_surface = 1
+
+    def __init__(self, check_id):
+        self.id = check_id
+
+    def check(self, ws):
+        parent = getattr(ws, "_parent", ws)
+        with open(parent.repo_root / "probe.txt", "a", encoding="utf-8") as fh:
+            fh.write(str(id(parent)) + "\\n")
+        return Result(check_id=self.id, state=State.PASS, examined_n=1)
+
+
+CHECKS = [Probe("a"), Probe("b")]
+'''
+
+
 def resolve_plugin_should_return_the_class_when_spec_is_module_colon_name():
     spec = 'ratch.checks.forbidden_literal:NoForbiddenLiteral'
 
@@ -140,3 +197,99 @@ def pytest_ratch_plugin_should_collect_dotted_path_when_flag_is_set(tmp_path):
     )
     assert proc.returncode == 0
     assert "ratch:trivial-check" in proc.stdout
+
+
+def pytest_ratch_should_pass_when_the_manifest_check_passes(tmp_path):
+    repo = make_tmp_repo(tmp_path / "repo", files={
+        "ratch_checks.py": _FAIL_MANIFEST,
+        "clean.py": "x = 1\n",
+        "test_ok.py": "def test_ok():\n    assert 1\n",
+    })
+
+    proc = _run_pytest(repo, extra_args=("--ratch",))
+
+    assert proc.returncode == 0
+
+
+def pytest_ratch_should_fail_with_the_finding_when_the_manifest_check_fails(tmp_path):
+    repo = make_tmp_repo(tmp_path / "repo", files={
+        "ratch_checks.py": _FAIL_MANIFEST,
+        "bad.py": "x = 'banned'\n",
+        "test_ok.py": "def test_ok():\n    assert 1\n",
+    })
+
+    proc = _run_pytest(repo, extra_args=("--ratch",))
+
+    output = proc.stdout + proc.stderr
+    assert proc.returncode == 1
+    assert "bad.py" in output
+    assert "exit_code 1" in output
+
+
+def pytest_ratch_should_fail_with_the_diagnostic_when_the_manifest_check_is_vacuous(tmp_path):
+    repo = make_tmp_repo(tmp_path / "repo", files={
+        "ratch_checks.py": _VACUOUS_MANIFEST,
+        "test_ok.py": "def test_ok():\n    assert 1\n",
+    })
+
+    proc = _run_pytest(repo, extra_args=("--ratch",))
+
+    output = proc.stdout + proc.stderr
+    assert proc.returncode == 1
+    assert "VACUOUS" in output
+    assert "exit_code 2" in output
+
+
+def pytest_ratch_should_fail_with_the_diagnostic_when_the_manifest_check_errors(tmp_path):
+    repo = make_tmp_repo(tmp_path / "repo", files={
+        "ratch_checks.py": _ERROR_MANIFEST,
+        "test_ok.py": "def test_ok():\n    assert 1\n",
+    })
+
+    proc = _run_pytest(repo, extra_args=("--ratch",))
+
+    output = proc.stdout + proc.stderr
+    assert proc.returncode == 1
+    assert "ERROR" in output
+    assert "exit_code 3" in output
+    assert "import failed" in output
+
+
+def pytest_ratch_should_suffix_duplicate_ids_when_two_checks_share_an_id(tmp_path):
+    repo = make_tmp_repo(tmp_path / "repo", files={
+        "ratch_checks.py": _DUPLICATE_MANIFEST,
+        "test_ok.py": "def test_ok():\n    assert 1\n",
+    })
+
+    proc = _collect(repo, extra_args=("--ratch",))
+
+    assert proc.returncode == 0
+    assert "ratch:loc-cap" in proc.stdout
+    assert "ratch:loc-cap#2" in proc.stdout
+
+
+def pytest_ratch_should_share_one_workspace_when_two_items_run(tmp_path):
+    repo = make_tmp_repo(tmp_path / "repo", files={
+        "ratch_checks.py": _PROBE_MANIFEST,
+        "test_ok.py": "def test_ok():\n    assert 1\n",
+    })
+
+    proc = _run_pytest(repo, extra_args=("--ratch",))
+
+    ids = (repo / "probe.txt").read_text().splitlines()
+    assert proc.returncode == 0
+    assert len(ids) == 2
+    assert ids[0] == ids[1]
+
+
+def pytest_ratch_should_raise_a_usage_error_when_the_manifest_raises(tmp_path):
+    repo = make_tmp_repo(tmp_path / "repo", files={
+        "ratch_checks.py": "raise RuntimeError('boom')\n",
+        "test_ok.py": "def test_ok():\n    assert 1\n",
+    })
+
+    proc = _collect(repo, extra_args=("--ratch",))
+
+    output = proc.stdout + proc.stderr
+    assert proc.returncode == 4
+    assert "manifest load failed" in output
