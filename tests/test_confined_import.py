@@ -1,5 +1,7 @@
 import importlib
 
+import pytest
+
 from ratch.registry import discover
 from ratch.result import State
 from ratch.testing import FakeWorkspace, assert_bites
@@ -102,3 +104,60 @@ def confined_import_should_pass_when_an_attr_name_matches_but_the_module_path_di
     result = ConfinedImport(attrs=("os.unlink",)).check(ws)
 
     assert result.state is State.PASS
+
+
+def confined_import_should_skip_attrs_inside_allow_paths_when_scope_is_default():
+    ws = FakeWorkspace(files={
+        "pure.py": "import os\nos.getenv('X')\n",
+        "app.py": "x = 1\n",
+    })
+
+    result = ConfinedImport(
+        attrs=("os.getenv",), allow_paths=("pure.py",),
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+
+def confined_import_should_fail_when_an_allowed_path_calls_a_confined_attr_with_everywhere_scope():
+    ws = FakeWorkspace(files={
+        "pure.py": "import os\nos.getenv('X')\n",
+        "app.py": "x = 1\n",
+    })
+
+    result = ConfinedImport(
+        attrs=("os.getenv",), allow_paths=("pure.py",),
+        attrs_scope="everywhere",
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert any(
+        f.identity == ("confined-import", "pure.py", "getenv")
+        for f in result.findings
+    )
+
+
+def confined_import_should_keep_names_confined_when_attrs_scope_is_everywhere():
+    ws = FakeWorkspace(files={
+        "pure.py": "import asyncio\nimport os\nos.getenv('X')\n",
+        "app.py": "x = 1\n",
+    })
+
+    result = ConfinedImport(
+        names=("asyncio",), attrs=("os.getenv",),
+        allow_paths=("pure.py",), attrs_scope="everywhere",
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.identity for f in result.findings] == [
+        ("confined-import", "pure.py", "getenv"),
+    ]
+
+
+def confined_import_should_reject_an_unknown_attrs_scope_when_constructed():
+    check_kwargs = {"attrs": ("os.getenv",), "attrs_scope": "inside-out"}
+
+    with pytest.raises(ValueError) as raised:
+        ConfinedImport(**check_kwargs)
+
+    assert "attrs_scope" in str(raised.value)

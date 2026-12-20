@@ -64,6 +64,9 @@ class ConfinedImport:
         (aliases count, unused imports count, and from pkg import sub
         matches pkg.sub) or call attrs such as os.pidfd_open.
         allow_paths= uses match_globs; empty means no reviewed seam.
+        attrs_scope="everywhere" also enforces attrs= inside allow_paths
+        while names= stays confined there; the default "outside-allow"
+        skips allow_paths entirely.
 
     Why:
         A wait primitive copied into a second module reopens a
@@ -87,13 +90,19 @@ class ConfinedImport:
     confidence = "inferred"
     tolerates_unparseable = False
 
-    def __init__(self, min_surface=1, names=(), attrs=(), allow_paths=()):
+    def __init__(self, min_surface=1, names=(), attrs=(), allow_paths=(),
+                 attrs_scope="outside-allow"):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
+        if attrs_scope not in ("outside-allow", "everywhere"):
+            raise ValueError(
+                "attrs_scope must be 'outside-allow' or 'everywhere'"
+            )
         self.min_surface = min_surface
         self.names = tuple(names)
         self.attrs = tuple(attrs)
         self.allow_paths = tuple(allow_paths)
+        self.attrs_scope = attrs_scope
 
     def _state(self, findings, examined_n):
         if findings:
@@ -115,13 +124,18 @@ class ConfinedImport:
         for path in ws.tracked_files():
             if not path.endswith(".py"):
                 continue
-            if match_globs(path, self.allow_paths):
+            allowed = match_globs(path, self.allow_paths)
+            if allowed and (
+                self.attrs_scope != "everywhere" or not self.attrs
+            ):
                 continue
             examined_n += 1
             tree = ws.ast(path)
             if tree is None:
                 continue
-            hits = _confine_hits(tree, names, attr_pairs)
+            hits = _confine_hits(
+                tree, set() if allowed else names, attr_pairs
+            )
             if hits:
                 findings.append(
                     Finding(self.id, path, hits[0],
