@@ -44,6 +44,7 @@ injected-clock = "ratch.checks.injected_clock:InjectedClock"
 confined-import = "ratch.checks.confined_import:ConfinedImport"
 doc-cli-examples-valid = "ratch.checks.doc_cli:DocCliExamplesValid"
 no-autoclose-keywords-in-commits = "ratch.checks.autoclose:NoAutocloseKeywords"
+value-parity = "ratch.checks.value_parity:ValueParity"
 
 [tool.setuptools.packages.find]
 include = ["ratch*"]

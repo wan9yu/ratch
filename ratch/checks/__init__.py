@@ -120,3 +120,11 @@ def _match_one(path, pattern):
         return True
     base = rest.rsplit("/", 1)[-1]
     return fnmatch.fnmatch(rest, suffix) or fnmatch.fnmatch(base, suffix)
+
+
+def compile_pin(path, pattern):
+    """Compile a pin regex and require exactly one capture group."""
+    rx = re.compile(pattern)
+    if rx.groups != 1:
+        raise ValueError("pin pattern must have exactly one capture group")
+    return (path, rx)

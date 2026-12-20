@@ -2,6 +2,7 @@
 import re
 
 from ratch.check import Plant
+from ratch.checks import compile_pin
 from ratch.registry import discover
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
@@ -13,8 +14,7 @@ def render_checks_region():
 
 class Pin:
     def __init__(self, path, pattern, ssot_key):
-        self.path = path
-        self.pattern = re.compile(pattern)
+        self.path, self.pattern = compile_pin(path, pattern)
         self.ssot_key = ssot_key
 
 

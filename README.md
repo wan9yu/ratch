@@ -56,6 +56,7 @@ and CI install, run pytest, then `ratch check --compact`.
 - `manifest-purity` — `ratch_checks.py` is importable and repeatable
 - `no-internal-refs` — configured needles in tracked files; empty `needles=` is VACUOUS; `paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README `catalog_n` equals `discover()` (meta)
+- `value-parity` — one source regex capture pinned to target captures across tracked files; a mismatch or missing target FAILs, a broken source is ERROR
 - `docs-equal-fresh-render` — the generated region matches a live render (meta)
 - `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` parent walks; `paths=` / `exclude_paths=`; `ssot=` is the single exemption
 - `injected-clock` — raw `time` / `asyncio` / `datetime` reads outside the seam, called or captured; `strftime` and the argument-free conversions are arity gated, a literal-zero sleep yields instead of reading; `extra_time_attrs=` / `extra_dt_attrs=`;
@@ -81,5 +82,5 @@ can prove.
 <!-- ratch:authored:end -->
 
 <!-- ratch:generated:checks -->
-catalog_n=25
+catalog_n=26
 <!-- ratch:generated:checks:end -->
