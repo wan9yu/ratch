@@ -361,3 +361,17 @@ def no_ai_signatures_should_skip_stale_checks_when_the_repo_is_shallow():
     ).check(ws)
 
     assert [f.anchor for f in result.findings] == ["shallow"]
+
+
+def no_ai_signatures_should_pass_when_a_files_allow_is_used_with_fail_stale():
+    ws = FakeWorkspace(files={
+        "ok.py": "x = 1\n",
+        "notes.md": "Co-Authored-By: dependabot[bot]\n",
+    })
+
+    result = NoAiSignatures(
+        sources=("files",), files=("notes.md",),
+        allow=(r"dependabot\[bot\]",), fail_stale=True,
+    ).check(ws)
+
+    assert result.state is State.PASS

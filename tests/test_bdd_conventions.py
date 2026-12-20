@@ -586,3 +586,30 @@ def bdd_test_conventions_should_raise_when_grouped_over_is_not_two_positive_ints
             errors.append(str(exc))
 
     assert len(errors) == len(invalid)
+
+
+def bdd_test_conventions_should_apply_grouped_shape_when_a_test_class_method_is_long():
+    src = (
+        "class TestThing:\n"
+        "    def test_big_should_group_when_long(self):\n"
+        "        a = 1\n"
+        "        b = 2\n"
+        "        c = 3\n"
+        "        d = 4\n"
+        "        e = 5\n"
+        "        f = 6\n"
+        "        g = 7\n"
+        "        h = 8\n"
+        "        i = 9\n"
+        "        assert a\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+        grouped_over=(10, 2),
+    ).check(ws)
+
+    assert [f.message for f in result.findings] == [
+        "bdd shape: test_big_should_group_when_long",
+    ]

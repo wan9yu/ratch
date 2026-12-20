@@ -14,8 +14,10 @@ READMEs).
   runner fails unparseable files) can now FAIL.
 - When enabled: `bdd-test-conventions(grouped_over=...)`,
   `exemption-liveness` stale path-glob exemptions, `value-parity`
-  mismatches/missing targets, and `no-ai-signatures(fail_stale=True)`
-  unused allow regexes.
+  mismatches/missing targets, `no-ai-signatures(fail_stale=True)`
+  unused allow regexes, and `confined-import(attr_allow_paths=())`
+  (files formerly skipped by `allow_paths` are now checked for attr
+  calls).
 
 ### Can newly PASS / newly VACUOUS
 

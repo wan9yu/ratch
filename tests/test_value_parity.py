@@ -200,3 +200,17 @@ def value_parity_should_be_discoverable_when_registered_as_an_entry_point():
     loaded = catalog.get("value-parity")
 
     assert loaded is ValueParity
+
+
+def value_parity_should_aggregate_findings_when_one_of_two_targets_differs():
+    second = ("README.md", r"^Current \(v([^)]+)\)$")
+    ws = FakeWorkspace(files={
+        "pyproject.toml": 'version = "1.2.3"\n',
+        "pkg/__init__.py": '__version__ = "1.2.3"\n',
+        "README.md": "Current (v9.9.9)\n",
+    })
+
+    result = ValueParity(source=_SOURCE, targets=(_TARGET, second)).check(ws)
+
+    assert result.examined_n == 2
+    assert [f.path for f in result.findings] == ["README.md"]
