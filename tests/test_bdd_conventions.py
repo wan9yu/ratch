@@ -1,5 +1,7 @@
 import importlib
 
+import pytest
+
 from ratch.result import State
 from ratch.testing import FakeWorkspace, assert_bites
 
@@ -437,3 +439,150 @@ def bdd_test_conventions_should_skip_excluded_paths_when_configured():
 
     assert result.examined_n == 1
     assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_fail_when_a_long_body_has_no_blank_grouping():
+    src = (
+        "def test_big_should_group_when_long():\n"
+        "    a = 1\n"
+        "    b = 2\n"
+        "    c = 3\n"
+        "    d = 4\n"
+        "    e = 5\n"
+        "    f = 6\n"
+        "    g = 7\n"
+        "    h = 8\n"
+        "    i = 9\n"
+        "    assert a\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+        grouped_over=(10, 2),
+    ).check(ws)
+
+    assert [f.message for f in result.findings] == [
+        "bdd shape: test_big_should_group_when_long",
+    ]
+
+
+def bdd_test_conventions_should_pass_when_a_long_body_has_two_groups():
+    src = (
+        "def test_split_should_pass_when_grouped():\n"
+        "    a = 1\n"
+        "    b = 2\n"
+        "    c = 3\n"
+        "    d = 4\n"
+        "    assert a\n"
+        "\n"
+        "    e = 5\n"
+        "    f = 6\n"
+        "    g = 7\n"
+        "    h = 8\n"
+        "    assert e\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+        grouped_over=(10, 2),
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_pass_when_a_long_body_has_three_groups():
+    src = (
+        "def test_three_should_pass_when_grouped():\n"
+        "    a = 1\n"
+        "    b = 2\n"
+        "    c = 3\n"
+        "    assert a\n"
+        "\n"
+        "    d = 4\n"
+        "    e = 5\n"
+        "    assert d\n"
+        "\n"
+        "    f = 6\n"
+        "    assert f\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+        grouped_over=(10, 2),
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_skip_grouped_shape_when_the_body_is_short():
+    src = (
+        "def test_short_should_pass_when_below_lines():\n"
+        "    a = 1\n"
+        "    b = 2\n"
+        "    c = 3\n"
+        "    d = 4\n"
+        "    e = 5\n"
+        "    f = 6\n"
+        "    g = 7\n"
+        "    h = 8\n"
+        "    assert a\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+        grouped_over=(10, 2),
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_skip_grouped_shape_when_there_is_one_statement():
+    src = (
+        "def test_assign_should_pass_when_one_statement():\n"
+        "    values = [\n"
+        "        1,\n"
+        "        2,\n"
+        "        3,\n"
+        "        4,\n"
+        "        5,\n"
+        "        6,\n"
+        "        7,\n"
+        "        8,\n"
+        "        9,\n"
+        "        10,\n"
+        "    ]\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+        grouped_over=(10, 2),
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_raise_when_grouped_over_is_used_with_exact_blank_blocks():
+    options = {"grouped_over": (10, 2)}
+
+    with pytest.raises(ValueError) as raised:
+        BddTestConventions(**options)
+
+    assert "blank_blocks=0" in str(raised.value)
+
+
+def bdd_test_conventions_should_raise_when_grouped_over_is_not_two_positive_ints():
+    invalid = [(0, 2), (10, 0), (True, 2), (10,), "ab"]
+
+    errors = []
+    for value in invalid:
+        try:
+            BddTestConventions(blank_blocks=0, grouped_over=value)
+        except ValueError as exc:
+            errors.append(str(exc))
+
+    assert len(errors) == len(invalid)

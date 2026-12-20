@@ -56,6 +56,24 @@ def _shape_ok(blank_blocks, node, lines, header_end):
     return blocks == blank_blocks and blanks == blank_blocks - 1
 
 
+def _code_lines(node, lines, header_end):
+    end = node.end_lineno or node.lineno
+    return sum(
+        1 for line in lines[header_end:end]
+        if line.strip() and not line.strip().startswith("#")
+    )
+
+
+def _grouped_ok(grouped_over, node, lines, header_end):
+    lines_min, statements_min = grouped_over
+    if len(node.body) < statements_min:
+        return True
+    if _code_lines(node, lines, header_end) < lines_min:
+        return True
+    blocks, _blanks = _body_shape(node, lines, header_end)
+    return blocks >= 2
+
+
 def _is_bdd_name(name, prefix, require_when):
     if prefix and not name.startswith(prefix):
         return None
@@ -143,6 +161,12 @@ class BddTestConventions:
         blocks, a doubled gap or a stray blank line fails.
         blank_blocks=0 skips body shape. A blank line inside a multiline
         string or bracket expression is not a separator.
+        grouped_over=(lines, statements) enables grouped mode instead of
+        exact blank_blocks (requires blank_blocks=0; both thresholds are
+        positive ints). When a body has at least lines code lines (non-
+        blank, non-comment-only) and at least statements top-level
+        statements, at least two blank-separated blocks are required;
+        doubled gaps are allowed in grouped mode.
         require_when=True (default) also requires the _when_ condition
         clause; False accepts subject_should_outcome names.
         forbid_comment_labels=() is idle; a nonempty tuple flags a
@@ -166,7 +190,9 @@ class BddTestConventions:
         merely contain the letters o-r (error, format). Not a change to
         pytest python_functions. Not import-alias resolution for fixture
         decorators. Not helper classes (only Test*); public helpers in
-        Test* need an _ prefix or prefix="test_".
+        Test* need an _ prefix or prefix="test_". Not a quality or naming
+        judgment: shape, not quality. Grouped mode does not require
+        exactly three blocks and allows doubled gaps.
     """
 
     id = "bdd-test-conventions"
@@ -179,15 +205,33 @@ class BddTestConventions:
 
     def __init__(self, min_surface=1, prefix="", blank_blocks=3,
                  forbid_comment_labels=(), require_when=True, paths=None,
-                 exclude_paths=()):
+                 exclude_paths=(), grouped_over=None):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
+        if grouped_over is not None:
+            try:
+                pair = tuple(grouped_over)
+            except TypeError as exc:
+                raise ValueError(
+                    "grouped_over must be (lines, statements)"
+                ) from exc
+            if len(pair) != 2 or any(
+                not isinstance(value, int) or isinstance(value, bool)
+                or value < 1 for value in pair
+            ):
+                raise ValueError(
+                    "grouped_over must be (lines, statements) positive ints"
+                )
+            if blank_blocks != 0:
+                raise ValueError("grouped_over requires blank_blocks=0")
+            grouped_over = pair
         self.min_surface = min_surface
         self.prefix = prefix
         self.blank_blocks = blank_blocks
         self.require_when = require_when
         self.paths = None if paths is None else tuple(paths)
         self.exclude_paths = tuple(exclude_paths)
+        self.grouped_over = grouped_over
         self.forbid_comment_labels = frozenset(
             label.lower() for label in forbid_comment_labels
         )
@@ -228,10 +272,14 @@ class BddTestConventions:
                                 message=f"bdd name: {name}")
                     )
                     continue
-                if not _shape_ok(
-                    self.blank_blocks, node, lines,
-                    header_ends.get(node.lineno, node.lineno),
-                ):
+                header_end = header_ends.get(node.lineno, node.lineno)
+                if self.grouped_over is not None:
+                    ok = _grouped_ok(
+                        self.grouped_over, node, lines, header_end,
+                    )
+                else:
+                    ok = _shape_ok(self.blank_blocks, node, lines, header_end)
+                if not ok:
                     findings.append(
                         Finding(self.id, path, name,
                                 message=f"bdd shape: {name}")
