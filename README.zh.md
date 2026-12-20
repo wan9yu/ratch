@@ -12,6 +12,8 @@ ratch 把约定做成每次提交都能复算的事实 —— agent 结对下的
 pip install ratch
 ```
 
+需要 Python 3.12 或更高版本。
+
 仓库根放 `ratch_checks.py`（最小样例见 `examples/ratch_checks.py`）。没有这份文件则什么都不跑。然后：
 
 ```bash

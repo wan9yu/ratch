@@ -11,7 +11,7 @@ ratch is the extreme-programming form of the agreement: a good practice
 pushed until git can re-prove it on every commit. Git author metadata no
 longer names which agent made the commit.
 
-Install with `pip install ratch`. Put a `ratch_checks.py` at the
+Requires Python 3.12 or newer. Install with `pip install ratch`. Put a `ratch_checks.py` at the
 repository root (see `examples/ratch_checks.py`). Without that file,
 nothing runs. Run `python -m ratch check`. Gates that fail exit
 non-zero; a gate with empty needles is VACUOUS (exit 2) until you pass
