@@ -157,7 +157,7 @@ def exemption_liveness_should_label_duplicate_ids_with_an_index_when_both_are_st
     ]
 
 
-def exemption_liveness_should_ignore_checks_without_an_exemptions_hook():
+def exemption_liveness_should_ignore_a_check_when_it_has_no_exemptions_hook():
     manifest = (
         "from ratch.checks.conflict_markers import NoConflictMarkers\n"
         "CHECKS = [NoConflictMarkers()]\n"
