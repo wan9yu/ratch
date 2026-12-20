@@ -748,3 +748,23 @@ def injected_clock_should_raise_when_a_budget_is_not_positive():
         InjectedClock(budgets=invalid_budget)
 
     assert "budgets" in str(raised.value)
+
+
+def injected_clock_should_report_unarmed_when_no_clock_seam_exists():
+    ws = FakeWorkspace(files={"app.py": "import time\nnow = time.time()\n"})
+
+    result = InjectedClock().check(ws)
+
+    assert result.state is State.PASS
+    assert result.measured is not None
+    assert "unarmed" in str(result.measured.value)
+
+
+def injected_clock_should_be_vacuous_and_still_measured_when_armed_required_without_clock():
+    ws = FakeWorkspace(files={"app.py": "value = 1\n"})
+
+    result = InjectedClock(require_armed=True).check(ws)
+
+    assert result.state is State.VACUOUS
+    assert result.measured is not None
+    assert "unarmed" in str(result.measured.value)

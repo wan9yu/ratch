@@ -2,7 +2,7 @@
 import re
 
 from ratch.check import Plant
-from ratch.checks import is_test_py
+from ratch.checks import in_test_scope
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -18,7 +18,8 @@ class RepoRootSSot:
     Rule:
         Tracked tests/*.py other than the configured ssot module must
         not compute the repo root from __file__ via parent.parent or
-        .parents[N].
+        .parents[N]. paths=None uses tests/*.py; a given paths replaces
+        that scope and exclude_paths always subtracts.
 
     Why:
         Seven copies of Path(__file__).parent.parent drift independently;
@@ -32,6 +33,8 @@ class RepoRootSSot:
         Not a full pathlib SSOT. Not a ban on Path(__file__) for a
         fixture next to the test. Importing the helper PASSes. ssot=
         may be an existing helpers module, not a new repo_root.py.
+        Fixture-relative walks in nested test dirs need exclude_paths=
+        or ssot= (depth-aware narrowing is deferred).
     """
 
     id = "tests-repo-root-ssot"
@@ -42,11 +45,14 @@ class RepoRootSSot:
     confidence = "inferred"
     tolerates_unparseable = False
 
-    def __init__(self, min_surface=1, ssot="tests/repo_root.py"):
+    def __init__(self, min_surface=1, ssot="tests/repo_root.py",
+                 paths=None, exclude_paths=()):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
         self.ssot = ssot
+        self.paths = None if paths is None else tuple(paths)
+        self.exclude_paths = tuple(exclude_paths)
 
     def _state(self, findings, examined_n):
         if findings:
@@ -59,7 +65,7 @@ class RepoRootSSot:
         findings = []
         examined_n = 0
         for path in ws.tracked_files():
-            if not is_test_py(path):
+            if not in_test_scope(path, self.paths, self.exclude_paths):
                 continue
             if path == self.ssot:
                 continue

@@ -42,3 +42,17 @@ def no_hash_named_test_should_be_discoverable_when_registered_as_an_entry_point(
 
     expected_plugin = NoHashNamedTest
     assert actual_plugin is expected_plugin
+
+
+def no_hash_named_test_should_skip_excluded_paths_when_configured():
+    ws = FakeWorkspace(files={
+        "tests/generated/test_foo_a1b2c3d4.py": "x = 1\n",
+        "tests/test_ok.py": "x = 1\n",
+    })
+
+    result = NoHashNamedTest(
+        exclude_paths=("tests/generated/**",),
+    ).check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1

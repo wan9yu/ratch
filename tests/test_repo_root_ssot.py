@@ -49,3 +49,33 @@ def tests_repo_root_ssot_should_be_discoverable_when_registered_as_an_entry_poin
     loaded = catalog.get("tests-repo-root-ssot")
 
     assert loaded is RepoRootSSot
+
+
+def tests_repo_root_ssot_should_skip_excluded_paths_when_a_fixture_walks_parents():
+    walk = "parent" + ".parent"
+    src = "FIXTURES = pathlib.Path(__" + "file__).resolve()." + walk + " / 'fixtures'\n"
+    ws = FakeWorkspace(files={
+        "tests/architecture/test_a.py": src,
+        "tests/test_b.py": "from tests.repo_root import ROOT\n",
+    })
+
+    result = RepoRootSSot(
+        exclude_paths=("tests/architecture/**",),
+    ).check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1
+
+
+def tests_repo_root_ssot_should_scan_only_selected_paths_when_configured():
+    walk = "parent" + ".parent"
+    src = "root = pathlib.Path(__" + "file__).resolve()." + walk + "\n"
+    ws = FakeWorkspace(files={
+        "tests/legacy/test_a.py": src,
+        "tests/test_b.py": "x = 1\n",
+    })
+
+    result = RepoRootSSot(paths=("tests/test_b.py",)).check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1

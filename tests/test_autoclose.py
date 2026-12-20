@@ -111,3 +111,4 @@ def no_autoclose_keywords_should_fail_when_the_repo_is_shallow():
 
     assert result.state is State.FAIL
     assert result.findings[0].anchor == "shallow"
+    assert "fetch-depth: 0" in result.findings[0].message

@@ -79,3 +79,15 @@ def no_pytest_skip_should_pass_when_skip_arrives_through_an_alias_and_a_marker()
     result = NoPytestSkip().check(ws)
 
     assert result.state is State.PASS
+
+
+def no_pytest_skip_should_skip_excluded_paths_when_a_helper_calls_skip():
+    ws = FakeWorkspace(files={
+        "tests/helpers/loader.py": "import pytest\npytest.skip('x')\n",
+        "tests/test_ok.py": "x = 1\n",
+    })
+
+    result = NoPytestSkip(exclude_paths=("tests/helpers/**",)).check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1

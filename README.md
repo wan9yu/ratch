@@ -34,17 +34,17 @@ and CI install, run pytest, then `ratch check --compact`.
 **Provenance** — commit identity is no longer a person:
 
 - `no-forbidden-literal` — configured tokens in content, paths, or the tip commit; empty `patterns=` is VACUOUS; `exclude_paths=` skips content and filename
-- `no-first-person` — record prose without first-person voice
-- `no-ai-signatures` — attribution trailers; `sources=` can add tags and files; `rng=` anchors the scan to a commit SHA; a shallow clone FAILs
+- `no-first-person` — record prose without first-person voice; `paths=` / `exclude_paths=`; `strip_code=` blanks fenced and inline code in .md; CJK self-reference is a substring match
+- `no-ai-signatures` — attribution trailers; `sources=` can add tags and files; `rng=` anchors the scan to a commit SHA; `allow=` drops allowed hit lines; a shallow clone FAILs (use `fetch-depth: 0`)
 
 **Debris agents leave in the tree:**
 
 - `no-conflict-markers` — unfinished merge markers
-- `no-vacuous-assert` — `assert True` / `assert False` placeholders
-- `no-pytest-skip` — skipped tests that read green; `paths=` for invariants vs e2e
-- `no-hash-named-test` — test files named with a forgotten hex suffix
-- `todo-has-issue-ref` — debt markers without an issue citation
-- `bdd-test-conventions` — test names that read as a sentence; exactly two blank lines split a body into given / when / then; `prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=`
+- `no-vacuous-assert` — `assert True` / `assert False` placeholders; `paths=` / `exclude_paths=`
+- `no-pytest-skip` — skipped tests that read green; `paths=` / `exclude_paths=` for invariants vs e2e
+- `no-hash-named-test` — test files named with a forgotten hex suffix; `paths=` / `exclude_paths=`
+- `todo-has-issue-ref` — debt markers without an issue citation; masked hyphenated numbers are not markers; `paths=` / `exclude_paths=`
+- `bdd-test-conventions` — test names that read as a sentence; exactly two blank lines split a body into given / when / then; scans `Test*` class methods; skips fixtures, xunit lifecycle hooks and `conftest.py`; `prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`
 - `no-circular-import` — a package that only imports in one order
 - `no-reassurance-words` — prose that tells the reader to stop checking
 - `loc-cap` — Python modules over 1000 lines; `budgets=` grandfathers a named file, and a stale or missing budget FAILs
@@ -54,15 +54,15 @@ and CI install, run pytest, then `ratch check --compact`.
 
 - `plugin-registry` — every plugin has plants, fixture, and headings (meta)
 - `manifest-purity` — `ratch_checks.py` is importable and repeatable
-- `no-internal-refs` — configured needles in tracked files; empty `needles=` is VACUOUS
+- `no-internal-refs` — configured needles in tracked files; empty `needles=` is VACUOUS; `paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README `catalog_n` equals `discover()` (meta)
 - `docs-equal-fresh-render` — the generated region matches a live render (meta)
-- `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` parent walks
+- `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` parent walks; `paths=` / `exclude_paths=`; `ssot=` is the single exemption
 - `injected-clock` — raw `time` / `asyncio` / `datetime` reads outside the seam, called or captured; `strftime` and the argument-free conversions are arity gated, a literal-zero sleep yields instead of reading; `extra_time_attrs=` / `extra_dt_attrs=`;
-  `clock_path` / `clock_paths=` exempt by exact path or directory suffix, `clock_paths=` arms on an existing file without a Clock type, `require_armed=` turns an absent seam VACUOUS, `budgets=` pins a file's clock reads
+  `clock_path` / `clock_paths=` exempt by exact path or directory suffix, `clock_paths=` arms on an existing file without a Clock type, `require_armed=` turns an absent seam VACUOUS, `budgets=` pins a file's clock reads; an unarmed run shows `unarmed: no Clock seam`
 - `confined-import` — listed imports stay in `allow_paths=`; empty `names=` is VACUOUS
-- `doc-cli-examples-valid` — documented ratch commands parse
-- `no-autoclose-keywords-in-commits` — commit messages that would auto-close issues; `rng=` anchors the scan; a shallow clone FAILs
+- `doc-cli-examples-valid` — documented ratch commands in shell fences and inline spans parse; extracted command count is examined, zero commands is VACUOUS; `inline=` toggles inline spans
+- `no-autoclose-keywords-in-commits` — commit messages that would auto-close issues; `rng=` anchors the scan; a shallow clone FAILs (use `fetch-depth: 0`)
 
 **Eyes** — evidence, never a failed run:
 

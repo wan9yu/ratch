@@ -4,7 +4,7 @@ from __future__ import annotations
 import ast
 
 from ratch.check import Plant
-from ratch.checks import is_test_py, match_globs
+from ratch.checks import in_test_scope
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -26,8 +26,9 @@ class NoPytestSkip:
 
     Rule:
         Selected tests must not call pytest.skip. paths=None uses
-        tests/*.py (this repo's default). Consumers with e2e hardware
-        skips should pass paths= for the invariant glob.
+        tests/*.py (this repo's default); a given paths replaces that
+        scope and exclude_paths always subtracts. Consumers with e2e
+        hardware skips should pass paths= for the invariant glob.
 
     Why:
         skip turns a gate into a silent pass; invariants must fail
@@ -52,11 +53,12 @@ class NoPytestSkip:
     confidence = "inferred"
     tolerates_unparseable = False
 
-    def __init__(self, min_surface=1, paths=None):
+    def __init__(self, min_surface=1, paths=None, exclude_paths=()):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
         self.paths = None if paths is None else tuple(paths)
+        self.exclude_paths = tuple(exclude_paths)
 
     def _state(self, findings, examined_n):
         if findings:
@@ -69,9 +71,7 @@ class NoPytestSkip:
         findings = []
         examined_n = 0
         for path in ws.tracked_files():
-            if self.paths is None and not is_test_py(path):
-                continue
-            if not match_globs(path, self.paths):
+            if not in_test_scope(path, self.paths, self.exclude_paths):
                 continue
             examined_n += 1
             tree = ws.ast(path)

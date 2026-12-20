@@ -58,3 +58,16 @@ def no_vacuous_assert_should_be_discoverable_when_registered_as_an_entry_point()
     catalog = discover()
 
     assert catalog.get("no-vacuous-assert") is NoVacuousAssert
+
+
+def no_vacuous_assert_should_scan_only_selected_paths_when_configured():
+    ws = FakeWorkspace(files={
+        "tests/test_a.py": "assert True\n",
+        "tests/decision_table_x.py": "assert True\n",
+    })
+
+    result = NoVacuousAssert(
+        paths=("tests/decision_table_*.py",),
+    ).check(ws)
+
+    assert [f.path for f in result.findings] == ["tests/decision_table_x.py"]

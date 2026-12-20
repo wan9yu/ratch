@@ -52,3 +52,31 @@ def no_internal_refs_should_be_discoverable_when_registered_as_an_entry_point():
     loaded = catalog.get("no-internal-refs")
 
     assert loaded is NoInternalRefs
+
+
+def no_internal_refs_should_skip_excluded_paths_when_a_saved_output_names_the_needle():
+    ws = FakeWorkspace(files={
+        "results/out.json": "an " + _NEEDLE + "local code\n",
+        "src/a.py": "x = 1\n",
+    })
+
+    result = NoInternalRefs(
+        needles=(_NEEDLE,), exclude_paths=("results/**",),
+    ).check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1
+
+
+def no_internal_refs_should_scan_only_selected_paths_when_configured():
+    ws = FakeWorkspace(files={
+        "results/out.json": "an " + _NEEDLE + "local code\n",
+        "src/a.py": "x = 1\n",
+    })
+
+    result = NoInternalRefs(
+        needles=(_NEEDLE,), paths=("src/**",),
+    ).check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1

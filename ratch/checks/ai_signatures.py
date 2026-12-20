@@ -24,7 +24,10 @@ class NoAiSignatures:
         reachable history, may match any configured attribution shape.
         rng= narrows the scan to <rng>..HEAD: rng is a full 40-hex commit
         SHA, must be an ancestor of HEAD, and a bad anchor is ERROR. The
-        default None scans the whole history.
+        default None scans the whole history. allow=() holds regexes
+        matched (case-insensitive) against the line containing a hit; a
+        matching line is dropped (per line), while a mixed commit with an
+        allowed line and a non-allowed line still fails.
 
     Why:
         An AI attribution trailer or bot identity is a provenance leak that
@@ -40,6 +43,9 @@ class NoAiSignatures:
     Not this:
         Not a judgment on who or what wrote the code. Only fixed attribution
         SHAPES are rejected; authorship, naming, and content are untouched.
+        A broad allow regex (for example all @users.noreply.github.com)
+        reopens the gap; prefer exact identities. A shallow clone fails by
+        design, so fetch-depth: 0 is required in CI.
     """
 
     id = "no-ai-signatures"
@@ -56,7 +62,7 @@ class NoAiSignatures:
         r"Assisted by",
         "\N{ROBOT FACE}",
         r"[\w.+-]+@users\.noreply\.[\w.]+",
-    ), min_surface=1, sources=("log",), files=(), rng=None):
+    ), min_surface=1, sources=("log",), files=(), rng=None, allow=()):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.patterns = tuple(patterns)
@@ -64,6 +70,7 @@ class NoAiSignatures:
         self.sources = tuple(sources)
         self.files = tuple(files)
         self.rng = rng
+        self._allow = tuple(re.compile(p, re.IGNORECASE) for p in allow)
 
     def _state(self, findings, examined_n):
         if findings:
@@ -77,7 +84,19 @@ class NoAiSignatures:
 
     def _scan(self, haystack, path, prefix, findings):
         for pattern in self.patterns:
-            if re.search(pattern, haystack, re.IGNORECASE):
+            rx = re.compile(pattern, re.IGNORECASE)
+            hit = False
+            for match in rx.finditer(haystack):
+                start = haystack.rfind("\n", 0, match.start()) + 1
+                end = haystack.find("\n", match.start())
+                if end == -1:
+                    end = len(haystack)
+                line = haystack[start:end]
+                if any(a.search(line) for a in self._allow):
+                    continue
+                hit = True
+                break
+            if hit:
                 anchor = f"{prefix}:{pattern}"
                 findings.append(
                     Finding(self.id, path, anchor,
@@ -90,7 +109,8 @@ class NoAiSignatures:
         if self._is_shallow(ws):
             findings.append(
                 Finding(self.id, "<git>", "shallow",
-                        message="shallow clone; history is incomplete")
+                        message="shallow clone; history is incomplete; "
+                                "use fetch-depth: 0")
             )
             return Result(
                 self.id, State.FAIL, examined_n=1,

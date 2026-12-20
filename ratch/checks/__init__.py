@@ -40,6 +40,64 @@ def is_test_py(path):
     )
 
 
+def in_scope(path, paths=None, exclude_paths=()):
+    """True when path is selected and not excluded by glob filters."""
+    if exclude_paths and match_globs(path, exclude_paths):
+        return False
+    return match_globs(path, paths)
+
+
+def in_test_scope(path, paths=None, exclude_paths=()):
+    """True for a test module (default is_test_py) outside excludes."""
+    if exclude_paths and match_globs(path, exclude_paths):
+        return False
+    if paths is None:
+        return is_test_py(path)
+    return match_globs(path, paths)
+
+
+def fence_spans(lines):
+    """Return (start, end, lang) for fenced markdown blocks.
+
+    start/end are line indices; interior lines are start+1 .. end-1 and end
+    is len(lines) for an unclosed fence. lang is the first word of the info
+    string, lowercased ("" for a bare fence). Any leading indentation is
+    accepted; a backtick fence whose info contains a backtick is not a
+    fence; a closer uses the same char, at least the opening length, and a
+    whitespace-only remainder.
+    """
+    spans = []
+    i = 0
+    n = len(lines)
+    while i < n:
+        stripped = lines[i].lstrip()
+        ch = stripped[:1]
+        if ch in ("`", "~"):
+            run = len(stripped) - len(stripped.lstrip(ch))
+            rest = stripped[run:].strip()
+            if run >= 3 and not (ch == "`" and "`" in rest):
+                lang = rest.split()[0].lower() if rest else ""
+                j = i + 1
+                closed = False
+                while j < n:
+                    s = lines[j].lstrip()
+                    if s.startswith(ch * run):
+                        r = len(s) - len(s.lstrip(ch))
+                        if r >= run and s[r:].strip() == "":
+                            closed = True
+                            break
+                    j += 1
+                if closed:
+                    spans.append((i, j, lang))
+                    i = j + 1
+                else:
+                    spans.append((i, n, lang))
+                    break
+                continue
+        i += 1
+    return spans
+
+
 def match_globs(path, globs):
     """True if globs is None or path matches any glob (``**`` = any dirs)."""
     if globs is None:

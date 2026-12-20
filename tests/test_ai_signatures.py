@@ -196,3 +196,84 @@ def no_ai_signatures_should_fail_when_a_listed_file_carries_an_attribution():
 
     assert result.state is State.FAIL
     assert any(f.anchor == "README.md:Co-Authored-By:" for f in result.findings)
+
+
+def no_ai_signatures_should_pass_when_every_hit_line_is_allowed():
+    body = (
+        "deps: bump\n\n"
+        "Co-Authored-By: dependabot[bot] "
+        "<49699333+dependabot[bot]@users.noreply.github.com>\n"
+    )
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        git_log_text=_log(("1a2b3c4d5e6f7a8b", "Dev", "dev@example.test",
+                           "Dev", "dev@example.test", body)),
+    )
+
+    result = NoAiSignatures(allow=(r"dependabot\[bot\]",)).check(ws)
+
+    assert result.state is State.PASS
+
+
+def no_ai_signatures_should_fail_when_an_allowed_line_shares_a_commit_with_an_ai_line():
+    sha = "1a2b3c4d5e6f7a8b"
+    body = (
+        "deps: bump\n\n"
+        "Co-Authored-By: dependabot[bot] "
+        "<49699333+dependabot[bot]@users.noreply.github.com>\n"
+        "Co-Authored-By: Claude <noreply@anthropic.com>\n"
+    )
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        git_log_text=_log((sha, "Dev", "dev@example.test",
+                           "Dev", "dev@example.test", body)),
+    )
+
+    result = NoAiSignatures(allow=(r"dependabot\[bot\]",)).check(ws)
+
+    assert result.state is State.FAIL
+    assert any(
+        f.anchor == f"{sha[:9]}:Co-Authored-By:" for f in result.findings
+    )
+
+
+def no_ai_signatures_should_still_flag_dependabot_and_github_noreply_when_defaults_apply():
+    body = (
+        "deps: bump\n\n"
+        "Co-Authored-By: dependabot[bot] "
+        "<49699333+dependabot[bot]@users.noreply.github.com>\n"
+    )
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        git_log_text=_log(("1a2b3c4d5e6f7a8b",
+                           "41576951+aiedwardyi",
+                           "41576951+aiedwardyi@users.noreply.github.com",
+                           "Dev", "dev@example.test", body)),
+    )
+
+    result = NoAiSignatures().check(ws)
+
+    assert result.state is State.FAIL
+    assert len(result.findings) == 2
+
+
+def no_ai_signatures_should_apply_allow_to_listed_files_when_configured():
+    ws = FakeWorkspace(files={
+        "ok.py": "x = 1\n",
+        "notes.md": "Co-Authored-By: dependabot[bot]\n",
+    })
+
+    result = NoAiSignatures(
+        sources=("files",), files=("notes.md",),
+        allow=(r"dependabot\[bot\]",),
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+
+def no_ai_signatures_should_mention_fetch_depth_when_the_repo_is_shallow():
+    ws = FakeWorkspace(files={"ok.py": "x = 1\n"}, shallow=True)
+
+    result = NoAiSignatures().check(ws)
+
+    assert "fetch-depth: 0" in result.findings[0].message

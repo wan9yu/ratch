@@ -1,12 +1,26 @@
 """No-first-person check."""
 from __future__ import annotations
 
-import fnmatch
 import re
 
 from ratch.check import Plant
+from ratch.checks import fence_spans, in_scope
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
+
+
+def _strip_code(lines):
+    """Blank fenced blocks and single-backtick spans, keeping line count."""
+    fenced = set()
+    for start, end, _lang in fence_spans(lines):
+        fenced.update(range(start, min(end + 1, len(lines))))
+    stripped = []
+    for i, line in enumerate(lines):
+        if i in fenced:
+            stripped.append("")
+        else:
+            stripped.append(re.sub(r"`[^`]*`", "", line))
+    return stripped
 
 
 class NoFirstPerson:
@@ -15,7 +29,11 @@ class NoFirstPerson:
     Rule:
         No tracked file matching the configured path globs may contain a
         first-person pronoun: the English words I, we, our, us as whole
-        words, or the CJK self-reference 我.
+        words, or the CJK self-reference 我. paths= selects files
+        (match_globs); exclude_paths= subtracts; strip_code=True blanks
+        fenced code blocks and single-backtick inline spans in .md files
+        before scanning (line numbers hold; blockquotes and quoted strings
+        stay).
 
     Why:
         First-person voice binds shipped prose to one author's standpoint
@@ -31,7 +49,10 @@ class NoFirstPerson:
         Not a grammar, clarity, or readability rule. It never rewrites
         prose and never judges style; it rejects only an exact pronoun
         match, and deliberately exempts the "I/O" boundary term and, under
-        the allow-team-we polarity, the collective 我们.
+        the allow-team-we polarity, the collective 我们. 我 is a substring
+        match: the default flags 我 inside 我们, 我国 and 自我; allow-team-we
+        uses 我(?!们). Not a blockquote/quote stripper; double-backtick
+        spans leave residue; no per-path token maps (use two instances).
     """
 
     id = "no-first-person"
@@ -43,11 +64,14 @@ class NoFirstPerson:
     tolerates_unparseable = False
 
     def __init__(self, polarity="forbid-all", tokens_en=("I", "we", "our", "us"),
-                 tokens_cjk=("我",), paths=("*.md",), min_surface=1):
+                 tokens_cjk=("我",), paths=("*.md",), min_surface=1,
+                 exclude_paths=(), strip_code=False):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.polarity = polarity
         self.paths = tuple(paths)
+        self.exclude_paths = tuple(exclude_paths)
+        self.strip_code = strip_code
         self.min_surface = min_surface
         # allow-team-we: drop the collective EN pronouns (keep only "I"),
         # and let the CJK builder exempt 我们.
@@ -91,15 +115,22 @@ class NoFirstPerson:
 
     def check(self, ws):
         files = [p for p in ws.tracked_files()
-                 if any(fnmatch.fnmatch(p, g) for g in self.paths)]
+                 if in_scope(p, self.paths, self.exclude_paths)]
         findings = []
         examined_n = 0
         for path in files:
             examined_n += 1
-            for lineno, line in enumerate(ws.read(path).splitlines(), start=1):
+            original_lines = ws.read(path).splitlines()
+            if self.strip_code and path.endswith(".md"):
+                lines = _strip_code(original_lines)
+            else:
+                lines = original_lines
+            for lineno, (line, original) in enumerate(
+                zip(lines, original_lines), start=1,
+            ):
                 if (self._en_rx and self._en_rx.search(line)) or \
                    (self._cjk_rx and self._cjk_rx.search(line)):
-                    anchor = " ".join(line.split())
+                    anchor = " ".join(original.split())
                     findings.append(
                         Finding(self.id, path, anchor, line=lineno,
                                 message=f"first-person: {anchor}")
@@ -129,4 +160,7 @@ class NoFirstPerson:
                 )
 
     def fixture(self, kit):
+        for glob in self.paths:
+            fname = glob.replace("*", "note")
+            return FakeWorkspace(files={fname: "The ratchet turns one way.\n"})
         return FakeWorkspace(files={"README.md": "The ratchet turns one way.\n"})

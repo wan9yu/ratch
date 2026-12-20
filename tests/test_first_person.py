@@ -150,3 +150,78 @@ def no_first_person_should_be_discoverable_when_registered_as_an_entry_point():
 
     expected_plugin = NoFirstPerson
     assert actual_plugin is expected_plugin
+
+
+def no_first_person_should_skip_a_file_when_it_is_excluded():
+    ws = FakeWorkspace(files={
+        "README.md": "We write prose.\n",
+        "docs/quotes.md": "We quote.\n",
+    })
+
+    result = NoFirstPerson(exclude_paths=("docs/**",)).check(ws)
+
+    assert result.examined_n == 1
+    assert [f.path for f in result.findings] == ["README.md"]
+
+
+def no_first_person_should_match_nested_markdown_when_the_default_glob_is_used():
+    ws = FakeWorkspace(files={"docs/guide.md": "We write prose.\n"})
+
+    result = NoFirstPerson().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.examined_n == 1
+
+
+def no_first_person_should_ignore_code_when_strip_code_is_true():
+    text = (
+        "Intro line.\n"
+        "\n"
+        "```python\n"
+        "we = 'Inside fence'\n"
+        "```\n"
+        "`we inside inline`\n"
+        "We remain prose.\n"
+    )
+    ws = FakeWorkspace(files={"docs/guide.md": text})
+
+    result = NoFirstPerson(strip_code=True).check(ws)
+
+    assert [f.line for f in result.findings] == [7]
+    assert "We remain prose." in result.findings[0].anchor
+
+
+def no_first_person_should_report_code_when_strip_code_is_false():
+    ws = FakeWorkspace(files={"README.md": "```python\nwe = 1\n```\n"})
+
+    result = NoFirstPerson().check(ws)
+
+    assert result.state is State.FAIL
+    assert len(result.findings) == 1
+
+
+def no_first_person_should_flag_the_collective_cjk_token_when_polarity_is_forbid_all():
+    ws = FakeWorkspace(files={"docs/zh.md": "我们来做这件事。\n"})
+
+    result = NoFirstPerson().check(ws)
+
+    assert result.state is State.FAIL
+
+
+def no_first_person_should_pass_the_collective_cjk_token_when_team_we_is_allowed():
+    ws = FakeWorkspace(files={
+        "docs/zh.md": "我们来做这件事。\n",
+        "docs/solo.md": "我来了。\n",
+    })
+
+    result = NoFirstPerson(polarity="allow-team-we").check(ws)
+
+    assert [f.path for f in result.findings] == ["docs/solo.md"]
+
+
+def no_first_person_should_bite_when_paths_uses_a_doubled_star_glob(tmp_path):
+    check = NoFirstPerson(paths=("docs/**/*.md",))
+
+    assert_bites(check, tmp_path)
+
+    assert check.id

@@ -3,6 +3,7 @@ import datetime
 import pytest
 
 from ratch.check import Plant
+from ratch.checks import fence_spans, in_scope, in_test_scope
 from ratch.result import Result, State
 from ratch.testing import FakeClock, FakeWorkspace, assert_bites
 
@@ -38,6 +39,65 @@ def fakeworkspace_should_match_the_workspace_glob_rules_when_a_glob_is_given():
     }
 
     actual = {glob: ws.tracked_files(glob) for glob in expected}
+
+    assert actual == expected
+
+
+def fence_spans_should_return_the_interior_range_and_language_when_a_fence_closes():
+    lines = ["text", "```bash", "ratch check", "```", "more"]
+
+    spans = fence_spans(lines)
+
+    assert spans == [(1, 3, "bash")]
+
+
+def fence_spans_should_ignore_a_backtick_info_string_when_it_contains_a_backtick():
+    lines = ["```x```", "plain"]
+
+    spans = fence_spans(lines)
+
+    assert spans == []
+
+
+def fence_spans_should_end_at_the_matching_longer_fence_when_fences_nest():
+    lines = ["````md", "```", "inside", "````"]
+
+    spans = fence_spans(lines)
+
+    assert spans == [(0, 3, "md")]
+
+
+def fence_spans_should_span_to_the_end_when_a_fence_is_unclosed():
+    lines = ["```bash", "ratch check"]
+
+    spans = fence_spans(lines)
+
+    assert spans == [(0, 2, "bash")]
+
+
+def in_scope_should_subtract_excluded_paths_when_both_paths_and_excludes_are_given():
+    paths = ("tests/**",)
+    excludes = ("tests/helpers/**",)
+
+    actual = (
+        in_scope("tests/test_a.py", paths, excludes),
+        in_scope("tests/helpers/a.py", paths, excludes),
+        in_scope("docs/a.md", paths, excludes),
+    )
+
+    assert actual == (True, False, False)
+
+
+def in_test_scope_should_use_is_test_py_when_paths_is_none():
+    paths = ("tests/decision_table_*.py",)
+    expected = (True, False, False, True)
+
+    actual = (
+        in_test_scope("tests/helpers/a.py", None, ()),
+        in_test_scope("tests/helpers/a.py", None, ("tests/helpers/**",)),
+        in_test_scope("src/a.py", None, ()),
+        in_test_scope("tests/decision_table_1.py", paths, ()),
+    )
 
     assert actual == expected
 

@@ -55,8 +55,11 @@ class NoAutocloseKeywords:
 
     def check(self, ws):
         if ws.is_shallow():
-            findings = [Finding(self.id, "<git>", "shallow",
-                                message="shallow clone; history is incomplete")]
+            findings = [Finding(
+                self.id, "<git>", "shallow",
+                message="shallow clone; history is incomplete; "
+                        "use fetch-depth: 0",
+            )]
             return Result(
                 self.id, State.FAIL, examined_n=1,
                 skipped_n=ws.skipped_n, findings=findings,

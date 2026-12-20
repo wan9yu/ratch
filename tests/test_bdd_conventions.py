@@ -287,3 +287,153 @@ def bdd_test_conventions_should_pass_when_require_when_is_false_and_a_name_has_n
     result = BddTestConventions(require_when=False).check(ws)
 
     assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_fail_when_a_test_class_method_has_a_bad_name():
+    src = (
+        "class TestThing:\n"
+        "    def test_should_match_or_reject_when_input(self):\n"
+        "        assert 1\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+    ).check(ws)
+
+    assert [f.anchor for f in result.findings] == [
+        "test_should_match_or_reject_when_input",
+    ]
+
+
+def bdd_test_conventions_should_fail_when_a_nested_test_class_method_has_a_bad_name():
+    src = (
+        "class TestOuter:\n"
+        "    class TestInner:\n"
+        "        def test_bad(self):\n"
+        "            assert 1\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+    ).check(ws)
+
+    assert [f.anchor for f in result.findings] == ["test_bad"]
+
+
+def bdd_test_conventions_should_ignore_a_method_when_the_class_is_not_a_test_class():
+    src = (
+        "class Helper:\n"
+        "    def test_bad(self):\n"
+        "        assert 1\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_skip_fixture_decorated_defs_when_names_start_with_test():
+    src = (
+        "import pytest\n"
+        "from pytest import fixture\n"
+        "@pytest.fixture\n"
+        "def test_salt():\n"
+        "    return 1\n"
+        "@fixture()\n"
+        "def test_other():\n"
+        "    return 2\n"
+        "class TestThing:\n"
+        "    @pytest.fixture\n"
+        "    def test_value(self):\n"
+        "        return 3\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_be_vacuous_when_only_conftest_exists():
+    ws = FakeWorkspace(
+        files={"tests/conftest.py": "def helper():\n    return 1\n"},
+    )
+
+    result = BddTestConventions().check(ws)
+
+    assert result.state is State.VACUOUS
+    assert result.examined_n == 0
+
+
+def bdd_test_conventions_should_skip_lifecycle_hooks_and_flag_helpers_when_prefix_is_empty():
+    src = (
+        "class TestThing:\n"
+        "    def setUp(self):\n"
+        "        self.x = 1\n"
+        "    def tearDown(self):\n"
+        "        self.x = 0\n"
+        "    def foo_should_bar_when_x(self):\n"
+        "        assert self.x\n"
+        "    def make_user(self):\n"
+        "        return 1\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(blank_blocks=0).check(ws)
+
+    assert [f.anchor for f in result.findings] == ["make_user"]
+
+
+def bdd_test_conventions_should_fail_when_a_test_class_method_has_the_wrong_body_shape():
+    src = (
+        "class TestThing:\n"
+        "    def foo_should_bar_when_baz(self):\n"
+        "        x = 1\n"
+        "        assert x\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(prefix="").check(ws)
+
+    assert [f.message for f in result.findings] == [
+        "bdd shape: foo_should_bar_when_baz",
+    ]
+
+
+def bdd_test_conventions_should_scan_only_selected_paths_when_configured():
+    ws = FakeWorkspace(files={
+        "tests/test_bad.py": "def test_bad():\n    pass\n",
+        "tests/decision_table_x.py": "def test_bad():\n    pass\n",
+    })
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+        paths=("tests/decision_table_*.py",),
+    ).check(ws)
+
+    assert result.examined_n == 1
+    assert [f.path for f in result.findings] == [
+        "tests/decision_table_x.py",
+    ]
+
+
+def bdd_test_conventions_should_skip_excluded_paths_when_configured():
+    ws = FakeWorkspace(files={
+        "tests/helpers/test_bad.py": "def test_bad():\n    pass\n",
+        "tests/test_good.py": "def test_foo_should_bar_when_x():\n    assert 1\n",
+    })
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+        exclude_paths=("tests/helpers/**",),
+    ).check(ws)
+
+    assert result.examined_n == 1
+    assert result.state is State.PASS

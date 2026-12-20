@@ -6,7 +6,7 @@ import io
 import tokenize
 
 from ratch.check import Plant
-from ratch.checks import is_test_py
+from ratch.checks import in_test_scope
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -68,6 +68,46 @@ def _is_bdd_name(name, prefix, require_when):
     return "or" not in name.split("_")
 
 
+def _decorator_name(dec):
+    target = dec.func if isinstance(dec, ast.Call) else dec
+    if isinstance(target, ast.Attribute):
+        return target.attr
+    if isinstance(target, ast.Name):
+        return target.id
+    return ""
+
+
+def _fixture_decorated(node):
+    return any(
+        _decorator_name(dec) == "fixture" for dec in node.decorator_list
+    )
+
+
+_LIFECYCLE = frozenset({
+    "setup_module", "teardown_module", "setup_function", "teardown_function",
+    "setup_class", "teardown_class", "setup_method", "teardown_method",
+    "asyncSetUp", "asyncTearDown", "asyncSetUpClass", "asyncTearDownClass",
+    "setUp", "tearDown", "setUpClass", "tearDownClass", "setUpModule",
+    "tearDownModule", "setup", "teardown",
+})
+
+
+def _iter_test_nodes(tree):
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            yield node
+        elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+            yield from _iter_class_nodes(node)
+
+
+def _iter_class_nodes(cls):
+    for node in cls.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            yield node
+        elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
+            yield from _iter_class_nodes(node)
+
+
 def _body_shape(node, lines, header_end):
     """Return (blocks, blank lines) between a def body's statements."""
     blocks = 1
@@ -92,19 +132,22 @@ class BddTestConventions:
     """Require BDD test names in tracked test modules.
 
     Rule:
-        In tracked tests/*.py, selected top-level defs must contain
-        _should_ and _when_ and must not use or as a snake_case segment.
-        prefix="" (this repo) inspects every public def and forbids a
-        test_ prefix. prefix="test_" inspects only that prefix (helpers
-        are ignored). blank_blocks=3 requires exactly three blocks
-        split by exactly two blank lines, one per gap: given, when,
-        then. Fewer blocks, more blocks, a doubled gap or a stray blank
-        line fails. blank_blocks=0 skips body shape. A blank line inside
-        a multi-line string or bracket expression is not a separator.
+        In tracked tests/*.py, selected top-level defs and methods of
+        Test* classes must contain _should_ and _when_ and must not use
+        or as a snake_case segment. Fixture-decorated defs, xunit
+        lifecycle hooks and conftest.py are skipped. prefix="" (this
+        repo) inspects every other public def and forbids a test_ prefix.
+        prefix="test_" inspects only that prefix (helpers are ignored).
+        blank_blocks=3 requires exactly three blocks split by exactly two
+        blank lines, one per gap: given, when, then. Fewer blocks, more
+        blocks, a doubled gap or a stray blank line fails.
+        blank_blocks=0 skips body shape. A blank line inside a multiline
+        string or bracket expression is not a separator.
         require_when=True (default) also requires the _when_ condition
         clause; False accepts subject_should_outcome names.
         forbid_comment_labels=() is idle; a nonempty tuple flags a
-        standalone `# label` line.
+        standalone `# label` line. paths=None checks test modules
+        (is_test_py); paths replaces that scope; exclude_paths subtracts.
 
     Why:
         A test name that reads as a sentence is the readable spec; a
@@ -121,7 +164,9 @@ class BddTestConventions:
     Not this:
         Not a requirement on private helpers. Not a ban on tokens that
         merely contain the letters o-r (error, format). Not a change to
-        pytest python_functions.
+        pytest python_functions. Not import-alias resolution for fixture
+        decorators. Not helper classes (only Test*); public helpers in
+        Test* need an _ prefix or prefix="test_".
     """
 
     id = "bdd-test-conventions"
@@ -133,13 +178,16 @@ class BddTestConventions:
     tolerates_unparseable = False
 
     def __init__(self, min_surface=1, prefix="", blank_blocks=3,
-                 forbid_comment_labels=(), require_when=True):
+                 forbid_comment_labels=(), require_when=True, paths=None,
+                 exclude_paths=()):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
         self.prefix = prefix
         self.blank_blocks = blank_blocks
         self.require_when = require_when
+        self.paths = None if paths is None else tuple(paths)
+        self.exclude_paths = tuple(exclude_paths)
         self.forbid_comment_labels = frozenset(
             label.lower() for label in forbid_comment_labels
         )
@@ -155,7 +203,9 @@ class BddTestConventions:
         findings = []
         examined_n = 0
         for path in ws.tracked_files():
-            if not is_test_py(path):
+            if path.rsplit("/", 1)[-1] == "conftest.py":
+                continue
+            if not in_test_scope(path, self.paths, self.exclude_paths):
                 continue
             examined_n += 1
             tree = ws.ast(path)
@@ -163,11 +213,11 @@ class BddTestConventions:
                 continue
             lines = ws.read(path).splitlines()
             header_ends = _header_ends(ws.read(path))
-            for node in tree.body:
-                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    continue
+            for node in _iter_test_nodes(tree):
                 name = node.name
-                if name.startswith("_"):
+                if name.startswith("_") or name in _LIFECYCLE:
+                    continue
+                if _fixture_decorated(node):
                     continue
                 verdict = _is_bdd_name(name, self.prefix, self.require_when)
                 if verdict is None:

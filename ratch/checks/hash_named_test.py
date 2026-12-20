@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from ratch.check import Plant
-from ratch.checks import is_test_py
+from ratch.checks import in_test_scope
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -20,7 +20,8 @@ class NoHashNamedTest:
 
     Rule:
         No tracked tests/*.py stem may end in underscore plus 6 to 8
-        hex digits.
+        hex digits. paths=None uses tests/*.py; a given paths replaces
+        that scope and exclude_paths always subtracts.
 
     Why:
         A truncated hash in a filename is opaque once the commit is
@@ -43,10 +44,12 @@ class NoHashNamedTest:
     confidence = "inferred"
     tolerates_unparseable = False
 
-    def __init__(self, min_surface=1):
+    def __init__(self, min_surface=1, paths=None, exclude_paths=()):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
+        self.paths = None if paths is None else tuple(paths)
+        self.exclude_paths = tuple(exclude_paths)
 
     def _state(self, findings, examined_n):
         if findings:
@@ -59,7 +62,7 @@ class NoHashNamedTest:
         findings = []
         examined_n = 0
         for path in ws.tracked_files():
-            if not is_test_py(path):
+            if not in_test_scope(path, self.paths, self.exclude_paths):
                 continue
             examined_n += 1
             if _HEX_STEM.search(_stem(path)):

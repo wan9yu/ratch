@@ -5,31 +5,95 @@ import shlex
 from contextlib import redirect_stderr
 
 from ratch.check import Plant
-from ratch.checks import match_globs
+from ratch.checks import fence_spans, match_globs
 from ratch.cli import build_parser
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
-_FENCE = re.compile(r"```(?:bash|shell|text)?\n(.*?)```", re.S)
+_SHELL_LANGS = frozenset({"bash", "sh", "shell", "console"})
+
+
+def _before_operator(rest):
+    """Cut at the first unquoted shell operator; drop a preceding fd token."""
+    quote = None
+    i = 0
+    n = len(rest)
+    while i < n:
+        ch = rest[i]
+        if quote is not None:
+            if ch == "\\" and quote == '"' and i + 1 < n:
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            i += 1
+            continue
+        if ch == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if ch in "|&;><":
+            before = rest[:i]
+            if ch in "<>" and i > 0 and rest[i - 1].isdigit():
+                start = i
+                while start > 0 and rest[start - 1].isdigit():
+                    start -= 1
+                if start == 0 or rest[start - 1].isspace():
+                    before = rest[:start]
+            return before.rstrip()
+        i += 1
+    return rest
+
+
+def _join_continuations(lines):
+    """Yield shell logical lines, joining trailing-backslash continuations."""
+    buffered = ""
+    for raw in lines:
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("$ "):
+            line = line[2:].strip()
+        elif line == "$":
+            continue
+        if line.startswith("#"):
+            continue
+        if buffered:
+            line = buffered + " " + line
+            buffered = ""
+        if line.endswith("\\"):
+            buffered = line[:-1].rstrip()
+            continue
+        yield line
+    if buffered:
+        yield buffered
 
 
 class DocCliExamplesValid:
     """Require documented ratch invocations to match argparse.
 
     Rule:
-        Every `prog …` or `python -m prog …` example in selected
-        markdown must parse with parser(). Default prog is ratch.
-        paths=None scans every tracked .md (this repo's default).
+        Every shell-fence command line (bash/sh/shell/console) and, with
+        inline=True, every `prog ...` inline code span in selected markdown
+        must parse with parser(). Default prog is ratch. Bare and other
+        fences are not commands (usage/output blocks). examined_n counts
+        extracted commands, not files: zero commands is VACUOUS. paths=None
+        scans every tracked .md (this repo's default).
 
     Why:
-        A copied command that argparse would reject is a rotting
-        example; the parser is the SSOT.
+        A copied command that argparse would reject is a rotting example;
+        the parser is the SSOT.
 
     Proven in:
-        Regex harvest of ratch invocations, then parse_args.
+        Fence state machine plus inline spans, then parse_args.
 
     Not this:
-        Not execution. Not a check of pip or git commands.
+        Not execution. Not a check of pip or git commands. Not a markdown
+        parser. Not a usage-placeholder special case. Shell comments use
+        shlex comments=True (a mid-word # also cuts).
     """
 
     id = "doc-cli-examples-valid"
@@ -40,13 +104,15 @@ class DocCliExamplesValid:
     confidence = "inferred"
     tolerates_unparseable = False
 
-    def __init__(self, min_surface=1, parser=None, prog="ratch", paths=None):
+    def __init__(self, min_surface=1, parser=None, prog="ratch", paths=None,
+                 inline=True):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
         self._parser = parser or build_parser
         self.prog = prog
         self.paths = None if paths is None else tuple(paths)
+        self.inline = inline
 
     def _state(self, findings, examined_n):
         if findings:
@@ -55,12 +121,33 @@ class DocCliExamplesValid:
             return State.VACUOUS
         return State.PASS
 
+    def _candidates(self, text, lines, tick, prefixes):
+        """Return (rest, from_fence) candidate command strings."""
+        candidates = []
+        if self.inline:
+            for match in tick.finditer(text):
+                candidates.append((match.group(1).strip(), False))
+        for start, end, lang in fence_spans(lines):
+            if lang not in _SHELL_LANGS:
+                continue
+            for line in _join_continuations(lines[start + 1:end]):
+                for prefix in prefixes:
+                    if line.startswith(prefix):
+                        candidates.append((line[len(prefix):], True))
+                        break
+        return candidates
+
     def check(self, ws):
         parser = self._parser()
         tick = re.compile(
             r"`(?:python(?:3)?\s+-m\s+)?"
             + re.escape(self.prog)
             + r"\s+([^`]+)`"
+        )
+        prefixes = (
+            f"python3 -m {self.prog} ",
+            f"python -m {self.prog} ",
+            f"{self.prog} ",
         )
         findings = []
         examined_n = 0
@@ -69,30 +156,27 @@ class DocCliExamplesValid:
                 continue
             if not match_globs(path, self.paths):
                 continue
-            examined_n += 1
             text = ws.read(path)
-            snippets = [m.group(1).strip() for m in tick.finditer(text)]
-            prefixes = (
-                f"python3 -m {self.prog} ",
-                f"python -m {self.prog} ",
-                f"{self.prog} ",
-            )
-            for block in _FENCE.findall(text):
-                for line in block.splitlines():
-                    line = line.strip().lstrip("$").strip()
-                    for prefix in prefixes:
-                        if line.startswith(prefix):
-                            snippets.append(line[len(prefix):])
-                            break
-            for rest in snippets:
+            for rest, from_fence in self._candidates(
+                text, text.splitlines(), tick, prefixes,
+            ):
+                rest = rest.strip()
+                if from_fence:
+                    rest = _before_operator(rest).strip()
+                if not rest:
+                    continue
                 try:
-                    argv = shlex.split(rest)
+                    argv = shlex.split(rest, comments=True)
                 except ValueError:
+                    examined_n += 1
                     findings.append(
                         Finding(self.id, path, rest,
                                 message=f"unquoted: {rest}")
                     )
                     continue
+                if not argv:
+                    continue
+                examined_n += 1
                 try:
                     with redirect_stderr(io.StringIO()):
                         parser.parse_args(argv)
@@ -110,10 +194,14 @@ class DocCliExamplesValid:
         yield Plant(
             label="bad-verb",
             planted_ws=FakeWorkspace(
-                files={"README.md": "run `ratch frobnicate` please\n"}
+                files={
+                    "README.md": "run:\n\n```bash\nratch frobnicate\n```\n",
+                }
             ),
             expected=(self.id, "README.md", "frobnicate"),
         )
 
     def fixture(self, kit):
-        return FakeWorkspace(files={"README.md": "run `ratch check`\n"})
+        return FakeWorkspace(
+            files={"README.md": "run:\n\n```bash\nratch check\n```\n"}
+        )

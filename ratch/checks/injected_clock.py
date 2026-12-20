@@ -3,7 +3,7 @@ import ast
 
 from ratch.check import Plant
 from ratch.checks import match_globs
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, MeasuredValue, MState, Result, State
 from ratch.testing import FakeWorkspace
 
 _DEFAULT_ATTRS = {
@@ -228,9 +228,10 @@ class InjectedClock:
         a "/" prefixed suffix. paths= limits which modules are
         examined, and examined_n below min_surface is VACUOUS. An
         unarmed check reports PASS when the tree has a parseable
-        module, and VACUOUS with zero examined modules under
-        require_armed=True; an unparseable *.py is forwarded either
-        way, so the runner still fails the gate.
+        module, with a measured note "unarmed: no Clock seam", and
+        VACUOUS with zero examined modules under require_armed=True; an
+        unparseable *.py is forwarded either way, so the runner still
+        fails the gate.
 
     Why:
         Tests and production must share one clock; a raw now() call
@@ -349,6 +350,12 @@ class InjectedClock:
                 self.id, self._state([], n),
                 examined_n=n, skipped_n=ws.skipped_n,
                 unparseable_n=ws.unparseable_n, findings=[],
+                measured=MeasuredValue(
+                    value="unarmed: no Clock seam",
+                    state=MState.ABSENT,
+                    source="clock_seam",
+                    measured_at=ws.now(),
+                ),
             )
         findings = []
         examined_n = 0

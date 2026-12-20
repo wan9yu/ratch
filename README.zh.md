@@ -34,17 +34,17 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 **出处** — 提交身份不再是某个人：
 
 - `no-forbidden-literal` — 你传入的字面量；空 `patterns=` 为 VACUOUS；`exclude_paths=` 跳过内容和文件名
-- `no-first-person` — 记录散文去掉第一人称
-- `no-ai-signatures` — 归属拖车；`sources=` 可加 tags/files；`rng=` 把扫描锚定到某个 commit SHA；浅克隆 FAIL
+- `no-first-person` — 记录散文去掉第一人称；`paths=` / `exclude_paths=`；`strip_code=` 在 .md 中挖掉围栏与行内代码；CJK 自称按子串匹配
+- `no-ai-signatures` — 归属拖车；`sources=` 可加 tags/files；`rng=` 把扫描锚定到某个 commit SHA；`allow=` 按行放行；浅克隆 FAIL（需 `fetch-depth: 0`）
 
 **树里会留下的残渣：**
 
 - `no-conflict-markers` — 没结束的合并标记
-- `no-vacuous-assert` — 占位的 `assert True` / `assert False`
-- `no-pytest-skip` — skip 掉却显示绿灯的测试；e2e 用 `paths=` 收窄
-- `no-hash-named-test` — 文件名带一段随后没人认得的十六进制
-- `todo-has-issue-ref` — 没有 issue 引用的欠债标记
-- `bdd-test-conventions` — 测试名读成一句话；正文恰好两个空行，分成 given / when / then 三段；`prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=`
+- `no-vacuous-assert` — 占位的 `assert True` / `assert False`；`paths=` / `exclude_paths=`
+- `no-pytest-skip` — skip 掉却显示绿灯的测试；`paths=` / `exclude_paths=` 收窄
+- `no-hash-named-test` — 文件名带一段随后没人认得的十六进制；`paths=` / `exclude_paths=`
+- `todo-has-issue-ref` — 没有 issue 引用的欠债标记；连字符遮蔽数字不算标记；`paths=` / `exclude_paths=`
+- `bdd-test-conventions` — 测试名读成一句话；正文恰好两个空行，分成 given / when / then 三段；扫 `Test*` 类方法，跳过 fixture、xunit 生命周期 hook 与 `conftest.py`；`prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`
 - `no-circular-import` — 只有一种 import 顺序能装上的包
 - `no-reassurance-words` — 让读者停止核对的安抚腔
 - `loc-cap` — Python 模块超过 1000 行；`budgets=` 为指定文件设上限，stale 或 missing 都 FAIL
@@ -54,15 +54,15 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 
 - `plugin-registry` — 每个插件有植物、夹具和四段标题（meta）
 - `manifest-purity` — `ratch_checks.py` 可导入且可重复
-- `no-internal-refs` — 你传入的针；空 `needles=` 为 VACUOUS
+- `no-internal-refs` — 你传入的针；空 `needles=` 为 VACUOUS；`paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README 的 `catalog_n` 等于 `discover()`（meta）
 - `docs-equal-fresh-render` — 生成区等于现场渲染（meta）
-- `tests-repo-root-ssot` — 测试共用一个 ROOT，不自己 walk `__file__` 父目录
+- `tests-repo-root-ssot` — 测试共用一个 ROOT，不自己 walk `__file__` 父目录；`paths=` / `exclude_paths=`；`ssot=` 是唯一豁免
 - `injected-clock` — 接缝之外的 `time` / `asyncio` / `datetime` 读取，调用与裸引用都算；`strftime` 和无参转换按参数个数判定，字面零 sleep 是让出执行而非读取；`extra_time_attrs=` / `extra_dt_attrs=`；
-  `clock_path` / `clock_paths=` 按完整路径或目录后缀豁免，`clock_paths=` 只要有文件即启用，无需 Clock 类型，`require_armed=` 让缺失的接缝变成 VACUOUS，`budgets=` 钉住单个文件的 clock 读取数
+  `clock_path` / `clock_paths=` 按完整路径或目录后缀豁免，`clock_paths=` 只要有文件即启用，无需 Clock 类型，`require_armed=` 让缺失的接缝变成 VACUOUS，`budgets=` 钉住单个文件的 clock 读取数；未武装时显示 `unarmed: no Clock seam`
 - `confined-import` — 列出的 import 只许在 `allow_paths=`；空 `names=` 为 VACUOUS
-- `doc-cli-examples-valid` — 文档里的 ratch 命令能被 argparse 解析
-- `no-autoclose-keywords-in-commits` — 提交说明不会误关 issue；`rng=` 锚定扫描；浅克隆 FAIL
+- `doc-cli-examples-valid` — 文档里 shell 围栏与行内反引号中的 ratch 命令能被 argparse 解析；按提取命令计数，零命令为 VACUOUS；`inline=` 开关行内抓取
+- `no-autoclose-keywords-in-commits` — 提交说明不会误关 issue；`rng=` 锚定扫描；浅克隆 FAIL（需 `fetch-depth: 0`）
 
 **眼睛** — 证据，从不让一次运行失败：
 

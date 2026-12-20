@@ -1,5 +1,6 @@
 """no-internal-refs check."""
 from ratch.check import Plant
+from ratch.checks import in_scope
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -14,7 +15,8 @@ class NoInternalRefs:
     Rule:
         Tracked files other than .gitignore must not contain any
         configured needle, in content or in the path. needles=() is
-        idle: VACUOUS, no scan.
+        idle: VACUOUS, no scan. paths= selects files; exclude_paths=
+        subtracts (both match_globs).
 
     Why:
         That tree is never shipped. A proven_in or comment that names
@@ -29,7 +31,8 @@ class NoInternalRefs:
         Not a ban on the word in identifiers without the trailing
         slash. Not a scan of .gitignore, which must name the skip.
         Not a ban on product codenames; pass those as needles= or
-        keep a consumer twin.
+        keep a consumer twin. Not boundary regexes: matching is a plain
+        substring; use paths/exclude_paths or a narrower needle.
     """
 
     id = "no-internal-refs"
@@ -40,11 +43,13 @@ class NoInternalRefs:
     confidence = "inferred"
     tolerates_unparseable = False
 
-    def __init__(self, min_surface=1, needles=()):
+    def __init__(self, min_surface=1, needles=(), paths=None, exclude_paths=()):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
         self.needles = tuple(needles)
+        self.paths = None if paths is None else tuple(paths)
+        self.exclude_paths = tuple(exclude_paths)
 
     def _state(self, findings, examined_n):
         if findings:
@@ -62,6 +67,8 @@ class NoInternalRefs:
         findings = []
         examined_n = 0
         for path in ws.tracked_files():
+            if not in_scope(path, self.paths, self.exclude_paths):
+                continue
             if path in _SKIP:
                 continue
             examined_n += 1
