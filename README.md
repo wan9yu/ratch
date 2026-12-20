@@ -34,8 +34,8 @@ and CI install, run pytest, then `ratch check --compact`.
 **Provenance** — commit identity is no longer a person:
 
 - `no-forbidden-literal` — configured tokens in content, paths, or the tip commit; empty `patterns=` is VACUOUS; `exclude_paths=` skips content and filename
-- `no-first-person` — record prose without first-person voice; `paths=` / `exclude_paths=`; `strip_code=` blanks fenced and inline code in .md; CJK self-reference is a substring match
-- `no-ai-signatures` — attribution trailers; `sources=` can add tags and files; `rng=` anchors the scan to a commit SHA; `allow=` drops allowed hit lines; a shallow clone FAILs (use `fetch-depth: 0`)
+- `no-first-person` — record prose without first-person voice; `paths=` / `exclude_paths=`; `strip_code=` blanks fenced and inline code of any backtick run length in .md; CJK self-reference is a substring match
+- `no-ai-signatures` — attribution trailers; `sources=` can add tags and files; `rng=` anchors the scan to a commit SHA; `allow=` drops allowed hit lines; `fail_stale=` requires each allow regex to suppress a hit line; a shallow clone FAILs (use `fetch-depth: 0`)
 
 **Debris agents leave in the tree:**
 
@@ -44,7 +44,7 @@ and CI install, run pytest, then `ratch check --compact`.
 - `no-pytest-skip` — skipped tests that read green; `paths=` / `exclude_paths=` for invariants vs e2e
 - `no-hash-named-test` — test files named with a forgotten hex suffix; `paths=` / `exclude_paths=`
 - `todo-has-issue-ref` — debt markers without an issue citation; masked hyphenated numbers are not markers; `paths=` / `exclude_paths=`
-- `bdd-test-conventions` — test names that read as a sentence; exactly two blank lines split a body into given / when / then; scans `Test*` class methods; skips fixtures, xunit lifecycle hooks and `conftest.py`; `prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`
+- `bdd-test-conventions` — test names that read as a sentence; exactly two blank lines split a body into given / when / then; scans `Test*` class methods; skips fixtures, xunit lifecycle hooks and `conftest.py`; `prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`; `grouped_over=` threshold mode (needs `blank_blocks=0`)
 - `no-circular-import` — a package that only imports in one order
 - `no-reassurance-words` — prose that tells the reader to stop checking
 - `loc-cap` — Python modules over 1000 lines; `budgets=` grandfathers a named file, and a stale or missing budget FAILs
@@ -59,12 +59,20 @@ and CI install, run pytest, then `ratch check --compact`.
 - `value-parity` — one source regex capture pinned to target captures across tracked files; a mismatch or missing target FAILs, a broken source is ERROR
 - `exemption-liveness` — path-glob exclusions (exclude_paths / allow_paths / attr_allow_paths) must match a tracked path; zero entries is NOT_APPLICABLE (meta)
 - `docs-equal-fresh-render` — the generated region matches a live render (meta)
-- `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` parent walks; `paths=` / `exclude_paths=`; `ssot=` is the single exemption
+- `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` chains climbing to the repo root (depth-aware AST; nested fixture walks pass); `paths=` / `exclude_paths=`; `ssot=` is the single exemption
 - `injected-clock` — raw `time` / `asyncio` / `datetime` reads outside the seam, called or captured; `strftime` and the argument-free conversions are arity gated, a literal-zero sleep yields instead of reading; `extra_time_attrs=` / `extra_dt_attrs=`;
   `clock_path` / `clock_paths=` exempt by exact path or directory suffix, `clock_paths=` arms on an existing file without a Clock type, `require_armed=` turns an absent seam VACUOUS, `budgets=` pins a file's clock reads; an unarmed run shows `unarmed: no Clock seam`
-- `confined-import` — listed imports stay in `allow_paths=`; empty `names=` is VACUOUS
-- `doc-cli-examples-valid` — documented ratch commands in shell fences and inline spans parse; extracted command count is examined, zero commands is VACUOUS; `inline=` toggles inline spans
+- `confined-import` — listed imports stay in `allow_paths=`; `attr_allow_paths=` exempts call bans (defaults to allow_paths; pass `()` to keep them active); empty `names=` is VACUOUS
+- `doc-cli-examples-valid` — documented ratch commands in shell fences and inline spans parse; extracted command count is examined, zero commands is VACUOUS; `inline=` toggles inline spans; usage synopses belong in `text` or bare fences (not parsed)
 - `no-autoclose-keywords-in-commits` — commit messages that would auto-close issues; `rng=` anchors the scan; a shallow clone FAILs (use `fetch-depth: 0`)
+
+**Recipes**
+
+- Two-instance pattern: run two `NoFirstPerson` instances for different token sets or paths (one with `strip_code=True`, one with `exclude_paths=`); duplicate ids are reported as `#1` and `#2`.
+- Synopsis fences: shell fences (`bash` / `sh` / `shell` / `console`) are executable examples; usage synopses belong in `text` or bare fences and are not parsed (no `skip_synopsis` switch).
+- Mixed squash commits: `allow=` is per line; allow each exact non-AI identity line (for example a dependabot trailer and a human co-author trailer) with exact regexes; a mixed commit with an unallowed line still FAILs.
+- Bring a local check: see `examples/custom_check.py` for a manifest-local class with the four headings, plants, fixture, and an optional `exemptions()` hook (experimental until 0.2.0); `kind` and `min_surface` are read via getattr.
+- Collected-vs-executed test reachability (matching pytest ids to CI JUnit artifacts) is out of scope for core checks: it needs CI artifacts and consumer test execution, so it belongs to a separate tool consuming ratch output.
 
 **Eyes** — evidence, never a failed run:
 

@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.1.15
+
+Requires Python 3.12 or newer (pyproject, CI and publish workflows, both
+READMEs).
+
+### Can newly FAIL
+
+- `no-first-person` with `strip_code=True`: unmatched backtick runs stay
+  in the text and can be flagged.
+- `tests-repo-root-ssot`: multi-line `__file__` chains, dynamic or
+  negative `.parents[...]` indexes, and unparseable test files (the
+  runner fails unparseable files) can now FAIL.
+- When enabled: `bdd-test-conventions(grouped_over=...)`,
+  `exemption-liveness` stale path-glob exemptions, `value-parity`
+  mismatches/missing targets, and `no-ai-signatures(fail_stale=True)`
+  unused allow regexes.
+
+### Can newly PASS / newly VACUOUS
+
+- `no-first-person` with `strip_code=True`: double- and triple-backtick
+  inline spans are blanked instead of leaving tokens flagged.
+- `tests-repo-root-ssot`: nested fixture-relative walks (climbs below
+  the file's path depth), comments and strings no longer FAIL.
+- `exemption-liveness` with zero configured exemptions is NOT_APPLICABLE
+  (exit 0); `value-parity` with empty targets is VACUOUS.
+
+### Additive
+
+- `confined-import`: `attr_allow_paths=` (None inherits `allow_paths`;
+  pass `()` to keep call bans inside allowed import paths).
+- `bdd-test-conventions`: `grouped_over=(lines, statements)` threshold
+  mode (requires `blank_blocks=0`; positive ints; at least two blocks
+  when both thresholds are met; doubled gaps allowed).
+- `no-ai-signatures`: `fail_stale=False` (each allow regex must suppress
+  at least one hit line in the scanned range).
+- New checks: `value-parity` (source capture pinned to target captures;
+  shared `compile_pin` helper; doc-counts behavior unchanged) and
+  `exemption-liveness` (meta; path-glob exclusions must match a tracked
+  path; zero entries NOT_APPLICABLE; self-hosted).
+- `exemptions()` hook on path-exclusion checks (experimental until
+  0.2.0); manifest loader moved to `ratch.registry.load_manifest_source`
+  (view-correct via `ws.read`).
+- Docs: recipes (two-instance pattern, synopsis fences, mixed-squash
+  allow, bring-your-own check) and `examples/custom_check.py`.
+- `tests-repo-root-ssot`: AST depth-aware matching (direct `__file__`
+  chains; variable indirection is not resolved).
+
 ## 0.1.14
 
 Adopter-issue release (#14–#19): false positives, false negatives, and

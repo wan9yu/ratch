@@ -36,8 +36,8 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 **出处** — 提交身份不再是某个人：
 
 - `no-forbidden-literal` — 你传入的字面量；空 `patterns=` 为 VACUOUS；`exclude_paths=` 跳过内容和文件名
-- `no-first-person` — 记录散文去掉第一人称；`paths=` / `exclude_paths=`；`strip_code=` 在 .md 中挖掉围栏与行内代码；CJK 自称按子串匹配
-- `no-ai-signatures` — 归属拖车；`sources=` 可加 tags/files；`rng=` 把扫描锚定到某个 commit SHA；`allow=` 按行放行；浅克隆 FAIL（需 `fetch-depth: 0`）
+- `no-first-person` — 记录散文去掉第一人称；`paths=` / `exclude_paths=`；`strip_code=` 在 .md 中挖掉围栏与任意长度反引号行内代码；CJK 自称按子串匹配
+- `no-ai-signatures` — 归属拖车；`sources=` 可加 tags/files；`rng=` 把扫描锚定到某个 commit SHA；`allow=` 按行放行；`fail_stale=` 要求每个 allow 正则至少压住一条命中行；浅克隆 FAIL（需 `fetch-depth: 0`）
 
 **树里会留下的残渣：**
 
@@ -46,7 +46,7 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 - `no-pytest-skip` — skip 掉却显示绿灯的测试；`paths=` / `exclude_paths=` 收窄
 - `no-hash-named-test` — 文件名带一段随后没人认得的十六进制；`paths=` / `exclude_paths=`
 - `todo-has-issue-ref` — 没有 issue 引用的欠债标记；连字符遮蔽数字不算标记；`paths=` / `exclude_paths=`
-- `bdd-test-conventions` — 测试名读成一句话；正文恰好两个空行，分成 given / when / then 三段；扫 `Test*` 类方法，跳过 fixture、xunit 生命周期 hook 与 `conftest.py`；`prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`
+- `bdd-test-conventions` — 测试名读成一句话；正文恰好两个空行，分成 given / when / then 三段；扫 `Test*` 类方法，跳过 fixture、xunit 生命周期 hook 与 `conftest.py`；`prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`；`grouped_over=` 阈值模式（需 `blank_blocks=0`）
 - `no-circular-import` — 只有一种 import 顺序能装上的包
 - `no-reassurance-words` — 让读者停止核对的安抚腔
 - `loc-cap` — Python 模块超过 1000 行；`budgets=` 为指定文件设上限，stale 或 missing 都 FAIL
@@ -61,12 +61,20 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 - `value-parity` — 单个 source 正则捕获钉住多个目标文件的捕获；不一致或目标缺失 FAIL，source 损坏为 ERROR
 - `exemption-liveness` — 路径 glob 排除（exclude_paths / allow_paths / attr_allow_paths）必须匹配某个 tracked 路径；零条目为 NOT_APPLICABLE（meta）
 - `docs-equal-fresh-render` — 生成区等于现场渲染（meta）
-- `tests-repo-root-ssot` — 测试共用一个 ROOT，不自己 walk `__file__` 父目录；`paths=` / `exclude_paths=`；`ssot=` 是唯一豁免
+- `tests-repo-root-ssot` — 测试共用一个 ROOT，不自己 walk 到仓库根的 `__file__` 链（深度感知 AST；嵌套 fixture 相对路径放行）；`paths=` / `exclude_paths=`；`ssot=` 是唯一豁免
 - `injected-clock` — 接缝之外的 `time` / `asyncio` / `datetime` 读取，调用与裸引用都算；`strftime` 和无参转换按参数个数判定，字面零 sleep 是让出执行而非读取；`extra_time_attrs=` / `extra_dt_attrs=`；
   `clock_path` / `clock_paths=` 按完整路径或目录后缀豁免，`clock_paths=` 只要有文件即启用，无需 Clock 类型，`require_armed=` 让缺失的接缝变成 VACUOUS，`budgets=` 钉住单个文件的 clock 读取数；未武装时显示 `unarmed: no Clock seam`
-- `confined-import` — 列出的 import 只许在 `allow_paths=`；空 `names=` 为 VACUOUS
-- `doc-cli-examples-valid` — 文档里 shell 围栏与行内反引号中的 ratch 命令能被 argparse 解析；按提取命令计数，零命令为 VACUOUS；`inline=` 开关行内抓取
+- `confined-import` — 列出的 import 只许在 `allow_paths=`；`attr_allow_paths=` 豁免调用禁令（默认继承 allow_paths；传 `()` 保持生效）；空 `names=` 为 VACUOUS
+- `doc-cli-examples-valid` — 文档里 shell 围栏与行内反引号中的 ratch 命令能被 argparse 解析；按提取命令计数，零命令为 VACUOUS；`inline=` 开关行内抓取；用法纲要放 `text` 或裸围栏（不解析）
 - `no-autoclose-keywords-in-commits` — 提交说明不会误关 issue；`rng=` 锚定扫描；浅克隆 FAIL（需 `fetch-depth: 0`）
+
+**配方**
+
+- 两实例模式：用两个 `NoFirstPerson` 实例覆盖不同 token 集合或路径（一个 `strip_code=True`，一个 `exclude_paths=`）；重复 id 显示为 `#1` 和 `#2`。
+- 用法纲要围栏：shell 围栏（`bash` / `sh` / `shell` / `console`）是可执行示例；用法纲要放 `text` 或裸围栏，不解析（没有 `skip_synopsis` 开关）。
+- 混合 squash 提交：`allow=` 按行生效；用精确正则逐行放行每个非 AI 身份行（例如 dependabot 拖车与人类 co-author 拖车）；仍有未放行行的混合提交会 FAIL。
+- 自带本地检查：见 `examples/custom_check.py`，manifest 本地类带四段标题、plants、fixture 与可选 `exemptions()` 钩子（0.2.0 前为实验性）；`kind` 与 `min_surface` 通过 getattr 读取。
+- 已收集但未执行的测试可达性（把 pytest id 与 CI JUnit 工件对照）不属于核心检查：它需要 CI 工件并运行消费方测试，应由独立工具消费 ratch 输出完成。
 
 **眼睛** — 证据，从不让一次运行失败：
 

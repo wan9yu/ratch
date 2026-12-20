@@ -1,6 +1,4 @@
 """doc-counts-match-ssot check."""
-import re
-
 from ratch.check import Plant
 from ratch.checks import compile_pin
 from ratch.registry import discover

@@ -4,9 +4,6 @@ from ratch.checks import compile_pin
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
-_SAMPLE_SOURCE = ("pyproject.toml", r'^version = "([^"]+)"')
-_SAMPLE_TARGETS = (("pkg/__init__.py", r'^__version__ = "([^"]+)"'),)
-
 
 def _pin_pair(value, label):
     try:
