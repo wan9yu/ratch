@@ -102,3 +102,53 @@ def confined_import_should_pass_when_an_attr_name_matches_but_the_module_path_di
     result = ConfinedImport(attrs=("os.unlink",)).check(ws)
 
     assert result.state is State.PASS
+
+
+def confined_import_should_fail_when_attrs_are_banned_inside_allow_paths():
+    ws = FakeWorkspace(files={
+        "pkg/pure/run.py": "import os\nos.getenv('X')\n",
+    })
+
+    result = ConfinedImport(
+        names=("os",), attrs=("os.getenv",),
+        allow_paths=("pkg/pure/**",), attr_allow_paths=(),
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert result.examined_n == 1
+    assert [f.anchor for f in result.findings] == ["getenv"]
+
+
+def confined_import_should_inherit_allow_paths_for_attrs_when_attr_allow_paths_is_none():
+    ws = FakeWorkspace(files={
+        "pkg/pure/run.py": "import os\nos.getenv('X')\n",
+        "app.py": "x = 1\n",
+    })
+
+    result = ConfinedImport(
+        names=("os",), attrs=("os.getenv",), allow_paths=("pkg/pure/**",),
+    ).check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1
+
+
+def confined_import_should_keep_import_bans_when_only_attr_allow_paths_matches():
+    ws = FakeWorkspace(files={
+        "pkg/pure/run.py": "import os\n",
+    })
+
+    result = ConfinedImport(
+        names=("os",), allow_paths=(), attr_allow_paths=("pkg/pure/**",),
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.anchor for f in result.findings] == ["os"]
+
+
+def confined_import_should_bite_its_attr_plants_when_only_attrs_are_configured(tmp_path):
+    check = ConfinedImport(attrs=("os.getenv",))
+
+    assert_bites(check, tmp_path)
+
+    assert check.id

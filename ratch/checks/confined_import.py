@@ -12,14 +12,27 @@ def _attr_pair(spec):
     return (mod, attr)
 
 
-def _confine_hits(tree, names, attr_pairs):
-    hits = []
+def _binds(tree):
     binds = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
+                binds[alias.asname or alias.name] = alias.name
+        elif isinstance(node, ast.ImportFrom):
+            if not node.module:
+                continue
+            mod = node.module
+            for alias in node.names:
+                binds[alias.asname or alias.name] = (mod, alias.name)
+    return binds
+
+
+def _import_hits(tree, names):
+    hits = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
                 mod = alias.name
-                binds[alias.asname or alias.name] = mod
                 if mod in names or mod.split(".")[0] in names:
                     hits.append(mod)
         elif isinstance(node, ast.ImportFrom):
@@ -28,11 +41,16 @@ def _confine_hits(tree, names, attr_pairs):
             mod = node.module
             for alias in node.names:
                 dotted = f"{mod}.{alias.name}"
-                binds[alias.asname or alias.name] = (mod, alias.name)
                 if dotted in names:
                     hits.append(dotted)
                 elif mod in names or mod.split(".")[0] in names:
                     hits.append(mod)
+    return hits
+
+
+def _attr_hits(tree, attr_pairs):
+    hits = []
+    binds = _binds(tree)
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
@@ -60,10 +78,13 @@ class ConfinedImport:
 
     Rule:
         names=() and attrs=() is idle: VACUOUS, no scan. When set,
-        tracked *.py outside allow_paths must not import those modules
-        (aliases count, unused imports count, and from pkg import sub
-        matches pkg.sub) or call attrs such as os.pidfd_open.
-        allow_paths= uses match_globs; empty means no reviewed seam.
+        tracked *.py must not import those modules (aliases count, unused
+        imports count, and from pkg import sub matches pkg.sub) or call
+        attrs such as os.pidfd_open. allow_paths= exempts the names=
+        import scan for matching files; attr_allow_paths= exempts the
+        attrs= call scan and defaults to allow_paths (pass () to keep
+        call bans active inside allowed import paths). Both use
+        match_globs; empty means no reviewed seam.
 
     Why:
         A wait primitive copied into a second module reopens a
@@ -75,8 +96,10 @@ class ConfinedImport:
     Not this:
         Not injected-clock (Call-only, Clock-armed). Not a ban on
         asyncio everywhere. Not a default names list from a CPython bug.
-        Not a resolver for relative imports: from . import leaf is not
-        matched, because the package context is not in the AST.
+        Not a layer-purity linter: the two allow paths are path seams,
+        not module policies. Not a resolver for relative imports:
+        from . import leaf is not matched, because the package context
+        is not in the AST.
     """
 
     id = "confined-import"
@@ -87,13 +110,18 @@ class ConfinedImport:
     confidence = "inferred"
     tolerates_unparseable = False
 
-    def __init__(self, min_surface=1, names=(), attrs=(), allow_paths=()):
+    def __init__(self, min_surface=1, names=(), attrs=(), allow_paths=(),
+                 attr_allow_paths=None):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
         self.names = tuple(names)
         self.attrs = tuple(attrs)
         self.allow_paths = tuple(allow_paths)
+        self.attr_allow_paths = (
+            self.allow_paths if attr_allow_paths is None
+            else tuple(attr_allow_paths)
+        )
 
     def _state(self, findings, examined_n):
         if findings:
@@ -115,13 +143,19 @@ class ConfinedImport:
         for path in ws.tracked_files():
             if not path.endswith(".py"):
                 continue
-            if match_globs(path, self.allow_paths):
+            imports_allowed = match_globs(path, self.allow_paths)
+            attrs_allowed = match_globs(path, self.attr_allow_paths)
+            if imports_allowed and attrs_allowed:
                 continue
             examined_n += 1
             tree = ws.ast(path)
             if tree is None:
                 continue
-            hits = _confine_hits(tree, names, attr_pairs)
+            hits = []
+            if not imports_allowed:
+                hits.extend(_import_hits(tree, names))
+            if not attrs_allowed:
+                hits.extend(_attr_hits(tree, attr_pairs))
             if hits:
                 findings.append(
                     Finding(self.id, path, hits[0],
@@ -134,22 +168,32 @@ class ConfinedImport:
         )
 
     def plants(self, ws):
-        if not self.names:
-            return
-        name = self.names[0]
-        yield Plant(
-            label="leak",
-            planted_ws=FakeWorkspace(files={"app.py": f"import {name}\n"}),
-            expected=(self.id, "app.py", name),
-        )
-        if "." in name:
-            package, _, leaf = name.rpartition(".")
+        if self.names:
+            name = self.names[0]
             yield Plant(
-                label="from-leak",
-                planted_ws=FakeWorkspace(
-                    files={"app.py": f"from {package} import {leaf}\n"}
-                ),
+                label="leak",
+                planted_ws=FakeWorkspace(files={"app.py": f"import {name}\n"}),
                 expected=(self.id, "app.py", name),
+            )
+            if "." in name:
+                package, _, leaf = name.rpartition(".")
+                yield Plant(
+                    label="from-leak",
+                    planted_ws=FakeWorkspace(
+                        files={"app.py": f"from {package} import {leaf}\n"}
+                    ),
+                    expected=(self.id, "app.py", name),
+                )
+        if self.attrs:
+            module, _, attr = self.attrs[0].rpartition(".")
+            yield Plant(
+                label="attr-call",
+                planted_ws=FakeWorkspace(
+                    files={
+                        "app.py": f"from {module} import {attr}\n{attr}()\n",
+                    }
+                ),
+                expected=(self.id, "app.py", attr),
             )
 
     def fixture(self, kit):
