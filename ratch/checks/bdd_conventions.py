@@ -56,22 +56,61 @@ def _shape_ok(blank_blocks, node, lines, header_end):
     return blocks == blank_blocks and blanks == blank_blocks - 1
 
 
+def _is_string_expr(stmt):
+    return (
+        isinstance(stmt, ast.Expr)
+        and isinstance(stmt.value, ast.Constant)
+        and isinstance(stmt.value.value, str)
+    )
+
+
+def _real_statements(node):
+    return [stmt for stmt in node.body if not _is_string_expr(stmt)]
+
+
 def _code_lines(node, lines, header_end):
     end = node.end_lineno or node.lineno
-    return sum(
-        1 for line in lines[header_end:end]
-        if line.strip() and not line.strip().startswith("#")
-    )
+    skip = set()
+    for stmt in node.body:
+        if _is_string_expr(stmt):
+            last = stmt.end_lineno or stmt.lineno
+            skip.update(range(stmt.lineno, last + 1))
+    total = 0
+    for lineno in range(header_end + 1, end + 1):
+        if lineno in skip:
+            continue
+        line = lines[lineno - 1]
+        if line.strip() and not line.strip().startswith("#"):
+            total += 1
+    return total
+
+
+def _grouped_blocks(statements, lines):
+    blocks = 1
+    prev_end = statements[0].end_lineno or statements[0].lineno
+    for stmt in statements[1:]:
+        start = min(
+            [stmt.lineno]
+            + [dec.lineno for dec in getattr(stmt, "decorator_list", [])]
+        )
+        gap = [
+            line for line in lines[prev_end:start - 1]
+            if not line.strip()
+        ]
+        if gap:
+            blocks += 1
+        prev_end = stmt.end_lineno or stmt.lineno
+    return blocks
 
 
 def _grouped_ok(grouped_over, node, lines, header_end):
     lines_min, statements_min = grouped_over
-    if len(node.body) < statements_min:
+    real = _real_statements(node)
+    if len(real) < statements_min:
         return True
     if _code_lines(node, lines, header_end) < lines_min:
         return True
-    blocks, _blanks = _body_shape(node, lines, header_end)
-    return blocks >= 2
+    return _grouped_blocks(real, lines) >= 2
 
 
 def _is_bdd_name(name, prefix, require_when):
@@ -163,10 +202,13 @@ class BddTestConventions:
         string or bracket expression is not a separator.
         grouped_over=(lines, statements) enables grouped mode instead of
         exact blank_blocks (requires blank_blocks=0; both thresholds are
-        positive ints). When a body has at least lines code lines (non-
-        blank, non-comment-only) and at least statements top-level
-        statements, at least two blank-separated blocks are required;
-        doubled gaps are allowed in grouped mode.
+        positive ints). Standalone string-expression docstrings are
+        excluded from the statement count, code-line count and grouped
+        block gaps (a blank line after a docstring is not grouping). When
+        a body has at least lines code lines (non-blank, non-comment-only)
+        and at least statements top-level statements, at least two
+        blank-separated blocks are required; doubled gaps are allowed in
+        grouped mode.
         require_when=True (default) also requires the _when_ condition
         clause; False accepts subject_should_outcome names.
         forbid_comment_labels=() is idle; a nonempty tuple flags a

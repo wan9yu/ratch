@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.1.16
+
+### Fixed
+
+- `bdd-test-conventions(grouped_over=...)`: standalone string-expression
+  docstrings are excluded from the statement count, code-line count and
+  grouped block gaps; a long docstring with one real statement no longer
+  triggers a false shape finding, and a blank line after a docstring does
+  not count as grouping between real statements.
+- Runner: `tolerates_unparseable` is read with `getattr(..., False)`, so a
+  minimal plugin omitting it no longer crashes the run (strict default
+  False).
+- `exemption-liveness`: a check whose `exemptions()` hook returns a
+  non-iterable (including `str`/`bytes`) or malformed entry now reports
+  ERROR with a diagnostic instead of silently skipping or crashing.
+- CLI: an unknown `describe` id and argparse usage errors now exit 3
+  (ERROR) instead of 1/2 (which collided with FAIL/VACUOUS).
+- `Workspace.tmp_tree`: tar extraction uses an explicit `filter="tar"`
+  (PEP 706), removing Python 3.12/3.13 deprecation warnings and making
+  Python 3.14 behavior explicit.
+
+### Docs
+
+- 0.2.0 contract-release plan recorded in `docs/0.2.0-plan.md`; package
+  docstring clarifies dated plans under `docs/` are pointers, not API
+  truth.
+
 ## 0.1.15
 
 Requires Python 3.12 or newer (pyproject, CI and publish workflows, both

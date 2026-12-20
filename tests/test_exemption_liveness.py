@@ -230,3 +230,62 @@ def exemption_liveness_should_be_discoverable_when_registered_as_an_entry_point(
     loaded = catalog.get("exemption-liveness")
 
     assert loaded is ExemptionLiveness
+
+
+def _manifest_hook(body):
+    return (
+        "class HookCheck:\n"
+        "    id = 'hook-check'\n"
+        "    def exemptions(self):\n"
+        f"        {body}\n"
+        "CHECKS = [HookCheck()]\n"
+    )
+
+
+def exemption_liveness_should_error_when_an_exemptions_hook_returns_none():
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": _manifest_hook("return None"),
+        "README.md": "x\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.ERROR
+    assert "hook-check" in result.diagnostic
+    assert "exemptions()" in result.diagnostic
+
+
+def exemption_liveness_should_error_when_an_exemptions_hook_returns_a_string():
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": _manifest_hook("return 'ab'"),
+        "README.md": "x\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.ERROR
+    assert "exemptions()" in result.diagnostic
+
+
+def exemption_liveness_should_error_when_an_exemption_entry_is_malformed():
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": _manifest_hook("return [('only-one',)]"),
+        "README.md": "x\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.ERROR
+    assert "malformed exemption entry" in result.diagnostic
+
+
+def exemption_liveness_should_error_when_an_exemption_entry_has_non_string_items():
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": _manifest_hook("return [('kind', 3)]"),
+        "README.md": "x\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.ERROR
+    assert "malformed exemption entry" in result.diagnostic

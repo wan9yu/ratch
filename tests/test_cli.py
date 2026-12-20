@@ -1,6 +1,8 @@
 """Behavior specs for the ratch command-line adapter."""
 import os
 
+import pytest
+
 from ratch.cli import main
 from ratch.registry import discover
 from ratch.testing import make_tmp_repo
@@ -86,12 +88,12 @@ def main_should_describe_a_plugin_when_the_id_is_known(monkeypatch, capsys):
     assert sig_lines and "self" not in sig_lines[0]
 
 
-def main_should_return_one_when_the_describe_id_is_unknown(capsys):
+def main_should_return_three_when_the_describe_id_is_unknown(capsys):
     code = main(["describe", "no-such-check"])
 
     err = capsys.readouterr().err
 
-    assert code == 1
+    assert code == 3
     assert "no-such-check" in err
 
 
@@ -167,3 +169,23 @@ def main_should_report_a_manifest_load_failure_when_listing(tmp_path, monkeypatc
     captured = capsys.readouterr()
     assert code == 3
     assert "manifest load failed" in captured.err
+
+
+def main_should_exit_three_when_a_usage_error_occurs(capsys):
+    with pytest.raises(SystemExit) as raised:
+        main([])
+
+    err = capsys.readouterr().err
+
+    assert raised.value.code == 3
+    assert "usage:" in err
+
+
+def main_should_exit_three_when_an_unknown_flag_is_passed(capsys):
+    with pytest.raises(SystemExit) as raised:
+        main(["check", "--no-such-flag"])
+
+    err = capsys.readouterr().err
+
+    assert raised.value.code == 3
+    assert "usage:" in err

@@ -120,9 +120,37 @@ class ExemptionLiveness:
             if not callable(hook):
                 continue
             entries = hook()
-            if not isinstance(entries, Iterable):
-                continue
-            for kind, glob in entries:
+            if (
+                isinstance(entries, (str, bytes))
+                or not isinstance(entries, Iterable)
+            ):
+                return Result(
+                    self.id, State.ERROR, examined_n=0,
+                    skipped_n=ws.skipped_n, findings=[],
+                    diagnostic=(
+                        f"{owner}: exemptions() must return "
+                        "(kind, glob) pairs"
+                    ),
+                )
+            for entry in entries:
+                try:
+                    kind, glob = entry
+                except (TypeError, ValueError):
+                    return Result(
+                        self.id, State.ERROR, examined_n=0,
+                        skipped_n=ws.skipped_n, findings=[],
+                        diagnostic=(
+                            f"{owner}: malformed exemption entry: {entry!r}"
+                        ),
+                    )
+                if not isinstance(kind, str) or not isinstance(glob, str):
+                    return Result(
+                        self.id, State.ERROR, examined_n=0,
+                        skipped_n=ws.skipped_n, findings=[],
+                        diagnostic=(
+                            f"{owner}: malformed exemption entry: {entry!r}"
+                        ),
+                    )
                 examined_n += 1
                 if any(
                     match_globs(path, (glob,)) for path in tracked

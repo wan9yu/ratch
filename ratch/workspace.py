@@ -382,7 +382,7 @@ class Workspace:
                             raise RuntimeError(
                                 "unsafe archive link " + member.linkname,
                             )
-                        tar.extract(member, dest)
+                        tar.extract(member, dest, filter="tar")
             except (tarfile.TarError, OSError) as exc:
                 raise RuntimeError(f"archive read failed: {exc}") from exc
         return dest

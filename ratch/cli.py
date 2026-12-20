@@ -16,8 +16,14 @@ from ratch.workspace import Workspace
 __all__ = ["build_parser", "main"]
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(3, f"{self.prog}: error: {message}\n")
+
+
 def build_parser():
-    parser = argparse.ArgumentParser(prog="ratch")
+    parser = _Parser(prog="ratch")
     sub = parser.add_subparsers(dest="command", required=True)
     check = sub.add_parser("check")
     check.add_argument("--staged", action="store_true")
@@ -61,7 +67,7 @@ def cmd_describe(check_id):
     cls = discover().get(check_id)
     if cls is None:
         print(check_id, file=sys.stderr)
-        return 1
+        return 3
     print(inspect.getdoc(cls) or "")
     params = list(inspect.signature(cls.__init__).parameters.values())[1:]
     print(inspect.Signature(params))

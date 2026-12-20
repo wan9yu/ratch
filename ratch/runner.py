@@ -118,11 +118,12 @@ class Runner:
                 r.diagnostic = "WARN coerced to ERROR"
 
         min_surface = getattr(check, "min_surface", 1)
+        tolerates = getattr(check, "tolerates_unparseable", False)
         r.state = derive_state(
             r.state, r.examined_n, r.unparseable_n,
-            check.tolerates_unparseable, r.findings, min_surface,
+            tolerates, r.findings, min_surface,
         )
-        if r.state is State.FAIL and not check.tolerates_unparseable:
+        if r.state is State.FAIL and not tolerates:
             self._add_unparseable_findings(check, ws, r)
         if r.state is State.VACUOUS and not r.diagnostic:
             r.diagnostic = f"examined {r.examined_n} < min_surface {min_surface}"

@@ -948,3 +948,19 @@ def commit_identity_should_return_empty_identity_when_the_directory_is_not_a_git
     identity = ws.commit_identity()
 
     assert identity == {"name": "", "email": ""}
+
+
+def tmp_tree_should_keep_a_symlink_inside_the_tree_when_view_is_head(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"real.py": "X = 1\n"})
+    (repo / "link.py").symlink_to("real.py")
+    subprocess.run(["git", "-C", str(repo), "add", "link.py"], check=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-qm", "link"],
+        capture_output=True, check=True,
+    )
+
+    ws = Workspace(repo, "HEAD")
+    dest = pathlib.Path(ws.tmp_tree())
+
+    assert (dest / "link.py").is_symlink()
+    assert (dest / "link.py").read_text() == "X = 1\n"

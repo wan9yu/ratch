@@ -223,3 +223,36 @@ def runner_should_floor_explicit_jobs_at_one_when_jobs_is_not_positive():
 
     assert actual_zero == expected_workers
     assert actual_negative == expected_workers
+
+
+class _MinimalCheck:
+    id = "minimal"
+
+    def check(self, ws):
+        ws.ast("a.py")
+        return Result(
+            check_id="minimal", state=State.PASS, examined_n=1,
+            unparseable_n=ws.unparseable_n,
+        )
+
+    def plants(self, ws):
+        return ()
+
+    def fixture(self, kit):
+        return FakeWorkspace(files={})
+
+
+def runner_should_pass_a_minimal_check_when_tolerates_unparseable_is_omitted():
+    ws = FakeWorkspace(files={"a.py": "x = 1\n"})
+
+    report = Runner(use_nice=False).run([_MinimalCheck()], ws)
+
+    assert report.results["minimal"].state is State.PASS
+
+
+def runner_should_fail_a_minimal_check_when_a_selected_file_is_unparseable():
+    ws = FakeWorkspace(files={"a.py": "def broken(:\n"})
+
+    report = Runner(use_nice=False).run([_MinimalCheck()], ws)
+
+    assert report.results["minimal"].state is State.FAIL

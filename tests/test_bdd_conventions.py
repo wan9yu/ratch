@@ -613,3 +613,125 @@ def bdd_test_conventions_should_apply_grouped_shape_when_a_test_class_method_is_
     assert [f.message for f in result.findings] == [
         "bdd shape: test_big_should_group_when_long",
     ]
+
+
+def bdd_test_conventions_should_pass_when_a_long_docstring_wraps_one_real_statement():
+    src = (
+        "def test_doc_should_pass_when_only_one_real_statement():\n"
+        "    \"\"\"Line one.\n"
+        "    Line two.\n"
+        "    Line three.\n"
+        "    Line four.\n"
+        "    Line five.\n"
+        "    Line six.\n"
+        "    Line seven.\n"
+        "    Line eight.\n"
+        "    \"\"\"\n"
+        "    for item in range(3):\n"
+        "        assert item >= 0\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+        grouped_over=(10, 2),
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_fail_when_a_docstring_wraps_an_ungrouped_long_body():
+    src = (
+        "def test_doc_should_fail_when_real_body_has_no_grouping():\n"
+        "    \"\"\"Short docstring.\"\"\"\n"
+        "    a = 1\n"
+        "    b = 2\n"
+        "    c = 3\n"
+        "    d = 4\n"
+        "    e = 5\n"
+        "    f = 6\n"
+        "    g = 7\n"
+        "    h = 8\n"
+        "    i = 9\n"
+        "    assert a\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+        grouped_over=(10, 2),
+    ).check(ws)
+
+    assert [f.message for f in result.findings] == [
+        "bdd shape: test_doc_should_fail_when_real_body_has_no_grouping",
+    ]
+
+
+def bdd_test_conventions_should_fail_when_only_a_blank_after_the_docstring_exists():
+    src = (
+        "def test_doc_gap_should_not_count_as_grouping():\n"
+        "    \"\"\"Short docstring.\"\"\"\n"
+        "\n"
+        "    a = 1\n"
+        "    b = 2\n"
+        "    c = 3\n"
+        "    d = 4\n"
+        "    e = 5\n"
+        "    f = 6\n"
+        "    g = 7\n"
+        "    h = 8\n"
+        "    i = 9\n"
+        "    assert a\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+        grouped_over=(10, 2),
+    ).check(ws)
+
+    assert [f.message for f in result.findings] == [
+        "bdd shape: test_doc_gap_should_not_count_as_grouping",
+    ]
+
+
+def bdd_test_conventions_should_pass_when_real_statements_are_grouped_after_a_docstring():
+    src = (
+        "def test_doc_should_pass_when_real_body_is_grouped():\n"
+        "    \"\"\"Short docstring.\"\"\"\n"
+        "\n"
+        "    a = 1\n"
+        "    b = 2\n"
+        "    c = 3\n"
+        "    d = 4\n"
+        "    assert a\n"
+        "\n"
+        "    e = 5\n"
+        "    f = 6\n"
+        "    g = 7\n"
+        "    h = 8\n"
+        "    assert e\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+        grouped_over=(10, 2),
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_pass_when_a_body_is_docstring_only_with_grouped_over():
+    src = (
+        "def test_doc_should_pass_when_only_a_docstring():\n"
+        "    \"\"\"Only docs.\"\"\"\n"
+    )
+    ws = FakeWorkspace(files={"tests/t.py": src})
+
+    result = BddTestConventions(
+        prefix="test_", require_when=False, blank_blocks=0,
+        grouped_over=(1, 1),
+    ).check(ws)
+
+    assert result.state is State.PASS
