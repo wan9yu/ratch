@@ -2,12 +2,11 @@
 from __future__ import annotations
 
 import ast
-import importlib.util
 import pathlib
 import re
-import tempfile
 
 from ratch.check import Plant
+from ratch.registry import load_manifest_source
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -48,18 +47,6 @@ def _ambient_findings(rule_id, path, tree):
                         message="manifest calls open")
             )
     return findings
-
-
-def _load(source, name):
-    root = pathlib.Path(tempfile.mkdtemp(prefix="ratch-manifest-"))
-    path = root / _MANIFEST
-    path.write_text(source)
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise RuntimeError("could not load manifest")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 class ManifestPurity:
@@ -136,8 +123,8 @@ class ManifestPurity:
             )
         source = ws.read(_MANIFEST)
         try:
-            first = _load(source, "ratch_checks_purity_a")
-            second = _load(source, "ratch_checks_purity_b")
+            first = load_manifest_source(source, "ratch_checks_purity_a")
+            second = load_manifest_source(source, "ratch_checks_purity_b")
         except Exception as exc:
             return Result(
                 self.id, State.ERROR, examined_n=0,

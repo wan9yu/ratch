@@ -122,6 +122,7 @@ class ConfinedImport:
             self.allow_paths if attr_allow_paths is None
             else tuple(attr_allow_paths)
         )
+        self._attr_explicit = attr_allow_paths is not None
 
     def _state(self, findings, examined_n):
         if findings:
@@ -166,6 +167,16 @@ class ConfinedImport:
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=ws.unparseable_n, findings=findings,
         )
+
+    def exemptions(self):
+        entries = [("allow_paths", glob) for glob in self.allow_paths]
+        if self._attr_explicit:
+            entries.extend(
+                ("attr_allow_paths", glob)
+                for glob in self.attr_allow_paths
+            )
+        return entries
+
 
     def plants(self, ws):
         if self.names:

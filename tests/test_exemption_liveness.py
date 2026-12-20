@@ -1,0 +1,232 @@
+import pytest
+
+from ratch.checks.bdd_conventions import BddTestConventions
+from ratch.checks.confined_import import ConfinedImport
+from ratch.checks.exemption_liveness import ExemptionLiveness
+from ratch.checks.first_person import NoFirstPerson
+from ratch.checks.forbidden_literal import NoForbiddenLiteral
+from ratch.checks.hash_named_test import NoHashNamedTest
+from ratch.checks.internal_refs import NoInternalRefs
+from ratch.checks.pytest_skip import NoPytestSkip
+from ratch.checks.repo_root_ssot import RepoRootSSot
+from ratch.checks.todo_issue import TodoHasIssueRef
+from ratch.checks.vacuous_assert import NoVacuousAssert
+from ratch.registry import discover
+from ratch.result import State
+from ratch.testing import FakeWorkspace, assert_bites
+
+
+def _manifest_exclude(glob):
+    return (
+        "from ratch.checks.first_person import NoFirstPerson\n"
+        f"CHECKS = [NoFirstPerson(exclude_paths=({glob!r},))]\n"
+    )
+
+
+def _manifest_confined(glob):
+    return (
+        "from ratch.checks.confined_import import ConfinedImport\n"
+        "CHECKS = [ConfinedImport(names=('os',), "
+        f"allow_paths=({glob!r},))]\n"
+    )
+
+
+def exemption_liveness_should_fail_when_an_exclude_glob_matches_no_tracked_path():
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": _manifest_exclude("missing/**"),
+        "README.md": "The ratchet turns one way.\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].identity == (
+        "exemption-liveness", "no-first-person",
+        "exclude_paths:missing/**",
+    )
+
+
+def exemption_liveness_should_fail_when_an_allow_paths_glob_matches_no_tracked_path():
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": _manifest_confined("missing/**"),
+        "app.py": "x = 1\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].identity == (
+        "exemption-liveness", "confined-import",
+        "allow_paths:missing/**",
+    )
+
+
+def exemption_liveness_should_fail_when_an_attr_allow_paths_glob_is_stale():
+    manifest = (
+        "from ratch.checks.confined_import import ConfinedImport\n"
+        "CHECKS = [ConfinedImport(attrs=('os.getenv',), "
+        "allow_paths=('pkg/**',), attr_allow_paths=('gone/**',))]\n"
+    )
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": manifest,
+        "pkg/a.py": "x = 1\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.anchor for f in result.findings] == [
+        "attr_allow_paths:gone/**",
+    ]
+
+
+def exemption_liveness_should_pass_when_an_exclude_glob_matches_a_tracked_path():
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": _manifest_exclude("docs/**"),
+        "README.md": "The ratchet turns one way.\n",
+        "docs/a.md": "The ratchet turns one way.\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1
+
+
+def exemption_liveness_should_be_not_applicable_when_no_exemption_is_configured():
+    manifest = (
+        "from ratch.checks.first_person import NoFirstPerson\n"
+        "CHECKS = [NoFirstPerson()]\n"
+    )
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": manifest,
+        "README.md": "The ratchet turns one way.\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.NOT_APPLICABLE
+    assert result.examined_n == 0
+
+
+def exemption_liveness_should_be_vacuous_when_the_manifest_is_absent():
+    ws = FakeWorkspace(files={"README.md": "The ratchet turns one way.\n"})
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.VACUOUS
+    assert result.examined_n == 0
+
+
+def exemption_liveness_should_error_when_the_manifest_is_unparseable():
+    ws = FakeWorkspace(files={"ratch_checks.py": "def broken(:\n"})
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.ERROR
+    assert "SyntaxError" in result.diagnostic
+
+
+def exemption_liveness_should_error_when_the_manifest_has_no_checks():
+    ws = FakeWorkspace(files={"ratch_checks.py": "VALUE = 1\n"})
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.ERROR
+    assert "CHECKS" in result.diagnostic
+
+
+def exemption_liveness_should_label_duplicate_ids_with_an_index_when_both_are_stale():
+    manifest = (
+        "from ratch.checks.first_person import NoFirstPerson\n"
+        "CHECKS = [NoFirstPerson(exclude_paths=('missing/**',)), "
+        "NoFirstPerson(exclude_paths=('gone/**',))]\n"
+    )
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": manifest,
+        "README.md": "The ratchet turns one way.\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert [f.path for f in result.findings] == [
+        "no-first-person#1", "no-first-person#2",
+    ]
+    assert [f.anchor for f in result.findings] == [
+        "exclude_paths:missing/**", "exclude_paths:gone/**",
+    ]
+
+
+def exemption_liveness_should_ignore_checks_without_an_exemptions_hook():
+    manifest = (
+        "from ratch.checks.conflict_markers import NoConflictMarkers\n"
+        "CHECKS = [NoConflictMarkers()]\n"
+    )
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": manifest,
+        "README.md": "x\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.NOT_APPLICABLE
+
+
+def exemption_hooks_should_expose_configured_path_exclusions_when_present():
+    checks = [
+        (NoFirstPerson(exclude_paths=("docs/**",)),
+         [("exclude_paths", "docs/**")]),
+        (NoForbiddenLiteral(patterns=("x",), exclude_paths=("docs/**",)),
+         [("exclude_paths", "docs/**")]),
+        (BddTestConventions(exclude_paths=("tests/h/**",)),
+         [("exclude_paths", "tests/h/**")]),
+        (TodoHasIssueRef(exclude_paths=("docs/**",)),
+         [("exclude_paths", "docs/**")]),
+        (NoInternalRefs(needles=("x",), exclude_paths=("docs/**",)),
+         [("exclude_paths", "docs/**")]),
+        (NoPytestSkip(exclude_paths=("tests/h/**",)),
+         [("exclude_paths", "tests/h/**")]),
+        (NoVacuousAssert(exclude_paths=("tests/h/**",)),
+         [("exclude_paths", "tests/h/**")]),
+        (NoHashNamedTest(exclude_paths=("tests/h/**",)),
+         [("exclude_paths", "tests/h/**")]),
+        (RepoRootSSot(exclude_paths=("tests/a/**",)),
+         [("exclude_paths", "tests/a/**")]),
+        (ConfinedImport(names=("os",), allow_paths=("pkg/**",)),
+         [("allow_paths", "pkg/**")]),
+        (ConfinedImport(
+            attrs=("os.getenv",), allow_paths=("pkg/**",),
+            attr_allow_paths=("pkg/**",),
+         ), [("allow_paths", "pkg/**"),
+             ("attr_allow_paths", "pkg/**")]),
+    ]
+    actual = [list(check.exemptions()) for check, _ in checks]
+
+    expected = [pairs for _, pairs in checks]
+
+    assert actual == expected
+
+
+def exemption_liveness_should_raise_when_min_surface_is_below_one():
+    floor = 0
+
+    with pytest.raises(ValueError) as raised:
+        ExemptionLiveness(min_surface=floor)
+
+    assert "min_surface" in str(raised.value)
+
+
+def exemption_liveness_should_bite_its_plants_when_checked_against_its_own_fixture(tmp_path):
+    check = ExemptionLiveness()
+
+    assert_bites(check, tmp_path)
+
+    assert check.id
+
+
+def exemption_liveness_should_be_discoverable_when_registered_as_an_entry_point():
+    catalog = discover()
+
+    loaded = catalog.get("exemption-liveness")
+
+    assert loaded is ExemptionLiveness

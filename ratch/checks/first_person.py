@@ -144,6 +144,12 @@ class NoFirstPerson:
             unparseable_n=0, findings=findings,
         )
 
+    def exemptions(self):
+        return [
+            ("exclude_paths", glob) for glob in self.exclude_paths
+        ]
+
+
     def plants(self, ws):
         for glob in self.paths:
             fname = glob.replace("*", "note")   # e.g. "*.md" -> "note.md"

@@ -75,6 +75,12 @@ class NoHashNamedTest:
             examined_n=examined_n, skipped_n=ws.skipped_n, findings=findings,
         )
 
+    def exemptions(self):
+        return [
+            ("exclude_paths", glob) for glob in self.exclude_paths
+        ]
+
+
     def plants(self, ws):
         path = "tests/test_foo_a1b2c3d4.py"
         yield Plant(

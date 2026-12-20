@@ -277,3 +277,87 @@ def no_ai_signatures_should_mention_fetch_depth_when_the_repo_is_shallow():
     result = NoAiSignatures().check(ws)
 
     assert "fetch-depth: 0" in result.findings[0].message
+
+
+def no_ai_signatures_should_fail_when_an_allow_regex_suppresses_no_hit_with_fail_stale():
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        git_log_text=_log(("abc123abc123", "Dev", "dev@example.test",
+                           "Dev", "dev@example.test", "feat: initial\n")),
+    )
+
+    result = NoAiSignatures(
+        allow=(r"dependabot\[bot\]",), fail_stale=True,
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert any(
+        f.identity == (
+            "no-ai-signatures", "<allow>", r"dependabot\[bot\]",
+        )
+        for f in result.findings
+    )
+
+
+def no_ai_signatures_should_pass_when_a_matched_allow_is_checked_with_fail_stale():
+    body = (
+        "deps: bump\n\n"
+        "Co-Authored-By: dependabot[bot] "
+        "<49699333+dependabot[bot]@users.noreply.github.com>\n"
+    )
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        git_log_text=_log(("1a2b3c4d5e6f7a8b", "Dev", "dev@example.test",
+                           "Dev", "dev@example.test", body)),
+    )
+
+    result = NoAiSignatures(
+        allow=(r"dependabot\[bot\]",), fail_stale=True,
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+
+def no_ai_signatures_should_pass_when_an_unused_allow_is_checked_without_fail_stale():
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        git_log_text=_log(("abc123abc123", "Dev", "dev@example.test",
+                           "Dev", "dev@example.test", "feat: initial\n")),
+    )
+
+    result = NoAiSignatures(allow=(r"dependabot\[bot\]",)).check(ws)
+
+    assert result.state is State.PASS
+
+
+def no_ai_signatures_should_mark_an_allow_used_when_a_later_match_is_allowed():
+    sha = "1a2b3c4d5e6f7a8b"
+    body = (
+        "feat: thing\n\n"
+        "Co-Authored-By: Bot <bot@example.test>\n"
+        "Co-Authored-By: dependabot[bot] "
+        "<49699333+dependabot[bot]@users.noreply.github.com>\n"
+    )
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        git_log_text=_log((sha, "Dev", "dev@example.test",
+                           "Dev", "dev@example.test", body)),
+    )
+
+    result = NoAiSignatures(
+        allow=(r"dependabot\[bot\]",), fail_stale=True,
+    ).check(ws)
+
+    assert [f.anchor for f in result.findings] == [
+        f"{sha[:9]}:Co-Authored-By:",
+    ]
+
+
+def no_ai_signatures_should_skip_stale_checks_when_the_repo_is_shallow():
+    ws = FakeWorkspace(files={"ok.py": "x = 1\n"}, shallow=True)
+
+    result = NoAiSignatures(
+        allow=(r"dependabot\[bot\]",), fail_stale=True,
+    ).check(ws)
+
+    assert [f.anchor for f in result.findings] == ["shallow"]

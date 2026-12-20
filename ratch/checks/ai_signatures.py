@@ -27,7 +27,12 @@ class NoAiSignatures:
         default None scans the whole history. allow=() holds regexes
         matched (case-insensitive) against the line containing a hit; a
         matching line is dropped (per line), while a mixed commit with an
-        allowed line and a non-allowed line still fails.
+        allowed line and a non-allowed line still fails. fail_stale=True
+        requires every allow= regex to suppress at least one hit line in
+        the scanned range; unused entries FAIL (path <allow>, anchor the
+        pattern). Liveness is over the scanned range only: with rng= a
+        pre-range allow is stale, and history is immutable so this mostly
+        catches typos. Shallow early-returns skip stale checks.
 
     Why:
         An AI attribution trailer or bot identity is a provenance leak that
@@ -62,7 +67,8 @@ class NoAiSignatures:
         r"Assisted by",
         "\N{ROBOT FACE}",
         r"[\w.+-]+@users\.noreply\.[\w.]+",
-    ), min_surface=1, sources=("log",), files=(), rng=None, allow=()):
+    ), min_surface=1, sources=("log",), files=(), rng=None, allow=(),
+            fail_stale=False):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.patterns = tuple(patterns)
@@ -70,7 +76,9 @@ class NoAiSignatures:
         self.sources = tuple(sources)
         self.files = tuple(files)
         self.rng = rng
-        self._allow = tuple(re.compile(p, re.IGNORECASE) for p in allow)
+        self.allow = tuple(allow)
+        self.fail_stale = fail_stale
+        self._allow = tuple(re.compile(p, re.IGNORECASE) for p in self.allow)
 
     def _state(self, findings, examined_n):
         if findings:
@@ -82,7 +90,7 @@ class NoAiSignatures:
     def _is_shallow(self, ws):
         return ws.is_shallow()
 
-    def _scan(self, haystack, path, prefix, findings):
+    def _scan(self, haystack, path, prefix, findings, used):
         for pattern in self.patterns:
             rx = re.compile(pattern, re.IGNORECASE)
             hit = False
@@ -92,10 +100,14 @@ class NoAiSignatures:
                 if end == -1:
                     end = len(haystack)
                 line = haystack[start:end]
-                if any(a.search(line) for a in self._allow):
+                allowed = [
+                    i for i, a in enumerate(self._allow) if a.search(line)
+                ]
+                if allowed:
+                    for i in allowed:
+                        used[i] = True
                     continue
                 hit = True
-                break
             if hit:
                 anchor = f"{prefix}:{pattern}"
                 findings.append(
@@ -122,6 +134,7 @@ class NoAiSignatures:
                 self.id, State.ERROR, examined_n=0,
                 skipped_n=ws.skipped_n, diagnostic=error,
             )
+        used = [False] * len(self._allow)
         if "log" in self.sources:
             range_spec = f"{self.rng}..HEAD" if self.rng else None
             try:
@@ -140,7 +153,7 @@ class NoAiSignatures:
                 an, ae, cn, ce, body = fields[i + 1:i + 6]
                 examined_n += 1
                 haystack = "\n".join([an, ae, cn, ce, body])
-                self._scan(haystack, "<commit>", sha[:9], findings)
+                self._scan(haystack, "<commit>", sha[:9], findings, used)
         if "tags" in self.sources:
             proc = ws.run([
                 "git", "for-each-ref", "refs/tags",
@@ -149,14 +162,21 @@ class NoAiSignatures:
             blob = proc.stdout or ""
             if blob.strip():
                 examined_n += 1
-                self._scan(blob, "<tag>", "tag", findings)
+                self._scan(blob, "<tag>", "tag", findings, used)
         if "files" in self.sources:
             tracked = set(ws.tracked_files())
             for path in self.files:
                 if path not in tracked:
                     continue
                 examined_n += 1
-                self._scan(ws.read(path), path, path, findings)
+                self._scan(ws.read(path), path, path, findings, used)
+        if self.fail_stale:
+            for i, pattern in enumerate(self.allow):
+                if not used[i]:
+                    findings.append(
+                        Finding(self.id, "<allow>", pattern,
+                                message=f"stale allow: {pattern}")
+                    )
         return Result(
             self.id, self._state(findings, examined_n),
             examined_n=examined_n, skipped_n=ws.skipped_n,

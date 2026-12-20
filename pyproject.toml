@@ -45,6 +45,7 @@ confined-import = "ratch.checks.confined_import:ConfinedImport"
 doc-cli-examples-valid = "ratch.checks.doc_cli:DocCliExamplesValid"
 no-autoclose-keywords-in-commits = "ratch.checks.autoclose:NoAutocloseKeywords"
 value-parity = "ratch.checks.value_parity:ValueParity"
+exemption-liveness = "ratch.checks.exemption_liveness:ExemptionLiveness"
 
 [tool.setuptools.packages.find]
 include = ["ratch*"]

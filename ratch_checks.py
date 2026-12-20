@@ -68,10 +68,13 @@ DocCliExamplesValid = importlib.import_module(
 NoAutocloseKeywords = importlib.import_module(
     "ratch.checks.autoclose"
 ).NoAutocloseKeywords
+ExemptionLiveness = importlib.import_module(
+    "ratch.checks.exemption_liveness"
+).ExemptionLiveness
 
-# Two entry points stay out of this manifest: no-external-font-cdn would be
-# NOT_APPLICABLE (exit 0) in a repo with no html/css/js, and confined-import
-# with no names is VACUOUS (exit 2).
+# Entry points not in this manifest: no-external-font-cdn (NOT_APPLICABLE
+# with no web files), confined-import (VACUOUS with no names), and
+# value-parity (needs repo-specific source/targets).
 CHECKS = [
     NoForbiddenLiteral(patterns=("cl[a]ude",)),
     NoFirstPerson(),
@@ -79,6 +82,7 @@ CHECKS = [
     NoCircularImport(package="ratch"),
     PluginRegistry(),
     ManifestPurity(),
+    ExemptionLiveness(),
     NoConflictMarkers(),
     NoVacuousAssert(),
     BddTestConventions(),

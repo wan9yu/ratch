@@ -111,6 +111,12 @@ class NoForbiddenLiteral:
             unparseable_n=0, findings=findings,
         )
 
+    def exemptions(self):
+        return [
+            ("exclude_paths", glob) for glob in self.exclude_paths
+        ]
+
+
     def plants(self, ws):
         for pattern in self.patterns:
             sample = _sample_for(pattern)

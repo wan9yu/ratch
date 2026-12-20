@@ -89,6 +89,12 @@ class NoPytestSkip:
             unparseable_n=ws.unparseable_n, findings=findings,
         )
 
+    def exemptions(self):
+        return [
+            ("exclude_paths", glob) for glob in self.exclude_paths
+        ]
+
+
     def plants(self, ws):
         src = "import pytest\npytest.skip('x')\n"
         yield Plant(

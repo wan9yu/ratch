@@ -91,6 +91,12 @@ class NoInternalRefs:
             examined_n=examined_n, skipped_n=ws.skipped_n, findings=findings,
         )
 
+    def exemptions(self):
+        return [
+            ("exclude_paths", glob) for glob in self.exclude_paths
+        ]
+
+
     def plants(self, ws):
         for needle in self.needles:
             leak = needle + "notes.md"

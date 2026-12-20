@@ -8,8 +8,9 @@ TOML surface. Because: a check is an instance, and an instance is code.
 import importlib.metadata
 import importlib.util
 import pathlib
+import tempfile
 
-__all__ = ["discover", "load_manifest", "resolve_root"]
+__all__ = ["discover", "load_manifest", "load_manifest_source", "resolve_root"]
 
 
 def discover():
@@ -34,6 +35,19 @@ def load_manifest(repo_root):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return list(module.CHECKS)
+
+
+def load_manifest_source(source, name="ratch_checks"):
+    """Load a manifest module from source text (view-correct)."""
+    root = pathlib.Path(tempfile.mkdtemp(prefix="ratch-manifest-"))
+    path = root / "ratch_checks.py"
+    path.write_text(source)
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("could not load manifest")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def resolve_root(start=None):
