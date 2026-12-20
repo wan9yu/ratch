@@ -9,8 +9,11 @@ from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
 
+_CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+
+
 def _strip_code(lines):
-    """Blank fenced blocks and single-backtick spans, keeping line count."""
+    """Blank fenced blocks and backtick spans of any run length, keeping lines."""
     fenced = set()
     for start, end, _lang in fence_spans(lines):
         fenced.update(range(start, min(end + 1, len(lines))))
@@ -19,7 +22,7 @@ def _strip_code(lines):
         if i in fenced:
             stripped.append("")
         else:
-            stripped.append(re.sub(r"`[^`]*`", "", line))
+            stripped.append(_CODE_SPAN.sub("", line))
     return stripped
 
 
@@ -31,9 +34,9 @@ class NoFirstPerson:
         first-person pronoun: the English words I, we, our, us as whole
         words, or the CJK self-reference 我. paths= selects files
         (match_globs); exclude_paths= subtracts; strip_code=True blanks
-        fenced code blocks and single-backtick inline spans in .md files
-        before scanning (line numbers hold; blockquotes and quoted strings
-        stay).
+        fenced code blocks and inline code spans of any backtick run
+        length in .md files before scanning (line numbers hold; blockquotes
+        and quoted strings stay).
 
     Why:
         First-person voice binds shipped prose to one author's standpoint
@@ -51,8 +54,8 @@ class NoFirstPerson:
         match, and deliberately exempts the "I/O" boundary term and, under
         the allow-team-we polarity, the collective 我们. 我 is a substring
         match: the default flags 我 inside 我们, 我国 and 自我; allow-team-we
-        uses 我(?!们). Not a blockquote/quote stripper; double-backtick
-        spans leave residue; no per-path token maps (use two instances).
+        uses 我(?!们). Not a blockquote/quote stripper; no per-path token
+        maps (use two instances).
     """
 
     id = "no-first-person"

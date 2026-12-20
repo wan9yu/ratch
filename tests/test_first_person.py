@@ -225,3 +225,25 @@ def no_first_person_should_bite_when_paths_uses_a_doubled_star_glob(tmp_path):
     assert_bites(check, tmp_path)
 
     assert check.id
+
+
+def no_first_person_should_ignore_multi_backtick_spans_when_strip_code_is_true():
+    text = (
+        "Use ``we inside double`` and ```we inside triple``` here.\n"
+        "We remain prose.\n"
+    )
+    ws = FakeWorkspace(files={"docs/guide.md": text})
+
+    result = NoFirstPerson(strip_code=True).check(ws)
+
+    assert [f.line for f in result.findings] == [2]
+    assert "We remain prose." in result.findings[0].anchor
+
+
+def no_first_person_should_flag_an_unmatched_backtick_run_when_strip_code_is_true():
+    ws = FakeWorkspace(files={"docs/guide.md": "`we without a close\n"})
+
+    result = NoFirstPerson(strip_code=True).check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].line == 1
