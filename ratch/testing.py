@@ -30,7 +30,8 @@ class FakeWorkspace:
 
     def __init__(self, files, view="worktree", run_table=None, git_log_text="",
                  identity=None, today=None, plugin_classes=None,
-                 shallow=False, is_ancestor=True, repo_root=None):
+                 shallow=False, is_ancestor=True, repo_root=None,
+                 history=None):
         self.files = dict(files)
         self.view = view
         self.shallow = shallow
@@ -44,6 +45,9 @@ class FakeWorkspace:
         self._plugin_classes = dict(plugin_classes or {})
         self._is_ancestor = is_ancestor
         self.repo_root = repo_root
+        self._history = {
+            rev: dict(files) for rev, files in (history or {}).items()
+        }
 
     def tracked_files(self, glob=None):
         paths = sorted(self.files)
@@ -53,6 +57,12 @@ class FakeWorkspace:
 
     def read(self, path):
         return self.files[path]
+
+    def read_at(self, rev, path):
+        try:
+            return self._history[rev][path]
+        except KeyError as exc:
+            raise RuntimeError(f"cannot read {path} at {rev}") from exc
 
     def ast(self, path):
         try:
@@ -96,13 +106,21 @@ class FakeWorkspace:
     def plugin_classes(self):
         return dict(self._plugin_classes)
 
-    def tmp_tree(self):
+    def _materialize(self, files):
         root = pathlib.Path(tempfile.mkdtemp())
-        for path, text in self.files.items():
+        for path, text in files.items():
             target = root / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text)
         return root
+
+    def tmp_tree(self):
+        return self._materialize(self.files)
+
+    def tmp_tree_at(self, rev):
+        if rev not in self._history:
+            raise RuntimeError(f"unknown revision {rev}")
+        return self._materialize(self._history[rev])
 
 
 def make_tmp_repo(tmp_path, files, user_email="dev@example.test"):

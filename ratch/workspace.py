@@ -41,6 +41,39 @@ def glob_match(path, glob):
     return path.startswith(prefix + "/")
 
 
+def _extract_archive(archive, dest):
+    """Safely extract a tar archive into dest (path and link checks)."""
+    try:
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            dest_root = dest.resolve()
+            for member in tar.getmembers():
+                target = (dest / member.name).resolve()
+                if (
+                    target != dest_root
+                    and dest_root not in target.parents
+                ):
+                    raise RuntimeError(
+                        "unsafe archive path " + member.name,
+                    )
+                if member.issym():
+                    link = (target.parent / member.linkname).resolve()
+                elif member.islnk():
+                    link = (dest / member.linkname).resolve()
+                else:
+                    link = None
+                if (
+                    link is not None
+                    and link != dest_root
+                    and dest_root not in link.parents
+                ):
+                    raise RuntimeError(
+                        "unsafe archive link " + member.linkname,
+                    )
+                tar.extract(member, dest, filter="tar")
+    except (tarfile.TarError, OSError) as exc:
+        raise RuntimeError(f"archive read failed: {exc}") from exc
+
+
 class Workspace:
     def __init__(self, repo_root, view="worktree"):
         self.repo_root = pathlib.Path(repo_root)
@@ -67,6 +100,15 @@ class Workspace:
         text = self._fetch_bytes(path).decode("utf-8", errors="replace")
         self._read_cache[key] = text
         return text
+
+    def read_at(self, rev, path):
+        """Read a file blob at a revision, independent of view."""
+        proc = self._run_git(["show", f"{rev}:{path}"])
+        if proc.returncode != 0:
+            raise RuntimeError(
+                proc.stderr.strip() or f"git show failed for {rev}:{path}"
+            )
+        return proc.stdout
 
     def _fetch_bytes(self, path):
         if self.view == "worktree":
@@ -326,6 +368,19 @@ class Workspace:
     def now(self):
         return datetime.date.today()
 
+    def _extract_rev_into(self, rev, dest):
+        proc = self._run_git(["archive", rev], text=False)
+        if proc.returncode != 0:
+            err = proc.stderr.decode("utf-8", errors="replace").strip()
+            raise RuntimeError(err or f"git archive failed for {rev}")
+        _extract_archive(proc.stdout, dest)
+
+    def tmp_tree_at(self, rev):
+        """Extract a revision's tree into a fresh temp directory."""
+        dest = pathlib.Path(tempfile.mkdtemp(prefix="ratch-tree-"))
+        self._extract_rev_into(rev, dest)
+        return dest
+
     def tmp_tree(self):
         dest = pathlib.Path(tempfile.mkdtemp(prefix="ratch-tree-"))
         if self.view == "worktree":
@@ -351,40 +406,7 @@ class Workspace:
                     proc.stderr.strip() or "git checkout-index failed",
                 )
         else:
-            proc = self._run_git(["archive", "HEAD"], text=False)
-            if proc.returncode != 0:
-                err = proc.stderr.decode("utf-8", errors="replace").strip()
-                raise RuntimeError(err or "git archive failed")
-            archive = proc.stdout
-            try:
-                with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-                    dest_root = dest.resolve()
-                    for member in tar.getmembers():
-                        target = (dest / member.name).resolve()
-                        if (
-                            target != dest_root
-                            and dest_root not in target.parents
-                        ):
-                            raise RuntimeError(
-                                "unsafe archive path " + member.name,
-                            )
-                        if member.issym():
-                            link = (target.parent / member.linkname).resolve()
-                        elif member.islnk():
-                            link = (dest / member.linkname).resolve()
-                        else:
-                            link = None
-                        if (
-                            link is not None
-                            and link != dest_root
-                            and dest_root not in link.parents
-                        ):
-                            raise RuntimeError(
-                                "unsafe archive link " + member.linkname,
-                            )
-                        tar.extract(member, dest, filter="tar")
-            except (tarfile.TarError, OSError) as exc:
-                raise RuntimeError(f"archive read failed: {exc}") from exc
+            self._extract_rev_into("HEAD", dest)
         return dest
 
 

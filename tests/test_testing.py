@@ -1,4 +1,5 @@
 import datetime
+import inspect
 import pathlib
 
 import pytest
@@ -129,10 +130,11 @@ def assert_bites_should_raise_when_check_lacks_teeth():
 
 
 _STABLE = (
-    "tracked_files", "read", "ast", "git_log", "git_grep",
-    "git_is_ancestor", "commit_identity", "is_shallow", "run",
-    "now", "tmp_tree", "plugin_classes",
+    "tracked_files", "read", "read_at", "ast", "git_log", "git_grep",
+    "git_is_ancestor", "commit_identity", "is_shallow", "run", "now",
+    "tmp_tree_at",
 )
+_PROVISIONAL = ("plugin_classes", "tmp_tree", "unparseable_paths")
 
 
 def fakeworkspace_should_expose_repo_root_when_configured():
@@ -163,10 +165,44 @@ def fakeworkspace_should_expose_the_stable_workspace_surface_when_constructed():
         if not callable(getattr(ws, name, None))
         or not hasattr(Workspace, name)
     ]
+    mismatched = [
+        name for name in _STABLE
+        if name not in missing
+        and list(inspect.signature(getattr(FakeWorkspace, name)).parameters)
+        != list(inspect.signature(getattr(Workspace, name)).parameters)
+    ]
 
     assert missing == []
+    assert mismatched == []
 
     assert hasattr(ws, "repo_root")
     assert ws.view == "worktree"
     assert ws.skipped_n == 0
     assert ws.unparseable_n == 0
+
+
+def fakeworkspace_should_expose_the_provisional_members_when_constructed():
+    ws = FakeWorkspace(files={})
+    missing = [name for name in _PROVISIONAL if not hasattr(ws, name)]
+
+    assert missing == []
+
+    assert hasattr(Workspace, "counter_view")
+
+
+def fakeworkspace_should_read_a_historical_blob_when_history_is_configured():
+    ws = FakeWorkspace(
+        files={"a.txt": "new\n"}, history={"HEAD": {"a.txt": "old\n"}},
+    )
+
+    actual = (ws.read("a.txt"), ws.read_at("HEAD", "a.txt"))
+
+    assert actual == ("new\n", "old\n")
+
+
+def fakeworkspace_should_materialize_a_historical_tree_when_tmp_tree_at_is_called():
+    ws = FakeWorkspace(files={}, history={"HEAD": {"a.txt": "old\n"}})
+
+    dest = pathlib.Path(ws.tmp_tree_at("HEAD"))
+
+    assert (dest / "a.txt").read_text() == "old\n"

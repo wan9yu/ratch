@@ -16,12 +16,12 @@ Catalog registration (plugin-registry) is stricter than the runtime:
 registered plugins declare an explicit min_surface >= 1, while the runner
 defaults a manifest-local check to 1.
 
-Workspace contract: stable members are tracked_files, read, ast, git_log,
-git_grep, git_is_ancestor, commit_identity, is_shallow, run, repo_root,
-now, view, skipped_n and unparseable_n; provisional members are
-plugin_classes, tmp_tree, counter_view and unparseable_paths (new members
-such as read_at are additive). fixture(kit) may receive None.
-ratch.testing provides FakeWorkspace, FakeClock, assert_bites and
+Workspace contract: stable members are tracked_files, read, read_at,
+ast, git_log, git_grep, git_is_ancestor, commit_identity, is_shallow, run,
+repo_root, now, view, skipped_n, unparseable_n and tmp_tree_at;
+provisional members are plugin_classes, tmp_tree, counter_view and
+unparseable_paths (new members are additive). fixture(kit) may receive
+None. ratch.testing provides FakeWorkspace, FakeClock, assert_bites and
 make_tmp_repo.
 
 SemVer: pre-1.0; can-newly-FAIL changes are minor-only; patches are
@@ -30,8 +30,10 @@ identity is (label, rule_id, path, anchor); line and message are
 display-only.
 
 Trust boundary: the manifest and plugins are arbitrary code and meta
-checks execute the checked view's manifest; do not run ratch on
-untrusted pull requests with secrets. manifest-purity is not a sandbox.
+checks execute the checked view's manifest; historical anchor manifests
+are executed in a fresh subprocess from the archived anchor tree. Do not
+run ratch on untrusted pull requests with secrets. manifest-purity is
+not a sandbox.
 
 Empty runs: no manifest or no enabled checks exits 0 by design and
 prints a stderr line; per-check empty surfaces remain VACUOUS or

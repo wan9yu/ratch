@@ -964,3 +964,4 @@ def tmp_tree_should_keep_a_symlink_inside_the_tree_when_view_is_head(tmp_path):
 
     assert (dest / "link.py").is_symlink()
     assert (dest / "link.py").read_text() == "X = 1\n"
+
