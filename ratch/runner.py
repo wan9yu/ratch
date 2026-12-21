@@ -25,7 +25,9 @@ import concurrent.futures
 import os
 from dataclasses import dataclass, field
 
-from ratch.result import Finding, Result, State, run_exit_code, verdict
+from ratch.result import (
+    Finding, Result, State, instance_labels, run_exit_code, verdict,
+)
 
 
 def derive_state(raw, examined_n, unparseable_n, tolerates_unparseable,
@@ -56,7 +58,16 @@ def _worker_count(jobs):
 
 
 @dataclass
+class Entry:
+    label: str
+    check_id: str
+    kind: str
+    result: Result
+
+
+@dataclass
 class RunReport:
+    """Ordered entries are authoritative; results is last-wins by id."""
     view: str
     results: dict
     exit_code: int
@@ -90,9 +101,19 @@ class Runner:
             if getattr(check, "kind", "gate") != "eye"
         ]
         exit_code = run_exit_code(gates)
+        labels = instance_labels([check.id for check in checks])
+        entries = [
+            Entry(
+                label=label,
+                check_id=check.id,
+                kind=getattr(check, "kind", "gate"),
+                result=result,
+            )
+            for label, (check, result) in zip(labels, pairs)
+        ]
         return RunReport(
             view=ws.view, results=results, exit_code=exit_code,
-            entries=[(check.id, result) for check, result in pairs],
+            entries=entries,
         )
 
     def _run_one(self, check, ws):

@@ -1,4 +1,5 @@
 """Behavior specs for the ratch command-line adapter."""
+import json
 import os
 
 import pytest
@@ -226,3 +227,122 @@ def main_should_run_a_minimal_plugin_when_the_manifest_declares_one(tmp_path, mo
 
     assert code == 0
     assert "minimal: PASS" in out
+
+
+def main_should_print_a_json_report_when_format_json_is_requested(tmp_path, monkeypatch, capsys):
+    repo = make_tmp_repo(tmp_path, {
+        "pkg/mod.py": "MARK = 'clean'\n",
+        "ratch_checks.py": _MANIFEST,
+    })
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check", "--format", "json"])
+    out = capsys.readouterr().out
+    report = json.loads(out)
+
+    assert code == 0
+    assert report["schema_version"] == 1
+    assert report["view"] == "worktree"
+    assert report["exit_code"] == 0
+    assert report["entries"][0]["check_id"] == "no-forbidden-literal"
+    assert report["entries"][0]["kind"] == "gate"
+    assert report["entries"][0]["label"] == "no-forbidden-literal"
+
+
+def main_should_run_only_the_selected_check_when_only_is_passed(tmp_path, monkeypatch, capsys):
+    manifest = (
+        "from ratch.checks.loc_cap import LocCap\n"
+        "from ratch.checks.forbidden_literal import NoForbiddenLiteral\n"
+        "CHECKS = [LocCap(), NoForbiddenLiteral(patterns=('ban[n]ed',))]\n"
+    )
+    repo = make_tmp_repo(tmp_path, {
+        "a.py": "x = 1\n",
+        "ratch_checks.py": manifest,
+    })
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check", "--only", "loc-cap"])
+    out = capsys.readouterr().out
+
+    assert code == 0
+    assert "loc-cap: PASS" in out
+    assert "no-forbidden-literal" not in out
+
+
+def main_should_exit_three_when_only_names_an_unknown_check(tmp_path, monkeypatch, capsys):
+    repo = make_tmp_repo(tmp_path, {
+        "a.py": "x = 1\n",
+        "ratch_checks.py": _MANIFEST,
+    })
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check", "--only", "no-such-check"])
+    captured = capsys.readouterr()
+
+    assert code == 3
+    assert "unknown check id" in captured.err
+    assert captured.out == ""
+
+
+def main_should_print_a_json_error_document_when_only_names_an_unknown_check(tmp_path, monkeypatch, capsys):
+    repo = make_tmp_repo(tmp_path, {
+        "a.py": "x = 1\n",
+        "ratch_checks.py": _MANIFEST,
+    })
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check", "--format", "json", "--only", "no-such-check"])
+    captured = capsys.readouterr()
+    report = json.loads(captured.out)
+
+    assert code == 3
+    assert report == {
+        "schema_version": 1,
+        "error": "unknown check id: no-such-check",
+    }
+    assert "unknown check id" in captured.err
+
+
+def main_should_print_a_json_error_document_when_the_manifest_fails(tmp_path, monkeypatch, capsys):
+    (tmp_path / "ratch_checks.py").write_text("raise RuntimeError('boom')\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check", "--format", "json"])
+    captured = capsys.readouterr()
+    report = json.loads(captured.out)
+
+    assert code == 3
+    assert report["schema_version"] == 1
+    assert "RuntimeError: boom" in report["error"]
+    assert "manifest load failed" in captured.err
+
+
+def main_should_emit_only_json_when_a_plugin_prints_during_a_json_run(tmp_path, monkeypatch, capsys):
+    manifest = (
+        "from ratch.result import Result, State\n"
+        "class Noisy:\n"
+        "    id = 'noisy'\n"
+        "    def check(self, ws):\n"
+        "        print('noise')\n"
+        "        return Result('noisy', State.PASS, examined_n=1)\n"
+        "    def plants(self, ws):\n"
+        "        return ()\n"
+        "    def fixture(self, kit):\n"
+        "        return None\n"
+        "CHECKS = [Noisy()]\n"
+    )
+    (tmp_path / "ratch_checks.py").write_text(manifest)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check", "--format", "json"])
+    out = capsys.readouterr().out
+    report = json.loads(out)
+
+    assert code == 0
+    assert report["entries"][0]["check_id"] == "noisy"

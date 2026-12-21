@@ -1,7 +1,10 @@
-"""Behavior specs for render_text."""
-from ratch.reporter import render_text
+"""Behavior specs for render_text and render_json."""
+import datetime
+import json
+
+from ratch.reporter import render_json, render_text, report_to_dict
 from ratch.result import Finding, MeasuredValue, MState, Result, State
-from ratch.runner import RunReport
+from ratch.runner import Entry, RunReport
 
 
 def render_text_should_include_a_fail_line_with_path_and_message_when_a_check_fails():
@@ -67,7 +70,12 @@ def render_text_should_number_duplicate_ids_when_two_instances_share_a_check_id(
         view="worktree",
         results={"loc-cap": ok},
         exit_code=1,
-        entries=[("loc-cap", fail), ("loc-cap", ok)],
+        entries=[
+            Entry(label="loc-cap#1", check_id="loc-cap", kind="gate",
+                  result=fail),
+            Entry(label="loc-cap#2", check_id="loc-cap", kind="gate",
+                  result=ok),
+        ],
     )
 
     rendered = render_text(report)
@@ -104,3 +112,76 @@ def render_text_should_print_counts_when_a_result_has_skips_and_unparseable_file
 
     assert "x: FAIL" in rendered
     assert "  skipped=1 unparseable=1" in rendered
+
+
+def render_json_should_match_the_schema_v1_snapshot_when_given_a_fixture_report():
+    measured = MeasuredValue(
+        value="42", state=MState.MEASURED, source="probe",
+        measured_at=datetime.date(2026, 1, 2),
+    )
+    finding = Finding(
+        rule_id="r", path="p.py", anchor="a", line=3, message="boom",
+    )
+    result = Result(
+        check_id="check", state=State.FAIL, examined_n=2,
+        findings=[finding], measured=measured, diagnostic="d",
+    )
+    report = RunReport(
+        view="worktree", results={"check": result}, exit_code=1,
+        entries=[
+            Entry(label="check", check_id="check", kind="gate",
+                  result=result),
+        ],
+    )
+    expected = {
+        "schema_version": 1,
+        "ratch_version": "0.0.0-test",
+        "view": "worktree",
+        "exit_code": 1,
+        "entries": [
+            {
+                "check_id": "check",
+                "label": "check",
+                "kind": "gate",
+                "state": "FAIL",
+                "examined_n": 2,
+                "skipped_n": 0,
+                "unparseable_n": 0,
+                "findings": [
+                    {
+                        "rule_id": "r", "path": "p.py", "anchor": "a",
+                        "line": 3, "count": 1, "message": "boom",
+                    }
+                ],
+                "measured": {
+                    "value": "42", "state": "MEASURED", "source": "probe",
+                    "measured_at": "2026-01-02", "threshold": None,
+                },
+                "diagnostic": "d",
+            }
+        ],
+    }
+
+    actual = json.loads(render_json(report, ratch_version="0.0.0-test"))
+
+    assert actual == expected
+
+
+def report_to_dict_should_stringify_a_non_json_measured_value_when_present():
+    measured = MeasuredValue(
+        value=object(), state=MState.MEASURED, source="probe",
+        measured_at=None,
+    )
+    result = Result(
+        check_id="x", state=State.PASS, examined_n=1, measured=measured,
+    )
+    report = RunReport(
+        view="worktree", results={"x": result}, exit_code=0,
+        entries=[
+            Entry(label="x", check_id="x", kind="gate", result=result),
+        ],
+    )
+
+    actual = report_to_dict(report, ratch_version="0.0.0-test")
+
+    assert isinstance(actual["entries"][0]["measured"]["value"], str)

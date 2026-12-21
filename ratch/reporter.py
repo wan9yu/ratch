@@ -1,28 +1,70 @@
-"""Human-readable rendering of a run report.
+"""Rendering of a run report (text and JSON schema v1).
 
 Decision: rendering is a pure function of the report. Rejected: checks
 that print for themselves. Because: one writer keeps the output format in
 a single place, and a report stays inspectable without a terminal.
+
+JSON schema v1 (report_to_dict / render_json):
+{
+  "schema_version": 1,
+  "ratch_version": "<installed ratch version>",
+  "view": "worktree" | "index",
+  "exit_code": <int>,
+  "entries": [
+    {
+      "check_id": "<check id>",
+      "label": "<id or id#n>",
+      "kind": "gate" | "eye" | "meta",
+      "state": "PASS" | "FAIL" | "VACUOUS" | "NOT_APPLICABLE" | "WARN" | "ERROR",
+      "examined_n": <int>,
+      "skipped_n": <int>,
+      "unparseable_n": <int>,
+      "findings": [
+        {"rule_id": "<id>", "path": "<locator>", "anchor": "<anchor>",
+         "line": <int|null>, "count": <int>, "message": "<text>"}
+      ],
+      "measured": null | {
+        "value": <jsonable>, "state": "MEASURED" | "ABSENT" | "PARTIAL" | "VACUOUS",
+        "source": "<source>", "measured_at": "<isoformat or text>",
+        "threshold": <jsonable>
+      },
+      "diagnostic": "<text>"
+    }
+  ]
+}
+`path` is a locator, not always a file path (for example <commit>,
+<allow>, or an owner id). An empty run (no manifest or no enabled checks)
+has entries [] and exit_code 0. Additive fields are allowed; breaking
+changes bump schema_version. JSON mode captures stdout in the main thread
+only: manifest-spawned threads that print after capture ends are out of
+contract (best effort).
 """
-from collections import Counter
+import json
 
-from ratch.result import State
+from ratch import distribution_version
+from ratch.result import State, instance_labels
+from ratch.runner import Entry
 
-__all__ = ["render_text"]
+SCHEMA_VERSION = 1
+
+__all__ = ["SCHEMA_VERSION", "render_json", "render_text", "report_to_dict"]
+
+
+def _report_entries(report):
+    entries = list(getattr(report, "entries", ()) or ())
+    if entries:
+        return entries
+    labels = instance_labels(report.results.keys())
+    return [
+        Entry(label=label, check_id=check_id, kind="gate", result=result)
+        for label, (check_id, result) in zip(labels, report.results.items())
+    ]
 
 
 def render_text(report):
-    entries = list(getattr(report, "entries", ()) or ())
-    if not entries:
-        entries = list(report.results.items())
-    totals = Counter(check_id for check_id, _ in entries)
-    seen = Counter()
     lines = []
-    for check_id, result in entries:
-        seen[check_id] += 1
-        label = check_id
-        if totals[check_id] > 1:
-            label = f"{check_id}#{seen[check_id]}"
+    for entry in _report_entries(report):
+        label, result = entry.label, entry.result
         line = f"{label}: {result.state.name}"
         if result.measured is not None:
             value = str(result.measured.value)
@@ -50,3 +92,74 @@ def render_text(report):
                     lines.append(f"  {finding.path}: {finding.message}")
     lines.append(f"exit_code {report.exit_code}")
     return "\n".join(lines) + "\n"
+
+
+def _jsonable(value):
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    isoformat = getattr(value, "isoformat", None)
+    if callable(isoformat):
+        try:
+            return isoformat()
+        except Exception:
+            pass
+    return str(value)
+
+
+def _finding_dict(finding):
+    return {
+        "rule_id": finding.rule_id,
+        "path": finding.path,
+        "anchor": finding.anchor,
+        "line": finding.line,
+        "count": finding.count,
+        "message": finding.message,
+    }
+
+
+def _measured_dict(measured):
+    if measured is None:
+        return None
+    return {
+        "value": _jsonable(measured.value),
+        "state": measured.state.name,
+        "source": measured.source,
+        "measured_at": _jsonable(measured.measured_at),
+        "threshold": _jsonable(measured.threshold),
+    }
+
+
+def report_to_dict(report, *, ratch_version=None, schema_version=SCHEMA_VERSION):
+    version = (
+        distribution_version() if ratch_version is None else ratch_version
+    )
+    return {
+        "schema_version": schema_version,
+        "ratch_version": version,
+        "view": report.view,
+        "exit_code": report.exit_code,
+        "entries": [
+            {
+                "check_id": entry.check_id,
+                "label": entry.label,
+                "kind": entry.kind,
+                "state": entry.result.state.name,
+                "examined_n": entry.result.examined_n,
+                "skipped_n": entry.result.skipped_n,
+                "unparseable_n": entry.result.unparseable_n,
+                "findings": [
+                    _finding_dict(finding)
+                    for finding in entry.result.findings
+                ],
+                "measured": _measured_dict(entry.result.measured),
+                "diagnostic": entry.result.diagnostic,
+            }
+            for entry in _report_entries(report)
+        ],
+    }
+
+
+def render_json(report, *, ratch_version=None):
+    return json.dumps(
+        report_to_dict(report, ratch_version=ratch_version), default=str,
+    ) + "\n"

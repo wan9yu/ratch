@@ -296,3 +296,40 @@ def verdict_should_pass_when_examined_meets_min_surface():
     actual = verdict(findings, examined_n, min_surface)
 
     assert actual is State.PASS
+
+
+def runner_should_carry_kind_and_labels_when_entries_are_built():
+    class Eye:
+        id = "eye"
+        kind = "eye"
+        def check(self, ws):
+            return Result("eye", State.PASS, examined_n=1)
+    class Gate:
+        id = "gate"
+        kind = "gate"
+        def check(self, ws):
+            return Result("gate", State.PASS, examined_n=1)
+    ws = FakeWorkspace(files={})
+
+    report = Runner(use_nice=False).run([Gate(), Eye()], ws)
+    actual = [(e.label, e.check_id, e.kind) for e in report.entries]
+
+    assert actual == [
+        ("gate", "gate", "gate"),
+        ("eye", "eye", "eye"),
+    ]
+
+
+def runner_should_number_duplicate_labels_when_two_checks_share_an_id():
+    class Dup:
+        id = "dup"
+        def __init__(self, value):
+            self.value = value
+        def check(self, ws):
+            return Result("dup", State.PASS, examined_n=self.value)
+    ws = FakeWorkspace(files={})
+
+    report = Runner(use_nice=False).run([Dup(1), Dup(2)], ws)
+
+    assert [e.label for e in report.entries] == ["dup#1", "dup#2"]
+    assert report.results["dup"].examined_n == 2
