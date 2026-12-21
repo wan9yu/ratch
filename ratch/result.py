@@ -6,6 +6,7 @@ module re-invents the ranking.
 """
 
 import enum
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
@@ -62,6 +63,30 @@ class Result:
     findings: list[Finding] = field(default_factory=list)
     measured: MeasuredValue | None = None
     diagnostic: str = ""
+
+
+def verdict(findings, examined_n, min_surface, *, not_applicable=False):
+    """Authoring helper: FAIL, VACUOUS/NOT_APPLICABLE, or PASS."""
+    if findings:
+        return State.FAIL
+    if examined_n < min_surface:
+        return State.NOT_APPLICABLE if not_applicable else State.VACUOUS
+    return State.PASS
+
+
+def instance_labels(ids):
+    """Return display labels for check ids, numbering duplicates id#n."""
+    ids = list(ids)
+    totals = Counter(ids)
+    seen = Counter()
+    labels = []
+    for check_id in ids:
+        seen[check_id] += 1
+        labels.append(
+            f"{check_id}#{seen[check_id]}"
+            if totals[check_id] > 1 else check_id
+        )
+    return labels
 
 
 def run_exit_code(results: Iterable[Result]) -> int:

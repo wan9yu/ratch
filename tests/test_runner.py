@@ -1,7 +1,7 @@
 """Behavior specs for RunReport, derive_state, and Runner."""
 from unittest import mock
 
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, Result, State, verdict
 from ratch.runner import Runner, _worker_count, derive_state
 from ratch.testing import FakeWorkspace, make_tmp_repo
 from ratch.workspace import Workspace
@@ -256,3 +256,43 @@ def runner_should_fail_a_minimal_check_when_a_selected_file_is_unparseable():
     report = Runner(use_nice=False).run([_MinimalCheck()], ws)
 
     assert report.results["minimal"].state is State.FAIL
+
+
+def verdict_should_fail_when_findings_are_present_even_below_min_surface():
+    finding = Finding(rule_id="r", path="p", anchor="a")
+    examined_n = 0
+    min_surface = 5
+
+    actual = verdict([finding], examined_n, min_surface)
+
+    assert actual is State.FAIL
+
+
+def verdict_should_be_vacuous_when_below_min_surface_without_findings():
+    findings = []
+    examined_n = 0
+    min_surface = 1
+
+    actual = verdict(findings, examined_n, min_surface)
+
+    assert actual is State.VACUOUS
+
+
+def verdict_should_be_not_applicable_when_not_applicable_is_true_below_min_surface():
+    findings = []
+    examined_n = 0
+    min_surface = 1
+
+    actual = verdict(findings, examined_n, min_surface, not_applicable=True)
+
+    assert actual is State.NOT_APPLICABLE
+
+
+def verdict_should_pass_when_examined_meets_min_surface():
+    findings = []
+    examined_n = 2
+    min_surface = 1
+
+    actual = verdict(findings, examined_n, min_surface)
+
+    assert actual is State.PASS

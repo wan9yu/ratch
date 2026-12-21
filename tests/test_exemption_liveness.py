@@ -289,3 +289,34 @@ def exemption_liveness_should_error_when_an_exemption_entry_has_non_string_items
 
     assert result.state is State.ERROR
     assert "malformed exemption entry" in result.diagnostic
+
+
+def exemption_liveness_should_accept_a_trailing_reserved_item_when_the_entry_is_live():
+    manifest = (
+        "class HookCheck:\n"
+        "    id = 'hook-check'\n"
+        "    def exemptions(self):\n"
+        "        return [('exclude_paths', 'docs/**', '2099-01-01')]\n"
+        "CHECKS = [HookCheck()]\n"
+    )
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": manifest,
+        "docs/a.md": "x\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1
+
+
+def exemption_liveness_should_error_when_an_exemption_entry_is_a_string():
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": _manifest_hook("return ['ab']"),
+        "README.md": "x\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.ERROR
+    assert "malformed exemption entry" in result.diagnostic

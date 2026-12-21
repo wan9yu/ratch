@@ -54,11 +54,7 @@ class NoAiSignatures:
     """
 
     id = "no-ai-signatures"
-    tier = "A"
     kind = "gate"
-    scope = "global"
-    proven_in = ()
-    confidence = "breadth"
     tolerates_unparseable = False
 
     def __init__(self, patterns=(

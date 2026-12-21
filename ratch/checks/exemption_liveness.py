@@ -1,11 +1,10 @@
 """Exemption-liveness meta-check."""
-from collections import Counter
 from collections.abc import Iterable
 
 from ratch.check import Plant
 from ratch.checks import match_globs
 from ratch.registry import load_manifest_source
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, Result, State, instance_labels
 from ratch.testing import FakeWorkspace
 
 _MANIFEST = "ratch_checks.py"
@@ -59,11 +58,7 @@ class ExemptionLiveness:
     """
 
     id = "exemption-liveness"
-    tier = "A"
     kind = "meta"
-    scope = "ratch"
-    proven_in = ()
-    confidence = "inferred"
     tolerates_unparseable = False
 
     def __init__(self, min_surface=1):
@@ -106,16 +101,10 @@ class ExemptionLiveness:
             )
         checks = list(checks)
         ids = [getattr(check, "id", repr(check)) for check in checks]
-        totals = Counter(ids)
-        seen = Counter()
+        owners = instance_labels(ids)
         findings = []
         examined_n = 0
-        for check, check_id in zip(checks, ids):
-            seen[check_id] += 1
-            owner = (
-                f"{check_id}#{seen[check_id]}"
-                if totals[check_id] > 1 else check_id
-            )
+        for check, check_id, owner in zip(checks, ids, owners):
             hook = getattr(check, "exemptions", None)
             if not callable(hook):
                 continue
@@ -133,8 +122,16 @@ class ExemptionLiveness:
                     ),
                 )
             for entry in entries:
+                if isinstance(entry, (str, bytes)):
+                    return Result(
+                        self.id, State.ERROR, examined_n=0,
+                        skipped_n=ws.skipped_n, findings=[],
+                        diagnostic=(
+                            f"{owner}: malformed exemption entry: {entry!r}"
+                        ),
+                    )
                 try:
-                    kind, glob = entry
+                    kind, glob, *_ = entry
                 except (TypeError, ValueError):
                     return Result(
                         self.id, State.ERROR, examined_n=0,

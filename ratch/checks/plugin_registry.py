@@ -4,7 +4,7 @@ from __future__ import annotations
 import inspect
 
 from ratch.check import Plant
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace, assert_bites
 
 _HEADINGS = ("Rule:", "Why:", "Proven in:", "Not this:")
@@ -66,12 +66,7 @@ def _ban_check(owner, ws):
             findings.append(
                 Finding(owner.id, path, "BAN", message="banned token")
             )
-    if findings:
-        state = State.FAIL
-    elif examined_n < getattr(owner, "min_surface", 1):
-        state = State.VACUOUS
-    else:
-        state = State.PASS
+    state = verdict(findings, examined_n, getattr(owner, "min_surface", 1))
     return Result(owner.id, state, examined_n=examined_n, findings=findings)
 
 
@@ -101,11 +96,7 @@ class _CleanTooth:
     """
 
     id = "clean-tooth"
-    tier = "A"
     kind = "gate"
-    scope = "global"
-    proven_in = ()
-    confidence = "breadth"
     tolerates_unparseable = False
     min_surface = 1
 
@@ -131,11 +122,7 @@ class _MissingWhy:
     """
 
     id = "missing-why"
-    tier = "A"
     kind = "gate"
-    scope = "global"
-    proven_in = ()
-    confidence = "breadth"
     tolerates_unparseable = False
     min_surface = 1
 
@@ -163,11 +150,7 @@ class _NoMinSurface:
     """
 
     id = "no-min-surface"
-    tier = "A"
     kind = "gate"
-    scope = "global"
-    proven_in = ()
-    confidence = "breadth"
     tolerates_unparseable = False
 
     def check(self, ws):
@@ -194,11 +177,7 @@ class _Toothless:
     """
 
     id = "toothless"
-    tier = "A"
     kind = "gate"
-    scope = "global"
-    proven_in = ()
-    confidence = "breadth"
     tolerates_unparseable = False
     min_surface = 1
 
@@ -223,11 +202,7 @@ class _NoFixture:
     """
 
     id = "no-fixture"
-    tier = "A"
     kind = "gate"
-    scope = "global"
-    proven_in = ()
-    confidence = "breadth"
     tolerates_unparseable = False
     min_surface = 1
 
@@ -252,11 +227,7 @@ class _BrokenBite:
     """
 
     id = "broken-bite"
-    tier = "A"
     kind = "gate"
-    scope = "global"
-    proven_in = ()
-    confidence = "breadth"
     tolerates_unparseable = False
     min_surface = 1
 
@@ -295,11 +266,7 @@ class PluginRegistry:
     """
 
     id = "plugin-registry"
-    tier = "A"
     kind = "meta"
-    scope = "ratch"
-    proven_in = ()
-    confidence = "breadth"
     tolerates_unparseable = False
 
     def __init__(self, min_surface=1):

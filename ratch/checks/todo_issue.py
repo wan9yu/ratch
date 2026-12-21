@@ -42,11 +42,7 @@ class TodoHasIssueRef:
     """
 
     id = "todo-has-issue-ref"
-    tier = "A"
     kind = "gate"
-    scope = "global"
-    proven_in = ()
-    confidence = "inferred"
     tolerates_unparseable = False
 
     def __init__(self, min_surface=1, paths=None, exclude_paths=()):

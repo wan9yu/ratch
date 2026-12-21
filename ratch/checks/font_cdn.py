@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from ratch.check import Plant
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, Result, verdict
 from ratch.testing import FakeWorkspace
 
 _CDNS = (
@@ -33,11 +33,7 @@ class NoExternalFontCdn:
     """
 
     id = "no-external-font-cdn"
-    tier = "A"
     kind = "gate"
-    scope = "global"
-    proven_in = ()
-    confidence = "inferred"
     tolerates_unparseable = False
 
     def __init__(self, min_surface=1):
@@ -46,11 +42,9 @@ class NoExternalFontCdn:
         self.min_surface = min_surface
 
     def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.NOT_APPLICABLE
-        return State.PASS
+        return verdict(
+            findings, examined_n, self.min_surface, not_applicable=True,
+        )
 
     def check(self, ws):
         findings = []

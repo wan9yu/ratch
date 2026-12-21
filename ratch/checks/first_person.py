@@ -59,11 +59,7 @@ class NoFirstPerson:
     """
 
     id = "no-first-person"
-    tier = "A"
     kind = "gate"
-    scope = "global"
-    proven_in = ()
-    confidence = "breadth"
     tolerates_unparseable = False
 
     def __init__(self, polarity="forbid-all", tokens_en=("I", "we", "our", "us"),

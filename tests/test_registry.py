@@ -125,3 +125,15 @@ def the_package_docstring_should_state_the_single_source_of_truth_decision_when_
 
     assert "SSOT" in doc
     assert "copied fact rots" in doc
+
+
+def shipped_checks_should_not_declare_the_removed_metadata_when_discovered():
+    removed = ("tier", "scope", "confidence", "proven_in")
+    catalog = discover()
+
+    actual = {
+        name: [attr for attr in removed if hasattr(cls, attr)]
+        for name, cls in catalog.items()
+    }
+
+    assert all(not found for found in actual.values())

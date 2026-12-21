@@ -210,11 +210,7 @@ class CommitHeatmap:
     """
 
     id = "commit-heatmap"
-    tier = "A"
     kind = "eye"
-    scope = "global"
-    proven_in = ()
-    confidence = "depth-once"
     tolerates_unparseable = False
 
     def __init__(self, min_surface=1, max_dirs=_MAX_DIRS, max_files=_MAX_FILES):

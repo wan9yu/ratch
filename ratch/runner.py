@@ -25,7 +25,7 @@ import concurrent.futures
 import os
 from dataclasses import dataclass, field
 
-from ratch.result import Finding, Result, State, run_exit_code
+from ratch.result import Finding, Result, State, run_exit_code, verdict
 
 
 def derive_state(raw, examined_n, unparseable_n, tolerates_unparseable,
@@ -37,11 +37,7 @@ def derive_state(raw, examined_n, unparseable_n, tolerates_unparseable,
         return State.NOT_APPLICABLE
     if unparseable_n > 0 and not tolerates_unparseable:
         return State.FAIL
-    if findings:
-        return State.FAIL
-    if examined_n < min_surface:
-        return State.VACUOUS
-    return State.PASS
+    return verdict(findings, examined_n, min_surface)
 
 
 def _worker_count(jobs):

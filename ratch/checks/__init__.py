@@ -4,6 +4,16 @@ import re
 
 from ratch.result import MeasuredValue, MState
 
+__all__ = [
+    "match_globs",
+    "in_scope",
+    "in_test_scope",
+    "compile_pin",
+    "fence_spans",
+    "anchor_error",
+    "anchor_measure",
+]
+
 _HEX40 = re.compile(r"[0-9a-fA-F]{40}")
 
 

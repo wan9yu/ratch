@@ -74,11 +74,7 @@ class ManifestPurity:
     """
 
     id = "manifest-purity"
-    tier = "A"
     kind = "gate"
-    scope = "global"
-    proven_in = ()
-    confidence = "inferred"
     tolerates_unparseable = False
 
     def __init__(self, min_surface=1):

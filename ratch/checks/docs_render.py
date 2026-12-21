@@ -37,11 +37,7 @@ class DocsEqualFreshRender:
     """
 
     id = "docs-equal-fresh-render"
-    tier = "A"
     kind = "meta"
-    scope = "ratch"
-    proven_in = ()
-    confidence = "inferred"
     tolerates_unparseable = False
 
     def __init__(self, min_surface=1):

@@ -1,9 +1,41 @@
 """The Check contract: the shape every rule instance must present.
 
 A check is configured by instantiation — constructor arguments on the
-instance, never a config file. The runtime-checkable Protocol lets the
-runner accept any object that exposes this shape, keeping rules and the
-engine decoupled.
+instance, never a config file. The runtime-checkable Protocol requires
+only id, check(ws), plants(ws) and fixture(kit); the runner accepts any
+object exposing that shape.
+
+Optional members are read with strict defaults via getattr:
+- kind: "gate" (eyes do not affect the exit code; meta checks are gates)
+- min_surface: 1
+- tolerates_unparseable: False
+- exemptions(): iterable of (kind, glob, *reserved) pairs consumed by
+  exemption-liveness; trailing items are reserved for future fields such
+  as TTL and ignored today.
+Catalog registration (plugin-registry) is stricter than the runtime:
+registered plugins declare an explicit min_surface >= 1, while the runner
+defaults a manifest-local check to 1.
+
+Workspace contract: stable members are tracked_files, read, ast, git_log,
+git_grep, git_is_ancestor, commit_identity, is_shallow, run, repo_root,
+now, view, skipped_n and unparseable_n; provisional members are
+plugin_classes, tmp_tree, counter_view and unparseable_paths (new members
+such as read_at are additive). fixture(kit) may receive None.
+ratch.testing provides FakeWorkspace, FakeClock, assert_bites and
+make_tmp_repo.
+
+SemVer: pre-1.0; can-newly-FAIL changes are minor-only; patches are
+can-newly-PASS or additive only; one-minor deprecation window. Finding
+identity is (label, rule_id, path, anchor); line and message are
+display-only.
+
+Trust boundary: the manifest and plugins are arbitrary code and meta
+checks execute the checked view's manifest; do not run ratch on
+untrusted pull requests with secrets. manifest-purity is not a sandbox.
+
+Empty runs: no manifest or no enabled checks exits 0 by design and
+prints a stderr line; per-check empty surfaces remain VACUOUS or
+NOT_APPLICABLE.
 """
 
 from __future__ import annotations
@@ -32,12 +64,6 @@ class Plant:
 @runtime_checkable
 class Check(Protocol):
     id: str
-    tier: str
-    kind: str
-    scope: str
-    proven_in: tuple[str, ...]
-    confidence: str
-    tolerates_unparseable: bool
 
     def check(self, ws) -> Result: ...
 

@@ -67,11 +67,7 @@ class NoCircularImport:
     """
 
     id = "no-circular-import"
-    tier = "A"
     kind = "gate"
-    scope = "global"
-    proven_in = ()
-    confidence = "portable-with-config"
     tolerates_unparseable = False
     min_surface = 1
 

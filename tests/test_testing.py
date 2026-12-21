@@ -1,4 +1,5 @@
 import datetime
+import pathlib
 
 import pytest
 
@@ -6,6 +7,7 @@ from ratch.check import Plant
 from ratch.checks import fence_spans, in_scope, in_test_scope
 from ratch.result import Result, State
 from ratch.testing import FakeClock, FakeWorkspace, assert_bites
+from ratch.workspace import Workspace
 
 
 def fakeclock_should_return_its_fixed_date_when_asked():
@@ -124,3 +126,47 @@ def assert_bites_should_raise_when_check_lacks_teeth():
         assert_bites(toothless, kit=None)
 
     assert "toothless: plant 'boom' did not FAIL" in str(raised.value)
+
+
+_STABLE = (
+    "tracked_files", "read", "ast", "git_log", "git_grep",
+    "git_is_ancestor", "commit_identity", "is_shallow", "run",
+    "now", "tmp_tree", "plugin_classes",
+)
+
+
+def fakeworkspace_should_expose_repo_root_when_configured():
+    default = FakeWorkspace(files={})
+    configured = FakeWorkspace(files={}, repo_root=pathlib.Path("/tmp/repo"))
+
+    actual = (default.repo_root, configured.repo_root)
+
+    assert actual == (None, pathlib.Path("/tmp/repo"))
+
+
+def fakeworkspace_should_answer_git_is_ancestor_when_configured():
+    default = FakeWorkspace(files={})
+    configured = FakeWorkspace(files={}, is_ancestor=False)
+
+    actual = (
+        default.git_is_ancestor("abc"),
+        configured.git_is_ancestor("abc"),
+    )
+
+    assert actual == (True, False)
+
+
+def fakeworkspace_should_expose_the_stable_workspace_surface_when_constructed():
+    ws = FakeWorkspace(files={})
+    missing = [
+        name for name in _STABLE
+        if not callable(getattr(ws, name, None))
+        or not hasattr(Workspace, name)
+    ]
+
+    assert missing == []
+
+    assert hasattr(ws, "repo_root")
+    assert ws.view == "worktree"
+    assert ws.skipped_n == 0
+    assert ws.unparseable_n == 0

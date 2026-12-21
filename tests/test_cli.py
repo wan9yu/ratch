@@ -200,3 +200,29 @@ def main_should_print_the_version_and_exit_zero_when_version_is_requested(capsys
     assert raised.value.code == 0
     assert out.startswith("ratch ")
     assert len(out.strip().split()) == 2
+
+
+_MINIMAL_MANIFEST = (
+    "from ratch.result import Result, State\n"
+    "class Minimal:\n"
+    "    id = 'minimal'\n"
+    "    def check(self, ws):\n"
+    "        return Result('minimal', State.PASS, examined_n=1)\n"
+    "    def plants(self, ws):\n"
+    "        return ()\n"
+    "    def fixture(self, kit):\n"
+    "        return None\n"
+    "CHECKS = [Minimal()]\n"
+)
+
+
+def main_should_run_a_minimal_plugin_when_the_manifest_declares_one(tmp_path, monkeypatch, capsys):
+    (tmp_path / "ratch_checks.py").write_text(_MINIMAL_MANIFEST)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check"])
+    out = capsys.readouterr().out
+
+    assert code == 0
+    assert "minimal: PASS" in out

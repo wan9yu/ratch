@@ -30,7 +30,7 @@ class FakeWorkspace:
 
     def __init__(self, files, view="worktree", run_table=None, git_log_text="",
                  identity=None, today=None, plugin_classes=None,
-                 shallow=False):
+                 shallow=False, is_ancestor=True, repo_root=None):
         self.files = dict(files)
         self.view = view
         self.shallow = shallow
@@ -42,6 +42,8 @@ class FakeWorkspace:
         self.unparseable_n = 0
         self._unparseable_paths = set()
         self._plugin_classes = dict(plugin_classes or {})
+        self._is_ancestor = is_ancestor
+        self.repo_root = repo_root
 
     def tracked_files(self, glob=None):
         paths = sorted(self.files)
@@ -77,7 +79,7 @@ class FakeWorkspace:
         return self.git_log_text
 
     def git_is_ancestor(self, rev):
-        return True
+        return self._is_ancestor
 
     def is_shallow(self):
         return self.shallow
