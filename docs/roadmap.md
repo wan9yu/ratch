@@ -58,7 +58,13 @@ baseline file.
   ratchet needs a legitimate escape valve, and a committed waiver list
   would be a baseline file under another name. Read a commit trailer from
   the `anchor..HEAD` log so git stays the only store; net growth without a
-  waiver fails.
+  waiver fails. Pin the trailer grammar now:
+  `Ratch-Exemption-Growth: <check_id> <kind> <glob>`; the ratchet subtracts
+  only waived `(check_id, kind, glob)` tuples from the delta. Anyone with
+  commit access may waive (the commit log is the audit trail), and
+  first adoption establishes the anchor without requiring a waiver.
+- Ratch itself is the first growth-ratchet adopter: first-adoption anchor
+  on the 0.2.1 tag, dogfooding the check against its own manifest.
 - Follow-on mechanisms unlocked by the same seam: baseline-bump
   provenance and gate-removal waivers.
 
@@ -67,7 +73,9 @@ baseline file.
 - Exemption TTL: entries may carry an expiry date or ticket; expired
   entries fail.
 - Counterfactual self-test / teeth decay: prove plants and fixtures still
-  bite on the current tree, not only at birth.
+  bite on the current tree, not only at birth. Until this lands, ratch's
+  own teeth are re-proved at registration by plugin-registry only; the
+  roadmap states that honestly rather than implying current proof.
 - Inclusion-scope liveness (`paths=`, `files=`) as an opt-in extension
   (weaker than exclusions because an empty selector is already VACUOUS).
 - External tools on top of the JSON report: new-code/diff comparison and
@@ -100,6 +108,18 @@ baseline file.
 - Stale-budget helper fold and opportunistic `_state` migration.
 - Inclusion-scope liveness, exemption TTL, counterfactual self-test/teeth
   decay, new-code/diff mode in core, collected-vs-executed tool in core.
+
+## Discipline (躾)
+
+Discipline is mechanical, not a pep talk: small gate-green commits, dead
+metadata removed, contract in tested code rather than prose, an explicit
+refusal list, honest states over green wallpaper, and self-hosting
+(`catalog_n` stays 27). Adopters learn habits through gates: waivers are
+explicit commit trailers, exemption growth fails net growth, TTL expires
+old passes, teeth decay re-proves plants on today's tree. Enforcement
+teeth are part of the plan: metadata removal leaves a test asserting the
+four metadata attributes are absent from shipped checks; 0.2.1 makes
+ratch its own first growth-ratchet adopter.
 
 ## Principles in one breath
 
