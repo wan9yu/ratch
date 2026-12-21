@@ -8,6 +8,7 @@ import inspect
 import os
 import sys
 
+from ratch import distribution_version
 from ratch.registry import discover, load_manifest, resolve_root
 from ratch.reporter import render_text
 from ratch.runner import Runner
@@ -24,6 +25,10 @@ class _Parser(argparse.ArgumentParser):
 
 def build_parser():
     parser = _Parser(prog="ratch")
+    parser.add_argument(
+        "--version", action="version",
+        version=f"ratch {distribution_version()}",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
     check = sub.add_parser("check")
     check.add_argument("--staged", action="store_true")

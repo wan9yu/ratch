@@ -189,3 +189,14 @@ def main_should_exit_three_when_an_unknown_flag_is_passed(capsys):
 
     assert raised.value.code == 3
     assert "usage:" in err
+
+
+def main_should_print_the_version_and_exit_zero_when_version_is_requested(capsys):
+    with pytest.raises(SystemExit) as raised:
+        main(["--version"])
+
+    out = capsys.readouterr().out
+
+    assert raised.value.code == 0
+    assert out.startswith("ratch ")
+    assert len(out.strip().split()) == 2

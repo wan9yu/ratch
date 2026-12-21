@@ -2,7 +2,7 @@
 import io
 import re
 import shlex
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 
 from ratch.check import Plant
 from ratch.checks import fence_spans, match_globs
@@ -178,9 +178,12 @@ class DocCliExamplesValid:
                     continue
                 examined_n += 1
                 try:
-                    with redirect_stderr(io.StringIO()):
+                    with redirect_stdout(io.StringIO()), \
+                            redirect_stderr(io.StringIO()):
                         parser.parse_args(argv)
-                except SystemExit:
+                except SystemExit as exc:
+                    if exc.code in (0, None):
+                        continue
                     findings.append(
                         Finding(self.id, path, rest,
                                 message=f"unknown ratch argv: {rest}")

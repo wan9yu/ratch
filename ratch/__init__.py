@@ -16,6 +16,17 @@ from ratch.result import (
     run_exit_code,
 )
 
+
+def distribution_version():
+    """Return the installed ratch version, or "unknown"."""
+    try:
+        import importlib.metadata
+
+        return importlib.metadata.version("ratch")
+    except Exception:
+        return "unknown"
+
+
 __all__ = [
     "EXIT",
     "PRECEDENCE",
@@ -24,5 +35,6 @@ __all__ = [
     "MState",
     "Result",
     "State",
+    "distribution_version",
     "run_exit_code",
 ]

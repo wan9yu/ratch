@@ -201,3 +201,14 @@ def doc_cli_examples_valid_should_parse_a_tilde_shell_fence_when_used():
     result = DocCliExamplesValid(inline=False).check(ws)
 
     assert [f.anchor for f in result.findings] == ["frobnicate"]
+
+
+def doc_cli_examples_valid_should_pass_when_an_example_exits_zero_for_help_and_version():
+    ws = FakeWorkspace(files={
+        "README.md": "`ratch --version` and `ratch check --help`\n",
+    })
+
+    result = DocCliExamplesValid().check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 2
