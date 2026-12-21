@@ -19,11 +19,13 @@ pip install ratch
 ```bash
 python -m ratch check
 python -m ratch check --compact
+python -m ratch check --format json
+python -m ratch --version
 python -m ratch list
 python -m ratch describe no-forbidden-literal
 ```
 
-闸失败则非零退出；空 `patterns=` / `needles=` 为 VACUOUS（退出 2），逼你配针。眼睛只打印，不改退出码。`ratch list` 标 enabled / catalog / meta。
+闸失败则非零退出；空 `patterns=` / `needles=` 为 VACUOUS（退出 2），逼你配针。眼睛只打印，不改退出码。`ratch check --format json` 输出一份版本化 JSON 报告；`--only ID` 只跑指定检查；`ratch --version` 打印已安装版本。`ratch list` 标 enabled / catalog / meta。Check 契约、Workspace 接口、SemVer 策略、信任边界与空 run 行为写在 `ratch/check.py`；方向见 `docs/roadmap.md`，0.2.0 计划见 `docs/0.2.0-plan.md`。
 
 pytest 里跑同一份 manifest：把 `--ratch` 加进 `addopts`；插件从 pytest
 rootdir 向上找到仓库根再解析 `ratch_checks.py`。`--ratch` 没有 manifest

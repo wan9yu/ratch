@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.2.0
+
+### Contract
+
+- Minimal Check Protocol: required `id`, `check(ws)`, `plants(ws)` and
+  `fixture(kit)`; `kind` (default `"gate"`), `min_surface` (default 1) and
+  `tolerates_unparseable` (default False) are read with `getattr` strict
+  defaults.
+- Removed the zero-reader metadata attributes (`tier`, `scope`,
+  `confidence`, `proven_in`) from the Protocol and shipped checks;
+  external plugins may keep them harmlessly. Catalog registration still
+  requires an explicit `min_surface >= 1`.
+- Added `verdict()` and `instance_labels()` to `ratch.result`; `verdict()`
+  is the documented authoring helper (used by the example, plugin-registry
+  and font-cdn). `exemption_liveness` accepts `(kind, glob, *reserved)`
+  entries.
+- Documented the Workspace stable/provisional surface, `ratch.testing`
+  API, `fixture(None)`, SemVer policy, trust boundary and empty-run
+  behavior in `ratch/check.py`; added a metadata-removal enforcement test.
+- `FakeWorkspace` gains `repo_root=None` and a configurable
+  `git_is_ancestor` answer; added a stable Workspace surface parity test.
+
+### Added
+
+- `ratch check` gains `--format {text,json}` with JSON schema v1
+  (`schema_version`, `ratch_version`, `view`, `exit_code`, `entries`;
+  entries carry `check_id`, `label`, `kind`, `state`, counts, findings
+  with `path` as locator, measured and diagnostic). `--only ID` is
+  repeatable; unknown ids exit 3; JSON mode always writes one JSON
+  document (report or error object) plus a stderr line.
+- `ratch --version` (via `ratch.distribution_version()`); doc-cli treats
+  exit 0 from `--help`/`--version` as success and captures stdout/stderr.
+- `examples/json_consumer.py` reference consumer and a fixture snapshot
+  test; `examples/custom_check.py` is now the executable contract showcase
+  using `verdict()` and `exemptions()`.
+- CI matrix Python 3.12/3.13/3.14 on Linux.
+
+### Fixed
+
+- `RunReport.entries` carries `Entry(label, check_id, kind, result)` so
+  consumers can reproduce `exit_code` and duplicate labels; `results`
+  remains last-wins by id.
+- `exemption_liveness` shares `instance_labels` and treats string entries
+  as malformed.
+
 ## 0.1.16
 
 ### Fixed

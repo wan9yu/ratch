@@ -16,9 +16,14 @@ repository root (see `examples/ratch_checks.py`). Without that file,
 nothing runs. Run `python -m ratch check`. Gates that fail exit
 non-zero; a gate with empty needles is VACUOUS (exit 2) until you pass
 `patterns=` / `needles=`. Eyes print and never change the exit code.
-`ratch check --compact` shortens the heatmap. `ratch list` labels
+`ratch check --compact` shortens the heatmap. `ratch check --format json`
+prints one versioned JSON report; `--only ID` runs selected checks;
+`ratch --version` prints the installed version. `ratch list` labels
 enabled, catalog, or meta; `ratch describe no-forbidden-literal` prints
-the docstring. They do not run checks.
+the docstring. They do not run checks. The Check contract, Workspace
+surface, SemVer policy, trust boundary and empty-run behavior are
+documented in `ratch/check.py`; see `docs/roadmap.md` for the direction
+and `docs/0.2.0-plan.md` for the 0.2.0 plan.
 
 To run the same manifest from pytest, add `--ratch` to `addopts`; the
 plugin resolves `ratch_checks.py` from the pytest rootdir and walks up
