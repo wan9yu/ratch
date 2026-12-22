@@ -1,6 +1,6 @@
 """The ratch repo dogfoods every tooth it ships.
 
-load_manifest read at this repo's own root must return the twenty-four ids in
+load_manifest read at this repo's own root must return the twenty-five ids in
 ratch_checks.py CHECKS, not the empty default a fresh repo falls back to.
 no-external-font-cdn, confined-import and value-parity are shipped as entry
 points only.
@@ -12,7 +12,7 @@ from ratch.registry import load_manifest
 ROOT = importlib.import_module("tests.repo_root").ROOT
 
 
-def load_manifest_should_return_all_twenty_four_teeth_when_read_from_the_ratch_repo_root():
+def load_manifest_should_return_all_twenty_five_teeth_when_read_from_the_ratch_repo_root():
     checks = load_manifest(ROOT)
 
     ids = {check.id for check in checks}
@@ -25,6 +25,7 @@ def load_manifest_should_return_all_twenty_four_teeth_when_read_from_the_ratch_r
         "plugin-registry",
         "manifest-purity",
         "exemption-liveness",
+        "exemption-growth",
         "no-conflict-markers",
         "no-vacuous-assert",
         "bdd-test-conventions",

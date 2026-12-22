@@ -71,6 +71,9 @@ NoAutocloseKeywords = importlib.import_module(
 ExemptionLiveness = importlib.import_module(
     "ratch.checks.exemption_liveness"
 ).ExemptionLiveness
+ExemptionGrowth = importlib.import_module(
+    "ratch.checks.exemption_growth"
+).ExemptionGrowth
 
 # Entry points not in this manifest: no-external-font-cdn (NOT_APPLICABLE
 # with no web files), confined-import (VACUOUS with no names), and
@@ -83,6 +86,7 @@ CHECKS = [
     PluginRegistry(),
     ManifestPurity(),
     ExemptionLiveness(),
+    ExemptionGrowth(anchor="v0.2.1"),
     NoConflictMarkers(),
     NoVacuousAssert(),
     BddTestConventions(),
