@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.2.1
+
+### Added
+
+- Historical read contract: `Workspace.read_at(rev, path)` and
+  `Workspace.tmp_tree_at(rev)`; `FakeWorkspace` accepts `history` and
+  mirrors both. Documented in `ratch/check.py` as additive Workspace
+  members.
+- New meta check `exemption-growth`: compares the normalized multiset of
+  `(check_id, kind, glob)` exemptions from the current view manifest with
+  the anchor manifest (default `anchor="HEAD"`; pinned SHA/tag/merge-base
+  supported; `anchor=None` VACUOUS; absent manifest VACUOUS; shallow
+  repo, missing/non-ancestor anchor, manifest failures and malformed
+  waiver trailers ERROR). Unwaived net growth FAILs; commit trailers
+  `Ratch-Exemption-Growth: <check_id> <kind> <glob>` waive one occurrence
+  each (anyone with commit access may waive; first adoption pins the
+  anchor at the adoption commit/tag and needs no waiver). Anchor
+  manifests execute in a fresh subprocess from the archived anchor tree;
+  current manifests load via `load_manifest_source`. Entry point and
+  README bullet added (`catalog_n` 28); ratch adopts it with
+  `anchor="v0.2.1"` (enabled 25).
+- `ratch.exemptions.collect_exemptions` shared helper.
+
+### Fixed
+
+- 0.2.0 audit notes: JSON Workspace/Runner failures emit one JSON error
+  document plus a stderr line; doc-cli uses a quiet parser without
+  process-global stdio redirects; coverage for minimal Protocol,
+  duplicate `--only` ids, empty JSON run, snapshot duplicate labels and
+  non-gate kind; CHANGELOG/reporter wording for stderr and nullable
+  `measured_at`.
+
 ## 0.2.0
 
 ### Contract

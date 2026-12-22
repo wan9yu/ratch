@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.1.16)
-Baseline: ratch 0.1.16 — 575 tests, 27 catalog entry points (24 enabled),
+Status: agreed direction (after 0.2.0)
+Baseline: ratch 0.2.1 — 628 tests, 28 catalog entry points (25 enabled),
 Python >= 3.12, gates green.
 
 ## North star
@@ -39,8 +39,8 @@ Details: `docs/0.2.0-plan.md`.
 
 ### 0.2.1 — open the archive (git-anchored baseline substrate)
 
-The headline differentiator: git history as the baseline store, with no
-baseline file.
+Shipped in 0.2.1. The headline differentiator: git history as the
+baseline store, with no baseline file.
 
 - First-class historical read contract on Workspace: `read_at(rev, path)`
   (or a documented equivalent).
