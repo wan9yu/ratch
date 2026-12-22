@@ -29,7 +29,8 @@
   entries carry `check_id`, `label`, `kind`, `state`, counts, findings
   with `path` as locator, measured and diagnostic). `--only ID` is
   repeatable; unknown ids exit 3; JSON mode always writes one JSON
-  document (report or error object) plus a stderr line.
+  document (report or error object); errors and empty runs also print a
+  stderr line.
 - `ratch --version` (via `ratch.distribution_version()`); doc-cli treats
   exit 0 from `--help`/`--version` as success and captures stdout/stderr.
 - `examples/json_consumer.py` reference consumer and a fixture snapshot
@@ -37,11 +38,15 @@
   using `verdict()` and `exemptions()`.
 - CI matrix Python 3.12/3.13/3.14 on Linux.
 
+### Compatibility
+
+- `RunReport.entries` carries `Entry(label, check_id, kind, result)`
+  instead of `(check_id, result)` tuples; direct report consumers must
+  update (can-newly-FAIL for code reading entries). `results` remains
+  last-wins by id.
+
 ### Fixed
 
-- `RunReport.entries` carries `Entry(label, check_id, kind, result)` so
-  consumers can reproduce `exit_code` and duplicate labels; `results`
-  remains last-wins by id.
 - `exemption_liveness` shares `instance_labels` and treats string entries
   as malformed.
 

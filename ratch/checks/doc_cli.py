@@ -1,14 +1,23 @@
 """doc-cli-examples-valid check."""
-import io
+import argparse
 import re
 import shlex
-from contextlib import redirect_stderr, redirect_stdout
 
 from ratch.check import Plant
 from ratch.checks import fence_spans, match_globs
 from ratch.cli import build_parser
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
+
+
+def _quiet(parser):
+    """Silence one parser and its subparsers without redirecting stdio."""
+    parser._print_message = lambda message, file=None: None
+    for action in getattr(parser, "_actions", ()):
+        if isinstance(action, argparse._SubParsersAction):
+            for sub in action.choices.values():
+                _quiet(sub)
+    return parser
 
 _SHELL_LANGS = frozenset({"bash", "sh", "shell", "console"})
 
@@ -134,7 +143,7 @@ class DocCliExamplesValid:
         return candidates
 
     def check(self, ws):
-        parser = self._parser()
+        parser = _quiet(self._parser())
         tick = re.compile(
             r"`(?:python(?:3)?\s+-m\s+)?"
             + re.escape(self.prog)
@@ -174,9 +183,7 @@ class DocCliExamplesValid:
                     continue
                 examined_n += 1
                 try:
-                    with redirect_stdout(io.StringIO()), \
-                            redirect_stderr(io.StringIO()):
-                        parser.parse_args(argv)
+                    parser.parse_args(argv)
                 except SystemExit as exc:
                     if exc.code in (0, None):
                         continue

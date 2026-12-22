@@ -346,3 +346,64 @@ def main_should_emit_only_json_when_a_plugin_prints_during_a_json_run(tmp_path, 
 
     assert code == 0
     assert report["entries"][0]["check_id"] == "noisy"
+
+
+def _boom_workspace(*_args, **_kwargs):
+    raise RuntimeError("ws boom")
+
+
+def main_should_print_a_json_error_document_when_the_workspace_fails(tmp_path, monkeypatch, capsys):
+    import ratch.cli as cli_mod
+    repo = make_tmp_repo(tmp_path, {
+        "a.py": "x = 1\n",
+        "ratch_checks.py": _MANIFEST,
+    })
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+    monkeypatch.setattr(cli_mod, "Workspace", _boom_workspace)
+
+    code = main(["check", "--format", "json"])
+    captured = capsys.readouterr()
+    report = json.loads(captured.out)
+
+    assert code == 3
+    assert report == {
+        "schema_version": 1,
+        "error": "RuntimeError: ws boom",
+    }
+    assert "ws boom" in captured.err
+
+
+def main_should_run_all_duplicate_instances_when_only_selects_that_id(tmp_path, monkeypatch, capsys):
+    manifest = (
+        "from ratch.checks.forbidden_literal import NoForbiddenLiteral\n"
+        "CHECKS = [NoForbiddenLiteral(patterns=('tok[1]',)), "
+        "NoForbiddenLiteral(patterns=('tok[2]',))]\n"
+    )
+    repo = make_tmp_repo(tmp_path, {
+        "pkg/mod.py": "x = 1\n",
+        "ratch_checks.py": manifest,
+    })
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check", "--only", "no-forbidden-literal"])
+    out = capsys.readouterr().out
+
+    assert code == 0
+    assert "no-forbidden-literal#1: PASS" in out
+    assert "no-forbidden-literal#2: PASS" in out
+
+
+def main_should_print_an_empty_json_report_when_no_manifest_exists(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check", "--format", "json"])
+    captured = capsys.readouterr()
+    report = json.loads(captured.out)
+
+    assert code == 0
+    assert report["entries"] == []
+    assert report["exit_code"] == 0
+    assert "no ratch_checks.py at" in captured.err

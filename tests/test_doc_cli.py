@@ -212,3 +212,26 @@ def doc_cli_examples_valid_should_pass_when_an_example_exits_zero_for_help_and_v
 
     assert result.state is State.PASS
     assert result.examined_n == 2
+
+
+def doc_cli_examples_valid_should_pass_when_a_subcommand_help_exits_zero():
+    ws = FakeWorkspace(files={
+        "README.md": "`ratch check --help`\n",
+    })
+
+    result = DocCliExamplesValid().check(ws)
+
+    assert result.state is State.PASS
+
+
+def doc_cli_examples_valid_should_fail_when_a_subcommand_flag_is_unknown():
+    ws = FakeWorkspace(files={
+        "README.md": "`ratch check --no-such-flag`\n",
+    })
+
+    result = DocCliExamplesValid().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].message == (
+        "unknown ratch argv: check --no-such-flag"
+    )

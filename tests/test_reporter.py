@@ -126,11 +126,14 @@ def render_json_should_match_the_schema_v1_snapshot_when_given_a_fixture_report(
         check_id="check", state=State.FAIL, examined_n=2,
         findings=[finding], measured=measured, diagnostic="d",
     )
+    eye = Result(check_id="check", state=State.PASS, examined_n=1)
     report = RunReport(
-        view="worktree", results={"check": result}, exit_code=1,
+        view="worktree", results={"check": eye}, exit_code=1,
         entries=[
             Entry(label="check", check_id="check", kind="gate",
                   result=result),
+            Entry(label="check#2", check_id="check", kind="eye",
+                  result=eye),
         ],
     )
     expected = {
@@ -158,7 +161,19 @@ def render_json_should_match_the_schema_v1_snapshot_when_given_a_fixture_report(
                     "measured_at": "2026-01-02", "threshold": None,
                 },
                 "diagnostic": "d",
-            }
+            },
+            {
+                "check_id": "check",
+                "label": "check#2",
+                "kind": "eye",
+                "state": "PASS",
+                "examined_n": 1,
+                "skipped_n": 0,
+                "unparseable_n": 0,
+                "findings": [],
+                "measured": None,
+                "diagnostic": "",
+            },
         ],
     }
 

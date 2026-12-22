@@ -134,9 +134,13 @@ def _run_json(args, root, only):
                     checks = [check for check in checks if check.id in only]
                 if not checks:
                     _print_empty(root)
-                view = "index" if args.staged else "worktree"
-                ws = Workspace(root, view)
-                report = Runner(use_nice=True).run(checks, ws)
+                try:
+                    view = "index" if args.staged else "worktree"
+                    ws = Workspace(root, view)
+                    report = Runner(use_nice=True).run(checks, ws)
+                except Exception as exc:
+                    error = f"{type(exc).__name__}: {exc}"
+                    print(f"ratch: {error}", file=sys.stderr)
     if error is not None or report is None:
         document = {
             "schema_version": SCHEMA_VERSION,

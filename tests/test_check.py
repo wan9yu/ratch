@@ -17,12 +17,6 @@ class _StubCheck:
     """
 
     id = "stub"
-    tier = "A"
-    kind = "gate"
-    scope = "global"
-    proven_in = ("tests/test_check.py",)
-    confidence = "breadth"
-    tolerates_unparseable = False
 
     def check(self, ws):
         return Result(check_id=self.id, state=State.PASS)
@@ -37,7 +31,37 @@ class _StubCheck:
 def stub_check_should_satisfy_the_protocol_when_it_exposes_the_full_shape():
     candidate: object = _StubCheck()
 
-    conforms = isinstance(candidate, Check)
+    conforms = isinstance(candidate, Check)  # pyright: ignore[reportGeneralTypeIssues]
+
+    assert conforms
+
+
+class _MinimalCheck:
+    """Rule: a minimal check needs only the four required members.
+
+    Why: optional members use strict getattr defaults.
+
+    Proven in: tests/test_check.py
+
+    Not this: a class omitting id or a required method.
+    """
+
+    id = "minimal"
+
+    def check(self, ws):
+        return Result(check_id=self.id, state=State.PASS)
+
+    def plants(self, ws):
+        return []
+
+    def fixture(self, kit):
+        return object()
+
+
+def minimal_check_should_satisfy_the_protocol_when_only_required_members_exist():
+    candidate: object = _MinimalCheck()
+
+    conforms = isinstance(candidate, Check)  # pyright: ignore[reportGeneralTypeIssues]
 
     assert conforms
 

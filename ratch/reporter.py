@@ -25,7 +25,7 @@ JSON schema v1 (report_to_dict / render_json):
       ],
       "measured": null | {
         "value": <jsonable>, "state": "MEASURED" | "ABSENT" | "PARTIAL" | "VACUOUS",
-        "source": "<source>", "measured_at": "<isoformat or text>",
+        "source": "<source>", "measured_at": "<isoformat, text, or null>",
         "threshold": <jsonable>
       },
       "diagnostic": "<text>"
