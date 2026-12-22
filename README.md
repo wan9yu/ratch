@@ -63,6 +63,7 @@ and CI install, run pytest, then `ratch check --compact`.
 - `doc-counts-match-ssot` — README `catalog_n` equals `discover()` (meta)
 - `value-parity` — one source regex capture pinned to target captures across tracked files; a mismatch or missing target FAILs, a broken source is ERROR
 - `exemption-liveness` — path-glob exclusions (exclude_paths / allow_paths / attr_allow_paths) must match a tracked path; zero entries is NOT_APPLICABLE (meta)
+- `exemption-growth` — manifest exemptions compared with an anchor commit; unwaived net growth FAILs; commit trailers `Ratch-Exemption-Growth: <check_id> <kind> <glob>` waive occurrences; anchor HEAD by default, shallow/missing/non-ancestor anchor ERROR, anchor=None VACUOUS (meta)
 - `docs-equal-fresh-render` — the generated region matches a live render (meta)
 - `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` chains climbing to the repo root (depth-aware AST; nested fixture walks pass); `paths=` / `exclude_paths=`; `ssot=` is the single exemption
 - `injected-clock` — raw `time` / `asyncio` / `datetime` reads outside the seam, called or captured; `strftime` and the argument-free conversions are arity gated, a literal-zero sleep yields instead of reading; `extra_time_attrs=` / `extra_dt_attrs=`;
@@ -96,5 +97,5 @@ can prove.
 <!-- ratch:authored:end -->
 
 <!-- ratch:generated:checks -->
-catalog_n=27
+catalog_n=28
 <!-- ratch:generated:checks:end -->

@@ -1,0 +1,267 @@
+import subprocess
+
+import pytest
+
+from ratch.checks.exemption_growth import ExemptionGrowth
+from ratch.registry import discover
+from ratch.result import State
+from ratch.testing import FakeWorkspace, assert_bites, make_tmp_repo
+from ratch.workspace import Workspace
+
+_MANIFEST_NONE = (
+    "class HookCheck:\n"
+    "    id = 'hook-check'\n"
+    "    def exemptions(self):\n"
+    "        return []\n"
+    "CHECKS = [HookCheck()]\n"
+)
+_MANIFEST_WITH = (
+    "class HookCheck:\n"
+    "    id = 'hook-check'\n"
+    "    def exemptions(self):\n"
+    "        return [('exclude_paths', 'docs/**')]\n"
+    "CHECKS = [HookCheck()]\n"
+)
+
+
+def exemption_growth_should_fail_when_a_current_exemption_is_missing_from_the_anchor():
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": _MANIFEST_WITH},
+        history={"HEAD": {"ratch_checks.py": _MANIFEST_NONE}},
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].identity == (
+        "exemption-growth", "ratch_checks.py",
+        "hook-check:exclude_paths:docs/**",
+    )
+    assert result.findings[0].count == 1
+
+
+def exemption_growth_should_pass_when_the_current_and_anchor_exemptions_match():
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": _MANIFEST_WITH},
+        history={"HEAD": {"ratch_checks.py": _MANIFEST_WITH}},
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1
+
+
+def exemption_growth_should_pass_when_a_commit_trailer_waives_the_growth():
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": _MANIFEST_WITH},
+        history={"HEAD": {"ratch_checks.py": _MANIFEST_NONE}},
+        git_log_text=(
+            "feat: add docs exclusion\n\n"
+            "Ratch-Exemption-Growth: hook-check exclude_paths docs/**\n"
+        ),
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.PASS
+
+
+def exemption_growth_should_require_multiple_waivers_when_growth_has_multiplicity():
+    manifest = (
+        "class HookCheck:\n"
+        "    id = 'hook-check'\n"
+        "    def exemptions(self):\n"
+        "        return [('exclude_paths', 'docs/**')]\n"
+        "CHECKS = [HookCheck(), HookCheck()]\n"
+    )
+    one = FakeWorkspace(
+        files={"ratch_checks.py": manifest},
+        history={"HEAD": {"ratch_checks.py": _MANIFEST_NONE}},
+        git_log_text=(
+            "Ratch-Exemption-Growth: hook-check exclude_paths docs/**\n"
+        ),
+    )
+    two = FakeWorkspace(
+        files={"ratch_checks.py": manifest},
+        history={"HEAD": {"ratch_checks.py": _MANIFEST_NONE}},
+        git_log_text=(
+            "Ratch-Exemption-Growth: hook-check exclude_paths docs/**\n"
+            "Ratch-Exemption-Growth: hook-check exclude_paths docs/**\n"
+        ),
+    )
+
+    actual = (ExemptionGrowth().check(one), ExemptionGrowth().check(two))
+
+    assert actual[0].state is State.FAIL
+    assert actual[0].findings[0].count == 1
+    assert actual[1].state is State.PASS
+
+
+def exemption_growth_should_error_when_the_anchor_is_not_an_ancestor():
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": _MANIFEST_WITH},
+        history={"HEAD": {"ratch_checks.py": _MANIFEST_WITH}},
+        is_ancestor=False,
+    )
+
+    result = ExemptionGrowth(anchor="v1").check(ws)
+
+    assert result.state is State.ERROR
+    assert "anchor" in result.diagnostic
+
+
+def exemption_growth_should_error_when_the_repository_is_shallow():
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": _MANIFEST_WITH},
+        history={"HEAD": {"ratch_checks.py": _MANIFEST_WITH}},
+        shallow=True,
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.ERROR
+    assert "shallow" in result.diagnostic
+
+
+def exemption_growth_should_be_vacuous_when_no_anchor_is_configured():
+    ws = FakeWorkspace(files={"ratch_checks.py": _MANIFEST_WITH})
+
+    result = ExemptionGrowth(anchor=None).check(ws)
+
+    assert result.state is State.VACUOUS
+    assert "anchor" in result.diagnostic
+
+
+def exemption_growth_should_be_vacuous_when_the_manifest_is_absent():
+    ws = FakeWorkspace(files={})
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.VACUOUS
+    assert "ratch_checks.py" in result.diagnostic
+
+
+def exemption_growth_should_be_vacuous_when_the_manifest_has_no_checks():
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": "CHECKS = []\n"},
+        history={"HEAD": {"ratch_checks.py": "CHECKS = []\n"}},
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.VACUOUS
+
+
+def exemption_growth_should_error_when_a_waiver_trailer_is_malformed():
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": _MANIFEST_WITH},
+        history={"HEAD": {"ratch_checks.py": _MANIFEST_NONE}},
+        git_log_text="Ratch-Exemption-Growth: only-two\n",
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.ERROR
+    assert "malformed waiver" in result.diagnostic
+
+
+def exemption_growth_should_compare_against_a_pinned_anchor_when_configured():
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": _MANIFEST_WITH},
+        history={"v1": {"ratch_checks.py": _MANIFEST_NONE}},
+    )
+
+    result = ExemptionGrowth(anchor="v1").check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == "hook-check:exclude_paths:docs/**"
+
+
+def exemption_growth_should_read_a_custom_manifest_name_when_configured():
+    ws = FakeWorkspace(
+        files={"gate_rules.py": _MANIFEST_WITH},
+        history={"HEAD": {"gate_rules.py": _MANIFEST_WITH}},
+    )
+
+    result = ExemptionGrowth(manifest="gate_rules.py").check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1
+
+
+def exemption_growth_should_fail_when_the_anchor_tree_has_no_manifest():
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": _MANIFEST_WITH},
+        history={"v1": {}},
+    )
+
+    result = ExemptionGrowth(anchor="v1").check(ws)
+
+    assert result.state is State.FAIL
+
+
+def exemption_growth_should_load_the_anchor_manifest_from_the_anchor_tree_when_local_checks_changed(tmp_path, monkeypatch):
+    manifest = (
+        "from anchor_local_checks import LocalCheck\n"
+        "CHECKS = [LocalCheck()]\n"
+    )
+    module = (
+        "class LocalCheck:\n"
+        "    id = 'anchor-local'\n"
+        "    def exemptions(self):\n"
+        "        return [('exclude_paths', 'docs/**')]\n"
+    )
+    repo = make_tmp_repo(tmp_path, {
+        "ratch_checks.py": manifest,
+        "anchor_local_checks.py": module,
+    })
+    anchor = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    changed = module.replace(
+        "return [('exclude_paths', 'docs/**')]",
+        "return [('exclude_paths', 'docs/**'), "
+        "('exclude_paths', 'tests/**')]",
+    )
+    (repo / "anchor_local_checks.py").write_text(changed)
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-qm", "grow"],
+        capture_output=True, check=True,
+    )
+    monkeypatch.syspath_prepend(str(repo))
+    ws = Workspace(repo, "worktree")
+
+    result = ExemptionGrowth(anchor=anchor).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.anchor for f in result.findings] == [
+        "anchor-local:exclude_paths:tests/**",
+    ]
+
+
+def exemption_growth_should_raise_when_min_surface_is_below_one():
+    floor = 0
+
+    with pytest.raises(ValueError) as raised:
+        ExemptionGrowth(min_surface=floor)
+
+    assert "min_surface" in str(raised.value)
+
+
+def exemption_growth_should_bite_its_plants_when_checked_against_its_own_fixture(tmp_path):
+    check = ExemptionGrowth()
+
+    assert_bites(check, tmp_path)
+
+    assert check.id
+
+
+def exemption_growth_should_be_discoverable_when_registered_as_an_entry_point():
+    catalog = discover()
+
+    loaded = catalog.get("exemption-growth")
+
+    assert loaded is ExemptionGrowth

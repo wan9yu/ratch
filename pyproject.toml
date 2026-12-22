@@ -46,6 +46,7 @@ doc-cli-examples-valid = "ratch.checks.doc_cli:DocCliExamplesValid"
 no-autoclose-keywords-in-commits = "ratch.checks.autoclose:NoAutocloseKeywords"
 value-parity = "ratch.checks.value_parity:ValueParity"
 exemption-liveness = "ratch.checks.exemption_liveness:ExemptionLiveness"
+exemption-growth = "ratch.checks.exemption_growth:ExemptionGrowth"
 
 [tool.setuptools.packages.find]
 include = ["ratch*"]
