@@ -1,0 +1,61 @@
+name: adopters-live
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      # actions/setup-python v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Verify listed adopters live
+        id: verify
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          python tools/adopters.py --verify-live > /tmp/adopters-verify.txt 2>&1
+          rc=$?
+          cat /tmp/adopters-verify.txt
+          echo "status=$rc" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Open or update tracking issue
+        if: steps.verify.outputs.status != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          existing=$(gh issue list --state open \
+            --search 'Adopters registry live verification in:title' \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file /tmp/adopters-verify.txt
+          else
+            gh issue create \
+              --title "Adopters registry live verification" \
+              --body-file /tmp/adopters-verify.txt
+          fi
+          exit 1
+      - name: Close tracking issue on recovery
+        if: steps.verify.outputs.status == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          existing=$(gh issue list --state open \
+            --search 'Adopters registry live verification in:title' \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue close "$existing" \
+              --comment "Adopters live verification recovered."
+          fi

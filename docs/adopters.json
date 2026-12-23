@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "adopters": [
+    {
+      "name": "argus-redact",
+      "repo": "wan9yu/argus-redact",
+      "kind": "maintainer",
+      "usage": "gate",
+      "manifest": "ratch_checks.py",
+      "workflow": ".github/workflows/test.yml",
+      "pin_source": "pyproject.toml",
+      "ratch_pin": "ratch==0.2.5",
+      "verified": "2026-12-23"
+    },
+    {
+      "name": "tremor",
+      "repo": "wan9yu/tremor",
+      "kind": "maintainer",
+      "usage": "gate",
+      "manifest": "ratch_checks.py",
+      "workflow": ".github/workflows/ci.yml",
+      "pin_source": ".github/workflows/ci.yml",
+      "ratch_pin": "ratch==0.2.5",
+      "verified": "2026-12-23"
+    }
+  ]
+}

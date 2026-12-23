@@ -1,0 +1,42 @@
+name: adopters
+
+on:
+  push:
+    paths:
+      - docs/adopters.json
+      - docs/adopters.md
+      - docs/badge/**
+      - tools/adopters.py
+      - tests/test_adopters_tool.py
+      - README.md
+      - README.zh.md
+  pull_request:
+    paths:
+      - docs/adopters.json
+      - docs/adopters.md
+      - docs/badge/**
+      - tools/adopters.py
+      - tests/test_adopters_tool.py
+      - README.md
+      - README.zh.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      # actions/setup-python v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: python -m pip install pytest
+      - name: Validate adopters registry and generated outputs
+        run: python tools/adopters.py --check
+      - name: Test adopters tool
+        run: python -m pytest -q tests/test_adopters_tool.py
