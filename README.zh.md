@@ -102,7 +102,7 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 - `catalog-size` — `enabled_n` 对 `catalog_n`（轮子入口数，不是欠债）
 - `commit-heatmap` — 仍跟踪的文件 × 时间；`--compact` 压成一行
 
-不闸品味、命名、散文和测试是否有意义。本仓用根上 `ratch_checks.py`
+不闸品味、命名、抽象、散文和测试是否有意义。本仓用根上 `ratch_checks.py`
 自托管。完整英文正文见 [README.md](README.md)。目录现算，不在此手抄数量。
 
 ## License
