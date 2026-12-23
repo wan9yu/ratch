@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `exemption-growth` budget waivers require `path=cap` and waive caps up to
+  that value; a bare path waives nothing; oversized later raises still FAIL.
+- Anchor manifest rows JSON-serialize non-string reserved extras with
+  `default=str` instead of erroring.
+- `NoForbiddenLiteral` history mode violates no index present checks:
+  config identity is scanned whenever the view is not HEAD, shallow clones
+  keep content findings, and history plants emit seven-field records.
+- `NoForbiddenLiteral` HEAD-view `commit_identity` uses `%b`; body anchors
+  strip trailing newlines.
+- Regex exemption records no longer ERROR on leading/trailing whitespace or
+  newlines (such patterns simply cannot be waived by trailers).
+- Docs: unified README EN/ZH usage and bullets, roadmap ladder/refusals,
+  historical 0.2.0 plan note, stale wording removed, License section added.
+
 ## 0.2.4
 
 ### Added
@@ -50,10 +68,15 @@
   unchanged exemptions have zero delta.
 - `InjectedClock` unarmed default state PASS -> NOT_APPLICABLE (exit 0
   unchanged; JSON state change) and examined_n becomes 0 when unarmed.
+- `InjectedClock` configured budgets without an armed seam now FAIL; the
+  Runner checks unparseable files before honoring NOT_APPLICABLE; 0.2.3
+  audit fixes (astscan scopes, docstring line splitting, PluginRegistry
+  exception detail) landed in the same release.
 - `NoAiSignatures(identity_allow=...)` new opt-in; `allow=` semantics
   unchanged and documented; identity_allow requires the log source.
 - `NoForbiddenLiteral(commit="history", rng=...)` new opt-in; `commit=None`
-  now disables config identity too (docs clarified).
+  disables every commit vector and no longer counts a commit surface in
+  examined_n (docs clarified).
 - `NoForbiddenLiteral` HEAD commit body uses `%b` (body only, not subject
   repeated in body).
 - `ExemptionGrowth` waiver parser for regex kinds takes the rest of the line;

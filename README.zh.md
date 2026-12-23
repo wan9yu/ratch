@@ -12,13 +12,14 @@ ratch 把约定做成每次提交都能复算的事实 —— agent 结对下的
 pip install ratch
 ```
 
-需要 Python 3.12 或更高版本。
-
-仓库根放 `ratch_checks.py`（最小样例见 `examples/ratch_checks.py`）。没有这份文件则什么都不跑。然后：
+需要 Python 3.12 或更高版本。`pip install ratch` 后，在仓库根放
+`ratch_checks.py`（最小样例见 `examples/ratch_checks.py`），再运行
+`python -m ratch check`；没有这份文件则什么都不跑。
 
 ```bash
 python -m ratch check
 python -m ratch check --compact
+python -m ratch check --staged
 python -m ratch check --format json
 python -m ratch --version
 python -m ratch list
@@ -27,21 +28,34 @@ python -m ratch describe no-forbidden-literal
 python -m ratch describe no-forbidden-literal --format json
 ```
 
-闸失败则非零退出；空 `patterns=` / `needles=` 为 VACUOUS（退出 2），逼你配针。眼睛只打印，不改退出码。`ratch check --format json` 输出一份版本化 JSON 报告；`--only ID` 只跑指定检查；`ratch --version` 打印已安装版本。`ratch list` 标 enabled / catalog / meta。`ratch list --format json` 与 `ratch describe ID --format json` 输出 schema_version 1 的发现文档；list JSON 在 manifest 加载失败时仍列出 catalog 条目并带 `manifest_error`，退出 3。`examples/new_code_diff.py` 按 finding 身份 `(label, rule_id, path, anchor)` 比较两份 JSON 报告，忽略仅展示的 line/count/message。写本地检查可从 `examples/custom_check.py` 起步：必需成员为 id、check(ws)、plants(ws)、fixture(kit)；kind、min_surface、tolerates_unparseable 用严格 getattr 默认值；`verdict()` 生成状态；`exemptions()` 返回 `(kind, glob, *reserved)` 条目；`ratch.testing` 的 `assert_bites()` 重验 plants 与干净 fixture；实例放进 manifest 的 CHECKS 列表。Check 契约、Workspace 接口、SemVer 策略、信任边界与空 run 行为写在 `ratch/check.py`；方向见 `docs/roadmap.md`，0.2.0 计划见 `docs/0.2.0-plan.md`。
+闸失败则非零退出；空 `patterns=` / `needles=` 为 VACUOUS（退出 2）。
+眼睛只打印，不改退出码。`--format json` 输出一份版本化报告；`--only ID`
+选择检查；`--staged` 扫 index。`ratch list` 标 enabled / catalog / meta；
+`ratch describe ID` 打印 docstring。发现 JSON 为 schema_version 1；
+list JSON 在 manifest 加载失败时仍列出 catalog 条目并带 `manifest_error`，
+退出 3。`examples/new_code_diff.py` 按 finding 身份
+`(label, rule_id, path, anchor)` 比较两份 JSON 报告，忽略仅展示的
+line/count/message。
+
+写本地检查可从 `examples/custom_check.py` 起步：必需成员为 id、check(ws)、
+plants(ws)、fixture(kit)；可选成员用严格 getattr 默认值；`verdict()` 生成
+状态；`exemptions()` 返回 `(kind, value, *extra)` 条目；`ratch.testing` 的
+`assert_bites()` 重验 plants 与干净 fixture；实例放进 manifest 的 CHECKS。
+Check 契约、Workspace 接口、版本策略、信任边界与空 run 行为写在
+`ratch/check.py`；方向见 `docs/roadmap.md`。
 
 pytest 里跑同一份 manifest：把 `--ratch` 加进 `addopts`；插件从 pytest
 rootdir 向上找到仓库根再解析 `ratch_checks.py`。`--ratch` 没有 manifest
 是用法错误；没有启用任何检查时会在 stderr 打一行。什么都没检查到的检查是
-VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库没有适用面，
-例如没有网页文件的仓库里的 `no-external-font-cdn`。
+VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库没有适用面。
 
 ## 插件
 
 **出处** — 提交身份不再是某个人：
 
-- `no-forbidden-literal` — 你传入的字面量；worktree/HEAD 视图下扫 HEAD commit 的 author/committer/subject/body（默认 `commit="HEAD"`；`commit="history"` 扫 rng..HEAD，anchor 形如 `<sha>:<field>:<value>`，index 视图跳过，浅克隆 FAIL，`rng=` 只能配 history；`commit=None` 关闭所有 commit 向量）；空 `patterns=` 为 VACUOUS；`exclude_paths=` 跳过内容和文件名
+- `no-forbidden-literal` — 你传入的字面量；扫内容、文件名与提交身份；`commit="history"` 增加历史提交（`rng=` 限定 rng..HEAD，省略则扫全部提交；index 视图跳过；浅克隆 FAIL）；空 `patterns=` 为 VACUOUS；`exclude_paths=` 跳过内容和文件名
 - `no-first-person` — 记录散文去掉第一人称；`paths=` / `exclude_paths=`；`strip_code=` 在 .md 中挖掉围栏与任意长度反引号行内代码；`docstrings=True` 只扫 Python docstring（默认路径变为 `*.md` + `*.py`）；CJK 自称按子串匹配
-- `no-ai-signatures` — 归属拖车；`sources=` 可加 tags/files；`rng=` 把扫描锚定到某个 commit SHA；`allow=` 按命中行放行；`identity_allow=` 对 author/committer 的 name/email 身份行做 fullmatch（仅 name 条目不会压住 email 命中且算 stale；消息正文命中仍需 `allow=`）；`fail_stale=` 要求每个 allow/identity_allow 正则至少压住一条命中行；浅克隆 FAIL（需 `fetch-depth: 0`）；`allow=`/`identity_allow=` 作为 allow_regex/identity_allow_regex 暴露给 exemption-growth
+- `no-ai-signatures` — 历史里的归属形态；`allow=` 按命中行放行；`identity_allow=` 对 author/committer 身份行做 fullmatch（仅 name 条目算 stale；正文命中仍需 `allow=`）；`fail_stale=` 要求每个正则确实压住命中；`rng=` 锚定，浅克隆 FAIL；正则暴露给 exemption-growth
 
 **树里会留下的残渣：**
 
@@ -64,11 +78,11 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 - `doc-counts-match-ssot` — README 的 `catalog_n` 等于 `discover()`（meta）
 - `value-parity` — 单个 source 正则捕获钉住多个目标文件的捕获；不一致或目标缺失 FAIL，source 损坏为 ERROR；`multiline=True` 用 `re.MULTILINE` 整文件匹配目标（anchor 含 pattern，line 取自捕获位置）
 - `exemption-liveness` — 路径 glob 排除（exclude_paths / allow_paths / attr_allow_paths）必须匹配某个 tracked 路径；allow_regex、identity_allow_regex 与 budget 条目跳过且不计入；零路径条目为 NOT_APPLICABLE（meta）
-- `exemption-growth` — 当前 manifest 豁免与锚点 commit 对比；路径/regex（allow_regex 与 identity_allow_regex，`track_allow_regex=True` 为默认）按多重集棘轮；`budget` 条目按方向比较（新增或上调 cap FAIL，下调/移除通过；同一路径冲突 cap ERROR）；未豁免增长 FAIL；commit trailer `Ratch-Exemption-Growth: <check_id> <kind> <value>` 逐条豁免（regex 类取该行剩余部分作 pattern，允许空格，不加引号）；默认 anchor HEAD，shallow/缺失/非祖先锚点 ERROR，anchor=None VACUOUS（meta）
+- `exemption-growth` — 路径排除、allow/identity 正则与预算只在有 waiver trailer 时增长；预算按方向比较（新增或上调 cap FAIL，下调/移除通过）；默认 anchor HEAD，shallow/缺失/非祖先锚点 ERROR，anchor=None VACUOUS（meta）
 - `docs-equal-fresh-render` — 生成区等于现场渲染（meta）
 - `tests-repo-root-ssot` — 测试共用一个 ROOT，不自己 walk 到仓库根的 `__file__` 链（深度感知 AST；嵌套 fixture 相对路径放行）；`paths=` / `exclude_paths=`；`ssot=` 是唯一豁免
 - `injected-clock` — 接缝之外的 `time` / `asyncio` / `datetime` 读取，调用与裸引用都算；`strftime` 和无参转换按参数个数判定，字面零 sleep 是让出执行而非读取；`extra_time_attrs=` / `extra_dt_attrs=`；
-  `clock_path` / `clock_paths=` 按完整路径或目录后缀豁免，`clock_paths=` 只要有文件即启用，无需 Clock 类型，`require_armed=` 让缺失的接缝变成 VACUOUS（默认未武装为 NOT_APPLICABLE 且 examined_n=0），`budgets=` 钉住单个文件的 clock 读取数并由 exemption-growth 棘轮约束（配了 budgets 但无接缝则 FAIL）；未武装时显示 `unarmed: no Clock seam`
+  `clock_path` / `clock_paths=` 按完整路径或目录后缀豁免；无接缝默认为 NOT_APPLICABLE，设 `require_armed=` 为 VACUOUS，设 `budgets=` 为 FAIL；`budgets=` 钉住读取数并由 exemption-growth 棘轮约束
 - `confined-import` — 列出的 import 只许在 `allow_paths=`；`attr_allow_paths=` 豁免 attr 扫描（默认继承 allow_paths；传 `()` 保持生效）；`paths=` 选择文件，`match="call"` 解析规范点号名（别名/from-import/builtins.open；按出现位置、带行号）且 `match="reference"` 捕获规范名的任意读取；空 `names=`/`attrs=` 为 VACUOUS
 - `doc-cli-examples-valid` — 文档里 shell 围栏与行内反引号中的 ratch 命令能被 argparse 解析；按提取命令计数，零命令为 VACUOUS；`inline=` 开关行内抓取；用法纲要放 `text` 或裸围栏（不解析）
 - `no-autoclose-keywords-in-commits` — 提交说明不会误关 issue；`rng=` 锚定扫描；浅克隆 FAIL（需 `fetch-depth: 0`）
@@ -78,8 +92,10 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 - 两实例模式：用两个 `NoFirstPerson` 实例覆盖不同 token 集合或路径（一个 `strip_code=True`，一个 `exclude_paths=`）；重复 id 显示为 `#1` 和 `#2`。
 - 用法纲要围栏：shell 围栏（`bash` / `sh` / `shell` / `console`）是可执行示例；用法纲要放 `text` 或裸围栏，不解析（没有 `skip_synopsis` 开关）。
 - 混合 squash 提交：`allow=` 按行生效；用精确正则逐行放行每个非 AI 身份行（例如 dependabot 拖车与人类 co-author 拖车）；仍有未放行行的混合提交会 FAIL。
-- 自带本地检查：见 `examples/custom_check.py`，manifest 本地类带四段标题、plants、fixture 与可选 `exemptions()` 钩子（0.2.0 前为实验性）；`kind` 与 `min_surface` 通过 getattr 读取。
-- 已收集但未执行的测试可达性（把 pytest id 与 CI JUnit 工件对照）不属于核心检查：它需要 CI 工件并运行消费方测试，应由独立工具消费 ratch 输出完成。
+- 自带本地检查：见 `examples/custom_check.py`，manifest 本地类带四段标题、plants、fixture 与可选 `exemptions()` 钩子；`kind` 与 `min_surface` 用 getattr 默认值。
+- 已收集但未执行的测试可达性属于消费 ratch 输出的独立工具（需要 CI 工件与测试执行）。
+
+- Waiver：`Ratch-Exemption-Growth: <check_id> <kind> <value>`；regex 类取该行剩余部分（允许空格，不加引号）；budget 用 `path=cap`，只豁免到该上限。
 
 **眼睛** — 证据，从不让一次运行失败：
 

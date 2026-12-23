@@ -2,7 +2,7 @@
 
 Copy the class into a local module imported by ratch_checks.py. The class
 needs only id, check(ws), plants(ws) and fixture(kit); verdict() is the
-authoring helper and exemptions() is the optional liveness hook.
+authoring helper and exemptions() is the optional liveness and growth hook.
 """
 from ratch.check import Plant
 from ratch.checks import match_globs

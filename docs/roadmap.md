@@ -1,8 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
 Status: agreed direction (after 0.2.4)
-Baseline: ratch 0.2.4 — 732 tests, 28 catalog entry points (25 enabled),
-Python >= 3.12, gates green.
+Baseline: ratch 0.2.4, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
 
 0.2.x is the forward development line: additive features, soundness
 fixes, labelled breaking cleanups and continuous refactoring are allowed
@@ -32,89 +31,43 @@ quality"). The differentiator is proof-of-liveness:
 | Breadth-first rule catalogs | Ruff, ESLint, golangci-lint, Semgrep | Borrow plugin discipline and preview/stability ideas; refuse the rule-breadth race; keep a small catalog of general mechanisms plus bring-your-own checks |
 | Architecture fitness functions | ArchUnit, import-linter, dependency-cruiser, Nx | Borrow the "rules in code" trust model and dependency contracts; express domain architecture as local manifest checks rather than a competing engine |
 | Baselines and new-code gates | Sonar Clean as You Code, RuboCop todo, ESLint bulk suppressions, Betterer, tsc-ratchet, ArchUnit FreezingArchRule | Refuse auto-written baseline files and auto-lowering budgets; keep strict whole-tree gates and make exemptions expire; git history is the only baseline store (0.2.1) |
-| Stale-suppression liveness | Pylint useless-suppression, ESLint reportUnusedDisableDirectives, mypy warn_unused_ignores, Ruff RUF100, RuboCop unused todo entries, Import Linter unmatched ignores | Aligned on liveness (exemption-liveness, fail_stale); expiry/TTL and historical growth are later steps |
+| Stale-suppression liveness | Pylint useless-suppression, ESLint reportUnusedDisableDirectives, mypy warn_unused_ignores, Ruff RUF100, RuboCop unused todo entries, Import Linter unmatched ignores | Aligned on liveness + growth ratchet (0.2.1–0.2.4); TTL/expiry planned for 0.2.5 |
 | Output formats | Ruff/golangci-lint multi-format, SARIF, reviewdog | Ship one versioned JSON schema and a reference consumer; converters stay external |
 | Trust model | YAML/TOML config vs ArchUnit rules in test code | Manifest and plugins are code; document the trust boundary (never run untrusted pull requests with secrets) |
 
 ## Version ladder
 
-### 0.2.0 — contract and report (next)
+### Shipped 0.2.x releases
 
-Freeze the plugin/Workspace contract and add the seam every later step
-needs: a versioned JSON report. No new checks, no new check parameters.
-Details: `docs/0.2.0-plan.md`.
+Detailed rules and breaking labels live in `CHANGELOG.md`.
 
-### 0.2.1 — open the archive (git-anchored baseline substrate)
+- **0.2.0** contract and report: minimal Check Protocol, JSON schema v1.
+- **0.2.1** open the archive: historical read (`read_at`/`tmp_tree_at`) and
+  exemption-growth with commit-trailer waivers (first-adoption anchor v0.2.1).
+- **0.2.2** consumable contract: discovery JSON, `examples/new_code_diff.py`,
+  plugin recipe.
+- **0.2.3** Scope & Evidence: AST kernel, scoped ConfinedImport, unified
+  no-skipped-tests, Finding.line, docstrings, HEAD commit scan, multiline
+  parity, manifest-local registry checks.
+- **0.2.4** Exemption & Liveness: kind-aware exemption records (allow/identity
+  regex, budget), identity_allow, honest InjectedClock states, history commit
+  scan, anchor compatibility tests.
 
-Shipped in 0.2.1. The headline differentiator: git history as the
-baseline store, with no baseline file.
+### 0.2.5 — Expiry, Self-test & Fixes
 
-- First-class historical read contract on Workspace: `read_at(rev, path)`
-  (or a documented equivalent).
-- Anchor semantics written down: pinned SHA, merge-base with the pull
-  request target, or index versus HEAD; first-adoption behavior; shallow
-  repositories and a missing anchor produce ERROR or VACUOUS, never PASS.
-- Historical manifest reading choice written down: `load_manifest_source`
-  resolves local imports against the current tree, so choose between
-  static AST extraction of the anchor manifest's `CHECKS`/constructor
-  arguments and executing an archived anchor tree.
-- Exemption-growth ratchet: compare the normalized multiset of
-  `(check_id, kind, glob)` exemptions at HEAD and at the anchor; fail on
-  net growth. Display labels such as `id#n` are not identities.
-- The waiver is part of the 0.2.1 core, not a follow-on: a net-growth
-  ratchet needs a legitimate escape valve, and a committed waiver list
-  would be a baseline file under another name. Read a commit trailer from
-  the `anchor..HEAD` log so git stays the only store; net growth without a
-  waiver fails. Pin the trailer grammar now:
-  `Ratch-Exemption-Growth: <check_id> <kind> <glob>`; the ratchet subtracts
-  only waived `(check_id, kind, glob)` tuples from the delta. Anyone with
-  commit access may waive (the commit log is the audit trail), and
-  first adoption establishes the anchor without requiring a waiver.
-- Ratch itself is the first growth-ratchet adopter: first-adoption anchor
-  on the 0.2.1 tag, dogfooding the check against its own manifest.
-- Follow-on mechanisms unlocked by the same seam: baseline-bump
-  provenance and gate-removal waivers.
+- 0.2.4 audit fixes (budget waiver caps, history identity/plants, serialization).
+- Exemption TTL: `until(...)` wrapper or expiry extra field, enforced by
+  exemption-liveness against `ws.now()`; expired FAIL, malformed ERROR;
+  measured nearest date.
+- Self-test/teeth decay: opt-in `plugin-registry(configured=True)` after
+  plants/fixtures follow configuration; unprovable configured instance FAIL.
+- Re-anchor contract only (re-pin to a green tag; no automatic renewal).
 
-### 0.2.2 — consumable contract (shipped)
+### 0.2.6 — Report & Workflow
 
-Discovery JSON (`ratch list --format json` and `ratch describe ID
---format json`) with a shared schema_version 1 error document; list JSON
-is decoupled from manifest health (catalog entries plus manifest_error,
-exit 3); a tested `examples/new_code_diff.py` identity diff; and a README
-plugin-author recipe.
-
-### 0.2.3 — Scope & Evidence (shipped)
-
-Shared `ratch/astscan.py` kernel (scope-aware import bindings, canonical
-dotted names, docstring nodes) and `sample_path()` for config-aware
-plants. ConfinedImport `paths=` / `match="call"|"reference"` with dotted/
-alias/builtin resolution and honest `examined_n`; unified `no-skipped-tests`
-(pytest + unittest adapters; legacy `NoPytestSkip` import kept for
-consumer-shaped anchors, mapped in exemption-growth); `Finding.line`
-populated where known; NoFirstPerson `docstrings=True`; NoForbiddenLiteral
-HEAD-commit scanning in worktree/HEAD views with `commit=None`; ValueParity
-`multiline=True`; PluginRegistry validates manifest-local checks by
-default. All breaking changes are labelled in CHANGELOG.
-
-### 0.2.4 — Exemption & Liveness (shipped)
-
-Kind-aware exemption records: `allow_regex` / `identity_allow_regex` and
-directional `budget` entries (LocCap and InjectedClock), shared parser,
-liveness skips non-path kinds, growth ratchets regexes (default on) and
-budgets, kind-aware waiver grammar (rest-of-line regex patterns); NoAiSignatures
-`identity_allow=` plus docs clarification; InjectedClock unarmed NOT_APPLICABLE
-and runner unparseable ordering; NoForbiddenLiteral `commit="history"` with
-optional `rng=`; frozen 0.2.2 consumer manifest + real-git old-ID waiver
-compatibility tests. Breaking changes labelled in CHANGELOG.
-
-### 0.2.5 — Expiry, Self-test & Workflow
-
-- Exemption TTL / structured expiry field and a TTL meta check.
-- Counterfactual self-test / teeth decay: prove configured instances and
-  plants still bite on today's library code; anchor re-anchor/waiver design.
-- First-class report diff (planned `diff` subcommand) after hardening state/
-  schema semantics; stable instance labels; discovery JSON polish; external
-  consumer recipes (argus-redact / tremor CI).
+First-class report diff after hardening state/schema/count/state-change
+semantics; stable instance labels; discovery JSON polish; external consumer
+recipes (argus-redact / tremor CI).
 
 ### 0.3.0 — deliberate redesign (reserved)
 
@@ -141,15 +94,16 @@ compatibility tests. Breaking changes labelled in CHANGELOG.
 - Judgment gates: quality scores, naming taste, abstraction taste, prose
   taste, test meaningfulness.
 - Rule-breadth competition with Ruff, ESLint, golangci-lint or Semgrep.
+- Collected-vs-executed JUnit/test-reachability tool in core; it consumes
+  ratch output externally.
 
 ## Deferred (not refused)
 
-- PathScope class, `CONTRACT.md`, a schema file, `list`/`describe --json`
-  (0.2.0).
-- Stale-budget helper fold and opportunistic `_state` migration.
-- Inclusion-scope liveness, exemption TTL, counterfactual self-test/teeth
-  decay, new-code/diff mode in core, collected-vs-executed tool in core.
-  (TTL and teeth decay are scheduled for 0.2.5, not 0.3.0.)
+- PathScope class, `CONTRACT.md`, a schema file, and opportunistic
+  `_state` migration.
+- Inclusion-scope liveness and stale-budget helper fold.
+- TTL and teeth decay are planned for 0.2.5; report diff and stable labels
+  for 0.2.6.
 
 ## Discipline (躾)
 

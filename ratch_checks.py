@@ -1,6 +1,6 @@
 """ratch's own gate set: the dogfood manifest.
 
-ratch gates itself with every tooth it ships. load_manifest returns this
+ratch gates itself with every shipped tooth that has a surface here. load_manifest returns this
 CHECKS list for the ratch repo root; a fresh repo with no such module
 runs nothing. Needles that encode this tree are passed explicitly.
 """
