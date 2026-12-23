@@ -247,16 +247,73 @@ def confined_import_should_select_nothing_when_paths_is_empty():
     assert result.examined_n == 0
 
 
-def confined_import_should_count_only_actively_scanned_files_when_allow_paths_exempts_imports():
+def confined_import_should_count_only_actively_scanned_files_when_paths_selects_a_subset():
     ws = FakeWorkspace(files={
         "pkg/pure/run.py": "import os\nos.getenv('X')\n",
-        "clean.py": "x = 1\n",
+        "app.py": "import os\nos.getenv('X')\n",
     })
 
     result = ConfinedImport(
         names=("os",), attrs=("os.getenv",),
         allow_paths=("pkg/pure/**",), attr_allow_paths=(),
+        paths=("pkg/pure/**",),
     ).check(ws)
 
     assert result.findings[0].anchor == "os.getenv"
-    assert result.examined_n == 2
+    assert result.examined_n == 1
+
+
+def confined_import_should_fail_when_a_class_body_uses_an_imported_attr():
+    ws = FakeWorkspace(files={
+        "app.py": (
+            "class C:\n"
+            "    import os\n"
+            "    value = os.getenv('X')\n"
+        ),
+    })
+
+    result = ConfinedImport(attrs=("os.getenv",)).check(ws)
+
+    assert result.state is State.FAIL
+
+
+def confined_import_should_fail_when_a_bare_global_precedes_an_imported_attr():
+    ws = FakeWorkspace(files={
+        "app.py": (
+            "import os\n"
+            "def f():\n"
+            "    global os\n"
+            "    return os.getenv('X')\n"
+        ),
+    })
+
+    result = ConfinedImport(attrs=("os.getenv",)).check(ws)
+
+    assert result.state is State.FAIL
+
+
+def confined_import_should_fail_when_a_lambda_default_uses_an_imported_attr():
+    ws = FakeWorkspace(files={
+        "app.py": (
+            "import os\n"
+            "f = lambda x=os.getenv('X'): x\n"
+        ),
+    })
+
+    result = ConfinedImport(attrs=("os.getenv",)).check(ws)
+
+    assert result.state is State.FAIL
+
+
+def confined_import_should_fail_when_a_comprehension_target_is_local_to_the_comprehension():
+    ws = FakeWorkspace(files={
+        "app.py": (
+            "import os\n"
+            "names = [os for os in ['a']]\n"
+            "value = os.getenv('X')\n"
+        ),
+    })
+
+    result = ConfinedImport(attrs=("os.getenv",)).check(ws)
+
+    assert result.state is State.FAIL

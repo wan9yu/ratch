@@ -49,6 +49,29 @@ def exemption_growth_should_pass_when_the_current_and_anchor_exemptions_match():
     result = ExemptionGrowth().check(ws)
 
     assert result.state is State.PASS
+
+
+def exemption_growth_should_normalize_an_old_skip_id_when_waiver_trailers_are_read():
+    old = (
+        "from ratch.checks.pytest_skip import NoPytestSkip\n"
+        "CHECKS = [NoPytestSkip()]\n"
+    )
+    new = (
+        "from ratch.checks.pytest_skip import NoPytestSkip\n"
+        "CHECKS = [NoPytestSkip(exclude_paths=('e2e/**',))]\n"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+        git_log_text=(
+            "feat: add e2e exclusion\n\n"
+            "Ratch-Exemption-Growth: no-pytest-skip exclude_paths e2e/**\n"
+        ),
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.PASS
     assert result.examined_n == 1
 
 

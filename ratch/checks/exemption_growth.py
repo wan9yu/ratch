@@ -90,7 +90,8 @@ def _waivers(ws, anchor, prefix):
         parts = rest.split()
         if len(parts) != 3:
             raise ValueError(f"malformed waiver trailer: {line}")
-        waived[tuple(parts)] += 1
+        owner = _ID_ALIASES.get(parts[0], parts[0])
+        waived[(owner, parts[1], parts[2])] += 1
     return waived
 
 

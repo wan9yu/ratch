@@ -411,10 +411,10 @@ class PluginRegistry:
         if kind != "eye":
             try:
                 assert_bites(inst, None)
-            except Exception:
+            except Exception as exc:
                 findings.append(
                     Finding(self.id, name, "assert_bites",
-                            message=f"{name}: assert_bites")
+                            message=f"{name}: assert_bites: {exc}")
                 )
         return findings
 

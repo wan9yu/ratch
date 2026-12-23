@@ -320,3 +320,14 @@ def no_first_person_should_bite_its_docstring_plants_when_checked_against_its_ow
     assert_bites(check, tmp_path)
 
     assert check.id
+
+
+def no_first_person_should_keep_ast_line_numbers_when_a_docstring_contains_a_form_feed():
+    ws = FakeWorkspace(files={
+        "pkg/mod.py": 'def helper():\n    """\x0cI am here."""\n',
+    })
+
+    result = NoFirstPerson(docstrings=True).check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].line == 2

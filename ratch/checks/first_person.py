@@ -133,16 +133,18 @@ class NoFirstPerson:
         examined_n = 0
         for path in files:
             examined_n += 1
-            original_lines = ws.read(path).splitlines()
+            text = ws.read(path)
+            original_lines = text.splitlines()
             if self.docstrings and path.endswith(".py"):
                 tree = ws.ast(path)
                 if tree is None:
                     continue
+                source_lines = re.split(r"\r\n|\r|\n", text)
                 for expr in docstring_expressions(tree):
                     start = expr.lineno
                     end = getattr(expr, "end_lineno", None) or start
                     for offset, original in enumerate(
-                        original_lines[start - 1:end],
+                        source_lines[start - 1:end],
                     ):
                         if not self._matches(original):
                             continue

@@ -63,7 +63,6 @@ def _collect_scope(body):
                 visit(child)
             return
         if isinstance(node, (ast.Global, ast.Nonlocal)):
-            bound.update(node.names)
             return
         if isinstance(node, ast.NamedExpr):
             _add_target(node.target, bound)
@@ -71,7 +70,6 @@ def _collect_scope(body):
             return
         if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
             for gen in node.generators:
-                _add_target(gen.target, bound)
                 visit(gen.iter)
                 for cond in gen.ifs:
                     visit(cond)
@@ -131,6 +129,12 @@ def _derive_scope(parent, imports, bound):
     return bindings, shadow
 
 
+def _target_names(node):
+    names = set()
+    _add_target(node, names)
+    return names
+
+
 def _arg_names(args):
     names = [a.arg for a in args.posonlyargs + args.args + args.kwonlyargs]
     if args.vararg:
@@ -151,32 +155,40 @@ class AstScan:
         for stmt in tree.body:
             self._walk(stmt, root)
 
+    def _walk_function(self, node, decorator_scope, parent_scope):
+        for expr in node.decorator_list:
+            self._walk(expr, decorator_scope)
+        for default in node.args.defaults:
+            self._walk(default, decorator_scope)
+        for default in node.args.kw_defaults:
+            if default is not None:
+                self._walk(default, decorator_scope)
+        args = node.args
+        for arg in args.posonlyargs + args.args + args.kwonlyargs:
+            if arg.annotation is not None:
+                self._walk(arg.annotation, decorator_scope)
+        if args.vararg and args.vararg.annotation is not None:
+            self._walk(args.vararg.annotation, decorator_scope)
+        if args.kwarg and args.kwarg.annotation is not None:
+            self._walk(args.kwarg.annotation, decorator_scope)
+        if node.returns is not None:
+            self._walk(node.returns, decorator_scope)
+        imports, bound = _collect_scope(node.body)
+        bound |= set(_arg_names(args))
+        child = _derive_scope(parent_scope, imports, bound)
+        for stmt in node.body:
+            self._walk(stmt, child)
+
     def _walk(self, node, scope):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            for expr in node.decorator_list:
-                self._walk(expr, scope)
+            self._walk_function(node, scope, scope)
+            return
+        if isinstance(node, ast.Lambda):
             for default in node.args.defaults:
                 self._walk(default, scope)
             for default in node.args.kw_defaults:
                 if default is not None:
                     self._walk(default, scope)
-            args = node.args
-            for arg in args.posonlyargs + args.args + args.kwonlyargs:
-                if arg.annotation is not None:
-                    self._walk(arg.annotation, scope)
-            if args.vararg and args.vararg.annotation is not None:
-                self._walk(args.vararg.annotation, scope)
-            if args.kwarg and args.kwarg.annotation is not None:
-                self._walk(args.kwarg.annotation, scope)
-            if node.returns is not None:
-                self._walk(node.returns, scope)
-            imports, bound = _collect_scope(node.body)
-            bound |= set(_arg_names(args))
-            child = _derive_scope(scope, imports, bound)
-            for stmt in node.body:
-                self._walk(stmt, child)
-            return
-        if isinstance(node, ast.Lambda):
             bound = set(_arg_names(node.args))
             child = _derive_scope(scope, [], bound)
             self._walk(node.body, child)
@@ -188,8 +200,31 @@ class AstScan:
                 self._walk(base, scope)
             for keyword in node.keywords:
                 self._walk(keyword.value, scope)
+            imports, bound = _collect_scope(node.body)
+            cscope = _derive_scope(scope, imports, bound)
             for stmt in node.body:
-                self._walk(stmt, scope)
+                if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    self._walk_function(stmt, cscope, scope)
+                else:
+                    self._walk(stmt, cscope)
+            return
+        if isinstance(
+            node,
+            (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp),
+        ):
+            targets = set()
+            for gen in node.generators:
+                targets |= _target_names(gen.target)
+            cscope = _derive_scope(scope, [], targets)
+            for index, gen in enumerate(node.generators):
+                self._walk(gen.iter, scope if index == 0 else cscope)
+                for cond in gen.ifs:
+                    self._walk(cond, cscope)
+            if isinstance(node, ast.DictComp):
+                self._walk(node.key, cscope)
+                self._walk(node.value, cscope)
+            else:
+                self._walk(node.elt, cscope)
             return
         if isinstance(node, ast.Name):
             self._names[id(node)] = scope

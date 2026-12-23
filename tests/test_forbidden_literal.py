@@ -1,8 +1,11 @@
+import subprocess
+
 import pytest
 
 from ratch.checks.forbidden_literal import NoForbiddenLiteral
 from ratch.result import State
-from ratch.testing import FakeWorkspace, assert_bites
+from ratch.testing import FakeWorkspace, assert_bites, make_tmp_repo
+from ratch.workspace import Workspace
 
 _PATTERNS = ("cl[a]ude",)
 
@@ -156,3 +159,73 @@ def no_forbidden_literal_should_raise_when_commit_is_unknown():
         NoForbiddenLiteral(patterns=_PATTERNS, commit=commit)
 
     assert "commit" in str(raised.value)
+
+
+def no_forbidden_literal_should_fail_when_a_real_head_commit_contains_the_literal_in_subject_and_body(tmp_path):
+    banned = "cl" + "aude"
+    repo = make_tmp_repo(tmp_path, {"ok.py": "x = 1\n"})
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "--allow-empty", "-qm",
+         f"add {banned}\n\nbody {banned}"],
+        check=True,
+    )
+    ws = Workspace(repo, "worktree")
+
+    result = NoForbiddenLiteral(patterns=_PATTERNS).check(ws)
+
+    assert result.state is State.FAIL
+    anchors = {f.anchor for f in result.findings}
+    assert f"subject:add {banned}" in anchors
+    assert f"body:body {banned}" in anchors
+
+
+def no_forbidden_literal_should_skip_history_when_view_is_index_and_scan_it_when_view_is_head(tmp_path):
+    banned = "cl" + "aude"
+    repo = make_tmp_repo(tmp_path, {"ok.py": "x = 1\n"})
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "--allow-empty", "-qm",
+         f"add {banned}"],
+        check=True,
+    )
+
+    index_result = NoForbiddenLiteral(patterns=_PATTERNS).check(
+        Workspace(repo, "index")
+    )
+    head_result = NoForbiddenLiteral(patterns=_PATTERNS).check(
+        Workspace(repo, "HEAD")
+    )
+
+    assert index_result.state is State.PASS
+    assert head_result.state is State.FAIL
+
+
+def no_forbidden_literal_should_not_error_when_the_repository_has_an_unborn_head(tmp_path):
+    repo = tmp_path / "empty"
+    repo.mkdir()
+    subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+
+    result = NoForbiddenLiteral(patterns=_PATTERNS).check(
+        Workspace(repo, "worktree")
+    )
+
+    assert result.state in (State.PASS, State.VACUOUS)
+
+
+def no_forbidden_literal_should_scan_head_body_when_enabled_and_disable_commit_vectors_when_commit_is_none():
+    banned = "cl" + "aude"
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        identity={"name": "Dev", "email": "dev@example.test"},
+        git_log_text=(
+            "Dev\x00dev@example.test\x00Dev\x00dev@example.test\x00"
+            f"init\x00body {banned}\n"
+        ),
+    )
+
+    default_result = NoForbiddenLiteral(patterns=_PATTERNS).check(ws)
+    disabled_result = NoForbiddenLiteral(
+        patterns=_PATTERNS, commit=None,
+    ).check(ws)
+
+    assert default_result.state is State.FAIL
+    assert disabled_result.state is State.PASS

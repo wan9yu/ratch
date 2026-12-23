@@ -35,7 +35,8 @@ class NoForbiddenLiteral:
         author/committer/subject/body via git log (HEAD view already
         carries HEAD fields in commit_identity; index view keeps config
         identity only, so a bad HEAD does not block commit --amend);
-        commit=None disables commit scanning.
+        commit=None disables every commit vector (config identity and HEAD
+        commit) and does not count a commit surface in examined_n.
 
     Why:
         An author-tool literal in shipped content, a path, or a commit trailer
@@ -112,7 +113,7 @@ class NoForbiddenLiteral:
                         )
                 if ws.view == "worktree":
                     raw = ws.git_log(
-                        fmt="%an%x00%ae%x00%cn%x00%ce%x00%s%x00%B",
+                        fmt="%an%x00%ae%x00%cn%x00%ce%x00%s%x00%b",
                         extra=["-1"],
                     )
                     if raw.strip():
@@ -136,7 +137,7 @@ class NoForbiddenLiteral:
                                             message=f"commit {anchor}",
                                         )
                                     )
-        examined_n = len(tracked) + 1
+        examined_n = len(tracked) + (1 if self.commit is not None else 0)
         return Result(
             self.id, self._state(findings, examined_n),
             examined_n=examined_n, skipped_n=ws.skipped_n,

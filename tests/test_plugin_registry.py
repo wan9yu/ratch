@@ -213,3 +213,39 @@ def plugin_registry_should_skip_configured_catalog_instances_when_the_manifest_u
 
     assert result.state is State.PASS
     assert result.findings == []
+
+
+def plugin_registry_should_exempt_eye_local_checks_when_assert_bites_runs():
+    manifest = (
+        "class LocalEye:\n"
+        "    \"\"\"Rule:\n"
+        "    Why:\n"
+        "    Proven in:\n"
+        "    Not this:\n"
+        "    \"\"\"\n"
+        "    id = 'local-eye'\n"
+        "    kind = 'eye'\n"
+        "    def check(self, ws):\n"
+        "        return None\n"
+        "    def plants(self, ws):\n"
+        "        return ()\n"
+        "    def fixture(self, kit):\n"
+        "        return None\n"
+        "CHECKS = [LocalEye()]\n"
+    )
+    ws = _local_ws(manifest)
+
+    result = PluginRegistry().check(ws)
+
+    assert result.state is State.PASS
+
+
+def plugin_registry_should_fail_when_a_manifest_cannot_be_loaded():
+    ws = _local_ws("this is not valid python !!!\n")
+
+    result = PluginRegistry().check(ws)
+
+    assert result.state is State.FAIL
+    assert any(
+        f.anchor == "manifest" for f in result.findings
+    )
