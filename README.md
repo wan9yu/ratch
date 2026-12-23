@@ -25,6 +25,8 @@ python -m ratch list
 python -m ratch list --format json
 python -m ratch describe no-forbidden-literal
 python -m ratch describe no-forbidden-literal --format json
+python -m ratch diff old.json new.json
+python -m ratch diff old.json new.json --format json
 ```
 
 Gates that fail exit non-zero; empty needles are VACUOUS (exit 2) until
@@ -33,9 +35,11 @@ code. `--format json` writes one versioned report; `--only ID` selects
 checks; `--staged` scans the index. `ratch list` labels enabled, catalog,
 or meta; `ratch describe ID` prints the docstring. Discovery JSON is
 schema_version 1; list JSON on manifest failure still emits catalog entries
-with `manifest_error` and exits 3. `examples/new_code_diff.py` diffs two JSON
-reports by finding identity (label, rule_id, path, anchor), ignoring
-display-only line/count/message.
+with `manifest_error` and exits 3. `ratch diff old.json new.json` compares two
+reports (new or higher-count findings, state regressions, vanished entries;
+eyes listed separately; exit 0/1/3), with `--format json` emitting
+schema_version 1; `examples/new_code_diff.py` remains a minimal standalone
+example.
 
 Local checks start from `examples/custom_check.py`: required members are
 id, check(ws), plants(ws), fixture(kit); optional members use strict getattr
@@ -81,7 +85,7 @@ and CI install, run pytest, then `ratch check --compact`.
 - `no-internal-refs` — configured needles in tracked files; empty `needles=` is VACUOUS; `paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README `catalog_n` equals `discover()` (meta)
 - `value-parity` — one source regex capture pinned to target captures across tracked files; a mismatch or missing target FAILs, a broken source is ERROR; `multiline=True` matches targets with `re.MULTILINE` (anchors include the pattern, line from capture)
-- `exemption-liveness` — path-glob exclusions (exclude_paths / allow_paths / attr_allow_paths) must match a tracked path; allow_regex, identity_allow_regex and budget entries are skipped and not counted; zero path entries is NOT_APPLICABLE (meta)
+- `exemption-liveness` — path-glob exclusions (exclude_paths / allow_paths / attr_allow_paths) must match a tracked path; allow_regex, identity_allow_regex and budget entries are skipped and not counted; dated entries (`until(...)`) expire (expired FAIL, malformed ERROR, nearest expiry measured); zero path entries is NOT_APPLICABLE (meta)
 - `exemption-growth` — path exclusions, allow/identity regexes and budgets grow only with a waiver trailer; budgets are directional (new or raised cap FAILs, lowered/removed passes); anchor HEAD by default, shallow/missing/non-ancestor anchor ERROR, anchor=None VACUOUS (meta)
 - `docs-equal-fresh-render` — the generated region matches a live render (meta)
 - `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` chains climbing to the repo root (depth-aware AST; nested fixture walks pass); `paths=` / `exclude_paths=`; `ssot=` is the single exemption
@@ -100,6 +104,9 @@ and CI install, run pytest, then `ratch check --compact`.
 - Collected-vs-executed test reachability belongs to a separate tool consuming ratch output (it needs CI artifacts and test execution).
 
 - Waivers: `Ratch-Exemption-Growth: <check_id> <kind> <value>`; regex kinds take the rest of the line (spaces allowed, no quoting); budget uses `path=cap` and waives caps up to that value.
+- Dated exemptions: wrap a path glob or budget cap with `until(value, "YYYY-MM-DD")`; expiry is enforced only when `exemption-liveness` is enabled and is outside growth keys.
+- Stable labels: `labelled(check, "name")` sets a globally unique report label; explicit empty/duplicate/colliding labels fail manifest load (exit 3).
+- Report diff in CI: keep the previous JSON report as an artifact and run `ratch diff old.json new.json`; exit 1 means a new/higher-count finding, worse non-eye state, or vanished non-eye entry.
 
 **Eyes** — evidence, never a failed run:
 

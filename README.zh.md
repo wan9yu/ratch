@@ -26,6 +26,8 @@ python -m ratch list
 python -m ratch list --format json
 python -m ratch describe no-forbidden-literal
 python -m ratch describe no-forbidden-literal --format json
+python -m ratch diff old.json new.json
+python -m ratch diff old.json new.json --format json
 ```
 
 闸失败则非零退出；空 `patterns=` / `needles=` 为 VACUOUS（退出 2）。
@@ -33,9 +35,7 @@ python -m ratch describe no-forbidden-literal --format json
 选择检查；`--staged` 扫 index。`ratch list` 标 enabled / catalog / meta；
 `ratch describe ID` 打印 docstring。发现 JSON 为 schema_version 1；
 list JSON 在 manifest 加载失败时仍列出 catalog 条目并带 `manifest_error`，
-退出 3。`examples/new_code_diff.py` 按 finding 身份
-`(label, rule_id, path, anchor)` 比较两份 JSON 报告，忽略仅展示的
-line/count/message。
+退出 3。`ratch diff old.json new.json` 比较两份报告（新增或计数上升、状态变差、条目消失；眼睛单列；退出 0/1/3），`--format json` 输出 schema_version 1；`examples/new_code_diff.py` 保留为最小独立示例。
 
 写本地检查可从 `examples/custom_check.py` 起步：必需成员为 id、check(ws)、
 plants(ws)、fixture(kit)；可选成员用严格 getattr 默认值；`verdict()` 生成
@@ -77,7 +77,7 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 - `no-internal-refs` — 你传入的针；空 `needles=` 为 VACUOUS；`paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README 的 `catalog_n` 等于 `discover()`（meta）
 - `value-parity` — 单个 source 正则捕获钉住多个目标文件的捕获；不一致或目标缺失 FAIL，source 损坏为 ERROR；`multiline=True` 用 `re.MULTILINE` 整文件匹配目标（anchor 含 pattern，line 取自捕获位置）
-- `exemption-liveness` — 路径 glob 排除（exclude_paths / allow_paths / attr_allow_paths）必须匹配某个 tracked 路径；allow_regex、identity_allow_regex 与 budget 条目跳过且不计入；零路径条目为 NOT_APPLICABLE（meta）
+- `exemption-liveness` — 路径 glob 排除（exclude_paths / allow_paths / attr_allow_paths）必须匹配某个 tracked 路径；allow_regex、identity_allow_regex 与 budget 条目跳过且不计入；带 `until(...)` 日期的条目会过期（过期 FAIL、格式错 ERROR、measured 报告最近到期日）；零路径条目为 NOT_APPLICABLE（meta）
 - `exemption-growth` — 路径排除、allow/identity 正则与预算只在有 waiver trailer 时增长；预算按方向比较（新增或上调 cap FAIL，下调/移除通过）；默认 anchor HEAD，shallow/缺失/非祖先锚点 ERROR，anchor=None VACUOUS（meta）
 - `docs-equal-fresh-render` — 生成区等于现场渲染（meta）
 - `tests-repo-root-ssot` — 测试共用一个 ROOT，不自己 walk 到仓库根的 `__file__` 链（深度感知 AST；嵌套 fixture 相对路径放行）；`paths=` / `exclude_paths=`；`ssot=` 是唯一豁免
@@ -96,6 +96,9 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 - 已收集但未执行的测试可达性属于消费 ratch 输出的独立工具（需要 CI 工件与测试执行）。
 
 - Waiver：`Ratch-Exemption-Growth: <check_id> <kind> <value>`；regex 类取该行剩余部分（允许空格，不加引号）；budget 用 `path=cap`，只豁免到该上限。
+- 有期限的豁免：用 `until(value, "YYYY-MM-DD")` 包住路径 glob 或预算 cap；只有启用 `exemption-liveness` 才执行，且不计入 growth 键。
+- 稳定标签：`labelled(check, "name")` 设置全局唯一的报告标签；显式空/重复/冲突标签会使 manifest 加载失败（退出 3）。
+- CI 里的报告 diff：把上一份 JSON 报告存成 artifact，再跑 `ratch diff old.json new.json`；退出 1 表示新增/计数上升、非眼睛状态变差或非眼睛条目消失。
 
 **眼睛** — 证据，从不让一次运行失败：
 

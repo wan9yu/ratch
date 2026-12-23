@@ -1,8 +1,42 @@
 # Changelog
 
-## Unreleased
+## 0.2.5
+
+### Added
+
+- Exemption expiry: `ratch.exemptions.until(value, expires)` returns a
+  str/int wrapper carrying an ISO `YYYY-MM-DD` expiry; `Exemption` records
+  carry `expires`; `exemption-liveness` validates exact dates (malformed
+  ERROR), fails expired entries (anchor kind:value:expired:date; today is
+  not expired), reports nearest expiry in measured, and keeps expiry out of
+  exemption-growth keys. `until()` on budget paths is rejected; expiry is
+  enforced only when exemption-liveness is enabled.
+- Stable instance labels: optional `label` attribute and
+  `ratch.check.labelled(check, label)` helper; shared `resolve_labels`
+  used by Runner and exemption-liveness; explicit labels must be nonempty
+  and globally unique (manifest error exit 3); unlabeled checks keep id /
+  id#n; labelled siblings stay stable next to unlabeled siblings; adding a
+  label changes finding identity once.
+- `ratch diff old.json new.json --format json`: aggregates findings by
+  identity (sum max(1,count)), reports new/higher-count findings, resolved
+  findings, state changes, vanished entries, and eyes separately; eyes never
+  regress; PASS<->NOT_APPLICABLE listed but not regression; gate->eye and
+  worse ranks regress; base findings are not resolved when head errors;
+  WARN/unknown states error; runtime/schema/IO errors exit 3 with JSON error
+  doc (usage errors stderr exit 3); exit 0/1/3.
+- README EN/ZH recipes for dated exemptions, stable labels, and ratch diff
+  in CI; reporter/contract docstrings updated.
 
 ### Fixed
+
+- 0.2.4 audit fixes (can-newly-FAIL where noted): budget waivers require
+  `path=cap` and waive caps up to that value (a bare path now waives
+  nothing); anchor rows JSON-encode reserved extras with default=str;
+  history mode scans config identity whenever the view is not HEAD (index
+  included), keeps content findings in shallow clones, history plants use
+  seven-field records; HEAD commit body uses %b and body anchors strip
+  trailing newlines; regex exemption records accept whitespace/newline
+  patterns (unwaivable by trailers).
 
 - `exemption-growth` budget waivers require `path=cap` and waive caps up to
   that value; a bare path waives nothing; oversized later raises still FAIL.
@@ -17,6 +51,17 @@
   newlines (such patterns simply cannot be waived by trailers).
 - Docs: unified README EN/ZH usage and bullets, roadmap ladder/refusals,
   historical 0.2.0 plan note, stale wording removed, License section added.
+
+### Breaking / can-newly-FAIL
+
+- Dated exemptions can newly FAIL when expired and ERROR on malformed
+  dates in exemption-liveness; expiry is ignored by exemption-growth.
+- Explicit empty/duplicate/colliding labels fail manifest load (exit 3);
+  adding a label changes finding identity once.
+- The `diff` subcommand is new; `examples/new_code_diff.py` remains.
+- 0.2.4 audit fixes above: bare-path budget waivers no longer waive
+  anything; history-mode index identity is now scanned.
+- Self-test/teeth decay and re-anchor mechanism deferred beyond 0.2.5.
 
 ## 0.2.4
 

@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.2.4)
-Baseline: ratch 0.2.4, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.2.5)
+Baseline: ratch 0.2.5, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
 
 0.2.x is the forward development line: additive features, soundness
 fixes, labelled breaking cleanups and continuous refactoring are allowed
@@ -53,21 +53,16 @@ Detailed rules and breaking labels live in `CHANGELOG.md`.
   regex, budget), identity_allow, honest InjectedClock states, history commit
   scan, anchor compatibility tests.
 
-### 0.2.5 — Expiry, Self-test & Fixes
+### 0.2.5 — Expiry & Report Workflow (shipped)
 
-- 0.2.4 audit fixes (budget waiver caps, history identity/plants, serialization).
-- Exemption TTL: `until(...)` wrapper or expiry extra field, enforced by
-  exemption-liveness against `ws.now()`; expired FAIL, malformed ERROR;
-  measured nearest date.
-- Self-test/teeth decay: opt-in `plugin-registry(configured=True)` after
-  plants/fixtures follow configuration; unprovable configured instance FAIL.
-- Re-anchor contract only (re-pin to a green tag; no automatic renewal).
-
-### 0.2.6 — Report & Workflow
-
-First-class report diff after hardening state/schema/count/state-change
-semantics; stable instance labels; discovery JSON polish; external consumer
-recipes (argus-redact / tremor CI).
+Merged 0.2.5 + 0.2.6: 0.2.4 audit fixes; exemption expiry via
+`until(value, "YYYY-MM-DD")` enforced by exemption-liveness (expired FAIL,
+malformed ERROR, nearest expiry measured, expiry outside growth keys);
+stable instance labels (`labelled(check, "name")`, global uniqueness,
+manifest error exit 3); first-class `ratch diff old.json new.json` (count
+aggregation, eyes never regress, state rank/vanished/kind-flip rules, JSON
+schema v1, exit 0/1/3); docs/recipes. Configured self-test/teeth decay and
+re-anchor mechanism remain deferred; re-anchor contract documented.
 
 ### 0.3.0 — deliberate redesign (reserved)
 
@@ -102,8 +97,8 @@ recipes (argus-redact / tremor CI).
 - PathScope class, `CONTRACT.md`, a schema file, and opportunistic
   `_state` migration.
 - Inclusion-scope liveness and stale-budget helper fold.
-- TTL and teeth decay are planned for 0.2.5; report diff and stable labels
-  for 0.2.6.
+- Configured self-test/teeth decay and re-anchor mechanism (deferred;
+  re-anchor contract documented in 0.2.5).
 
 ## Discipline (躾)
 
