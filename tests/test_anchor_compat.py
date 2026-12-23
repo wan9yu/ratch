@@ -29,7 +29,7 @@ _FROZEN_0_2_2_MANIFEST = (
 )
 
 
-def anchor_compat_should_load_a_frozen_0_2_2_manifest_under_the_current_ratch():
+def anchor_compat_should_load_a_frozen_0_2_2_manifest_when_current_ratch_loads_it():
     module = load_manifest_source(
         _FROZEN_0_2_2_MANIFEST, "ratch_anchor_compat_frozen",
     )
