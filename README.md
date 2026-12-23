@@ -49,8 +49,8 @@ and CI install, run pytest, then `ratch check --compact`.
 
 **Provenance** — commit identity is no longer a person:
 
-- `no-forbidden-literal` — configured tokens in content, paths, or the tip commit; empty `patterns=` is VACUOUS; `exclude_paths=` skips content and filename
-- `no-first-person` — record prose without first-person voice; `paths=` / `exclude_paths=`; `strip_code=` blanks fenced and inline code of any backtick run length in .md; CJK self-reference is a substring match
+- `no-forbidden-literal` — configured tokens in content, paths, or commit identity; HEAD commit author/committer/subject/body is scanned in worktree/HEAD views (`commit=None` disables commit scanning); empty `patterns=` is VACUOUS; `exclude_paths=` skips content and filename
+- `no-first-person` — record prose without first-person voice; `paths=` / `exclude_paths=`; `strip_code=` blanks fenced and inline code of any backtick run length in .md; `docstrings=True` scans only Python docstrings (default paths then `*.md` + `*.py`); CJK self-reference is a substring match
 - `no-ai-signatures` — attribution trailers; `sources=` can add tags and files; `rng=` anchors the scan to a commit SHA; `allow=` drops allowed hit lines; `fail_stale=` requires each allow regex to suppress a hit line; a shallow clone FAILs (use `fetch-depth: 0`)
 
 **Debris agents leave in the tree:**
@@ -68,18 +68,18 @@ and CI install, run pytest, then `ratch check --compact`.
 
 **The agreement must apply to the agreement:**
 
-- `plugin-registry` — every plugin has plants, fixture, and headings (meta)
+- `plugin-registry` — every catalog plugin and manifest-local check has plants, fixture, headings and a proven bite (meta)
 - `manifest-purity` — `ratch_checks.py` is importable and repeatable
 - `no-internal-refs` — configured needles in tracked files; empty `needles=` is VACUOUS; `paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README `catalog_n` equals `discover()` (meta)
-- `value-parity` — one source regex capture pinned to target captures across tracked files; a mismatch or missing target FAILs, a broken source is ERROR
+- `value-parity` — one source regex capture pinned to target captures across tracked files; a mismatch or missing target FAILs, a broken source is ERROR; `multiline=True` matches targets with `re.MULTILINE` (anchors include the pattern, line from capture)
 - `exemption-liveness` — path-glob exclusions (exclude_paths / allow_paths / attr_allow_paths) must match a tracked path; zero entries is NOT_APPLICABLE (meta)
 - `exemption-growth` — manifest exemptions compared with an anchor commit; unwaived net growth FAILs; commit trailers `Ratch-Exemption-Growth: <check_id> <kind> <glob>` waive occurrences; anchor HEAD by default, shallow/missing/non-ancestor anchor ERROR, anchor=None VACUOUS (meta)
 - `docs-equal-fresh-render` — the generated region matches a live render (meta)
 - `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` chains climbing to the repo root (depth-aware AST; nested fixture walks pass); `paths=` / `exclude_paths=`; `ssot=` is the single exemption
 - `injected-clock` — raw `time` / `asyncio` / `datetime` reads outside the seam, called or captured; `strftime` and the argument-free conversions are arity gated, a literal-zero sleep yields instead of reading; `extra_time_attrs=` / `extra_dt_attrs=`;
   `clock_path` / `clock_paths=` exempt by exact path or directory suffix, `clock_paths=` arms on an existing file without a Clock type, `require_armed=` turns an absent seam VACUOUS, `budgets=` pins a file's clock reads; an unarmed run shows `unarmed: no Clock seam`
-- `confined-import` — listed imports stay in `allow_paths=`; `attr_allow_paths=` exempts call bans (defaults to allow_paths; pass `()` to keep them active); empty `names=` is VACUOUS
+- `confined-import` — listed imports stay in `allow_paths=`; `attr_allow_paths=` exempts attr scans (defaults to allow_paths; pass `()` to keep them active); `paths=` selects files, `match="call"` resolves canonical dotted names (aliases/from-imports/builtins.open; DOTted names per occurrence, line set) and `match="reference"` catches any load of canonical names; empty `names=`/`attrs=` is VACUOUS
 - `doc-cli-examples-valid` — documented ratch commands in shell fences and inline spans parse; extracted command count is examined, zero commands is VACUOUS; `inline=` toggles inline spans; usage synopses belong in `text` or bare fences (not parsed)
 - `no-autoclose-keywords-in-commits` — commit messages that would auto-close issues; `rng=` anchors the scan; a shallow clone FAILs (use `fetch-depth: 0`)
 

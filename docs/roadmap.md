@@ -1,8 +1,15 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.2.0)
-Baseline: ratch 0.2.2 — 643 tests, 28 catalog entry points (25 enabled),
+Status: agreed direction (after 0.2.3)
+Baseline: ratch 0.2.3 — 692 tests, 28 catalog entry points (25 enabled),
 Python >= 3.12, gates green.
+
+0.2.x is the forward development line: additive features, soundness
+fixes, labelled breaking cleanups and continuous refactoring are allowed
+in 0.2.x (CHANGELOG labels every can-newly-FAIL, renamed or removed id).
+0.3.0 is reserved for a deliberate redesign. Public manifest-facing import
+paths and constructor kwargs keep compatibility aliases through 0.2.x so
+consumer-shaped anchor trees keep loading; 0.3.0 removes them.
 
 ## North star
 
@@ -74,22 +81,42 @@ Discovery JSON (`ratch list --format json` and `ratch describe ID
 --format json`) with a shared schema_version 1 error document; list JSON
 is decoupled from manifest health (catalog entries plus manifest_error,
 exit 3); a tested `examples/new_code_diff.py` identity diff; and a README
-plugin-author recipe. No new checks. A 0.2.3 patch is conditional on
-adopter feedback (date grammar experiments); TTL enforcement, teeth
-decay and defaults tightening stay in 0.3.
+plugin-author recipe.
 
-### 0.3 — expiring passes and today's fire drill
+### 0.2.3 — Scope & Evidence (shipped)
 
-- Exemption TTL: entries may carry an expiry date or ticket; expired
-  entries fail.
-- Counterfactual self-test / teeth decay: prove plants and fixtures still
-  bite on the current tree, not only at birth. Until this lands, ratch's
-  own teeth are re-proved at registration by plugin-registry only; the
-  roadmap states that honestly rather than implying current proof.
-- Inclusion-scope liveness (`paths=`, `files=`) as an opt-in extension
-  (weaker than exclusions because an empty selector is already VACUOUS).
-- External tools on top of the JSON report: new-code/diff comparison and
-  collected-vs-executed test reachability (JUnit plus JSON).
+Shared `ratch/astscan.py` kernel (scope-aware import bindings, canonical
+dotted names, docstring nodes) and `sample_path()` for config-aware
+plants. ConfinedImport `paths=` / `match="call"|"reference"` with dotted/
+alias/builtin resolution and honest `examined_n`; unified `no-skipped-tests`
+(pytest + unittest adapters; legacy `NoPytestSkip` import kept for
+consumer-shaped anchors, mapped in exemption-growth); `Finding.line`
+populated where known; NoFirstPerson `docstrings=True`; NoForbiddenLiteral
+HEAD-commit scanning in worktree/HEAD views with `commit=None`; ValueParity
+`multiline=True`; PluginRegistry validates manifest-local checks by
+default. All breaking changes are labelled in CHANGELOG.
+
+### 0.2.4 — Exemption & Liveness (next)
+
+- Exemption TTL and structured exemption kinds (path glob / allow regex /
+  loc-cap budget growth), kind-aware liveness and growth, waiver grammar.
+- Counterfactual self-test / teeth decay: prove configured instances and
+  plants still bite on today's library code; InjectedClock honest
+  NOT_APPLICABLE and examined_n honesty; anchor re-anchor/waiver design;
+  NoForbiddenLiteral full-history `rng=`.
+
+### 0.2.5 — Report & Workflow
+
+- First-class report diff (planned `diff` subcommand) after hardening state/
+  schema semantics; stable
+  instance labels; discovery JSON polish; external consumer recipes
+  (argus-redact / tremor CI).
+
+### 0.3.0 — deliberate redesign (reserved)
+
+- Remove compatibility aliases (e.g. legacy `NoPytestSkip` module/id),
+  flip defaults validated in 0.2.x, and redesign the exemption/report
+  model (schema v2) if needed. Not a routine cleanup release.
 
 ### 1.0 — after one external consumer
 
@@ -118,13 +145,14 @@ decay and defaults tightening stay in 0.3.
 - Stale-budget helper fold and opportunistic `_state` migration.
 - Inclusion-scope liveness, exemption TTL, counterfactual self-test/teeth
   decay, new-code/diff mode in core, collected-vs-executed tool in core.
+  (TTL and teeth decay are scheduled for 0.2.4, not 0.3.0.)
 
 ## Discipline (躾)
 
 Discipline is mechanical, not a pep talk: small gate-green commits, dead
 metadata removed, contract in tested code rather than prose, an explicit
 refusal list, honest states over green wallpaper, and self-hosting
-(`catalog_n` stays 27). Adopters learn habits through gates: waivers are
+(`catalog_n` stays 28). Adopters learn habits through gates: waivers are
 explicit commit trailers, exemption growth fails net growth, TTL expires
 old passes, teeth decay re-proves plants on today's tree. Enforcement
 teeth are part of the plan: metadata removal leaves a test asserting the

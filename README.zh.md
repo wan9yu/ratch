@@ -39,8 +39,8 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 
 **出处** — 提交身份不再是某个人：
 
-- `no-forbidden-literal` — 你传入的字面量；空 `patterns=` 为 VACUOUS；`exclude_paths=` 跳过内容和文件名
-- `no-first-person` — 记录散文去掉第一人称；`paths=` / `exclude_paths=`；`strip_code=` 在 .md 中挖掉围栏与任意长度反引号行内代码；CJK 自称按子串匹配
+- `no-forbidden-literal` — 你传入的字面量；worktree/HEAD 视图下扫 HEAD commit 的 author/committer/subject/body（`commit=None` 关闭 commit 扫描）；空 `patterns=` 为 VACUOUS；`exclude_paths=` 跳过内容和文件名
+- `no-first-person` — 记录散文去掉第一人称；`paths=` / `exclude_paths=`；`strip_code=` 在 .md 中挖掉围栏与任意长度反引号行内代码；`docstrings=True` 只扫 Python docstring（默认路径变为 `*.md` + `*.py`）；CJK 自称按子串匹配
 - `no-ai-signatures` — 归属拖车；`sources=` 可加 tags/files；`rng=` 把扫描锚定到某个 commit SHA；`allow=` 按行放行；`fail_stale=` 要求每个 allow 正则至少压住一条命中行；浅克隆 FAIL（需 `fetch-depth: 0`）
 
 **树里会留下的残渣：**
@@ -58,18 +58,18 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 
 **约定也必须套在约定上：**
 
-- `plugin-registry` — 每个插件有植物、夹具和四段标题（meta）
+- `plugin-registry` — 每个 catalog 插件与 manifest 本地 check 都必须有植物、夹具、四段标题且证明会咬（meta）
 - `manifest-purity` — `ratch_checks.py` 可导入且可重复
 - `no-internal-refs` — 你传入的针；空 `needles=` 为 VACUOUS；`paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README 的 `catalog_n` 等于 `discover()`（meta）
-- `value-parity` — 单个 source 正则捕获钉住多个目标文件的捕获；不一致或目标缺失 FAIL，source 损坏为 ERROR
+- `value-parity` — 单个 source 正则捕获钉住多个目标文件的捕获；不一致或目标缺失 FAIL，source 损坏为 ERROR；`multiline=True` 用 `re.MULTILINE` 整文件匹配目标（anchor 含 pattern，line 取自捕获位置）
 - `exemption-liveness` — 路径 glob 排除（exclude_paths / allow_paths / attr_allow_paths）必须匹配某个 tracked 路径；零条目为 NOT_APPLICABLE（meta）
 - `exemption-growth` — 当前 manifest 豁免与锚点 commit 对比；未豁免的净增长 FAIL；commit trailer `Ratch-Exemption-Growth: <check_id> <kind> <glob>` 逐条豁免；默认 anchor HEAD，shallow/缺失/非祖先锚点 ERROR，anchor=None VACUOUS（meta）
 - `docs-equal-fresh-render` — 生成区等于现场渲染（meta）
 - `tests-repo-root-ssot` — 测试共用一个 ROOT，不自己 walk 到仓库根的 `__file__` 链（深度感知 AST；嵌套 fixture 相对路径放行）；`paths=` / `exclude_paths=`；`ssot=` 是唯一豁免
 - `injected-clock` — 接缝之外的 `time` / `asyncio` / `datetime` 读取，调用与裸引用都算；`strftime` 和无参转换按参数个数判定，字面零 sleep 是让出执行而非读取；`extra_time_attrs=` / `extra_dt_attrs=`；
   `clock_path` / `clock_paths=` 按完整路径或目录后缀豁免，`clock_paths=` 只要有文件即启用，无需 Clock 类型，`require_armed=` 让缺失的接缝变成 VACUOUS，`budgets=` 钉住单个文件的 clock 读取数；未武装时显示 `unarmed: no Clock seam`
-- `confined-import` — 列出的 import 只许在 `allow_paths=`；`attr_allow_paths=` 豁免调用禁令（默认继承 allow_paths；传 `()` 保持生效）；空 `names=` 为 VACUOUS
+- `confined-import` — 列出的 import 只许在 `allow_paths=`；`attr_allow_paths=` 豁免 attr 扫描（默认继承 allow_paths；传 `()` 保持生效）；`paths=` 选择文件，`match="call"` 解析规范点号名（别名/from-import/builtins.open；按出现位置、带行号）且 `match="reference"` 捕获规范名的任意读取；空 `names=`/`attrs=` 为 VACUOUS
 - `doc-cli-examples-valid` — 文档里 shell 围栏与行内反引号中的 ratch 命令能被 argparse 解析；按提取命令计数，零命令为 VACUOUS；`inline=` 开关行内抓取；用法纲要放 `text` 或裸围栏（不解析）
 - `no-autoclose-keywords-in-commits` — 提交说明不会误关 issue；`rng=` 锚定扫描；浅克隆 FAIL（需 `fetch-depth: 0`）
 

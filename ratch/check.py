@@ -12,9 +12,11 @@ Optional members are read with strict defaults via getattr:
 - exemptions(): iterable of (kind, glob, *reserved) pairs consumed by
   exemption-liveness; trailing items are reserved for future fields such
   as TTL and ignored today.
-Catalog registration (plugin-registry) is stricter than the runtime:
-registered plugins declare an explicit min_surface >= 1, while the runner
-defaults a manifest-local check to 1.
+Catalog registration (plugin-registry) requires catalog plugins to
+declare an explicit min_surface >= 1, while manifest-local checks default
+min_surface to 1. plugin-registry also validates manifest-local checks
+(classes outside ratch.checks) for four headings, min_surface >= 1,
+plants/fixture and assert_bites (no idle escape; eyes exempt).
 
 Workspace contract: stable members are tracked_files, read, read_at,
 ast, git_log, git_grep, git_is_ancestor, commit_identity, is_shallow, run,
@@ -24,10 +26,14 @@ unparseable_paths (new members are additive). fixture(kit) may receive
 None. ratch.testing provides FakeWorkspace, FakeClock, assert_bites and
 make_tmp_repo.
 
-SemVer: pre-1.0; can-newly-FAIL changes are minor-only; patches are
-can-newly-PASS or additive only; one-minor deprecation window. Finding
-identity is (label, rule_id, path, anchor); line and message are
-display-only.
+Versioning: pre-1.0. 0.2.x is the forward development line and may carry
+additive features, soundness fixes, labelled breaking cleanups and
+continuous refactoring (CHANGELOG lists every can-newly-FAIL, renamed or
+removed id). 0.3.0 is reserved for a deliberate redesign. Public
+manifest-facing import paths and constructor kwargs used by anchor
+manifests keep compatibility aliases through 0.2.x and are removed in
+0.3.0. Finding identity is (label, rule_id, path, anchor); line and
+message are display-only.
 
 Trust boundary: the manifest and plugins are arbitrary code and meta
 checks execute the checked view's manifest; historical anchor manifests

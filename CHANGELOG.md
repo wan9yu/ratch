@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.2.3
+
+### Added
+
+- `NoSkippedTests` / `no-skipped-tests`: one skip mechanism for pytest
+  (`skip`, `mark.skip`/`skipif` including `pytestmark`/`marks` values,
+  `importorskip`, aliases) and unittest (`skip`/`skipIf`/`skipUnless`,
+  `self.skipTest`, `SkipTest`, aliases); `frameworks=` default both;
+  canonical anchors; per-occurrence findings with `line`.
+- ConfinedImport `paths=` inclusion scope (None all, `()` selects nothing)
+  and `match="call"|"reference"`; canonical dotted-name resolution via
+  `ratch/astscan.py` (aliases, from-imports, `os.path` imports,
+  `builtins.open`; call mode does not follow assignment aliases); reference
+  mode catches any load of exact canonical names (annotations, attributes/
+  subscripts, passed callables, raises) but not import statements.
+- NoFirstPerson `docstrings=True`: AST docstring-only scanning for `.py`
+  with default paths `("*.md", "*.py")`, exact line offsets, forwarded
+  `unparseable_n`, docstring-aware plants.
+- NoForbiddenLiteral `commit="HEAD"` default: scans HEAD commit author/
+  committer/subject/body in worktree views (via `git log -1`, unborn-safe)
+  while keeping config identity; index view keeps config identity only;
+  `commit=None` disables commit scanning.
+- ValueParity `multiline=True`: target regexes compiled with
+  `re.MULTILINE` and matched whole-file; anchors include the pattern and
+  `line` comes from the capture position; multiline-aware plants/fixture.
+- PluginRegistry now validates manifest-local checks (classes outside
+  `ratch.checks`) by default: four-heading docstring, `min_surface`
+  default 1, plants/fixture callables, and `assert_bites` for gate checks
+  without the idle-constructor escape; eyes exempt; configured catalog
+  instances remain unproven by this meta-check.
+- `Finding.line` is populated for AST and line-scanned checks (bdd,
+  conflict markers, doc_cli, doc_counts, font_cdn, internal_refs,
+  manifest_purity, reassurance, repo_root_ssot, todo_issue,
+  vacuous_assert, value_parity, confined_import, no-skipped-tests);
+  path/commit/budget findings stay `null`.
+
+### Breaking / can-newly-FAIL
+
+- `no-pytest-skip` catalog entry point is replaced by `no-skipped-tests`;
+  `ratch.checks.pytest_skip.NoPytestSkip` remains importable with its old
+  id and pytest.skip-only behavior as a deprecated wrapper for
+  consumer-shaped anchor trees; `exemption-growth` maps `no-pytest-skip`
+  to `no-skipped-tests` on both sides so renames are not growth.
+- ConfinedImport now catches dotted/alias/builtin cases previously missed
+  (e.g. `import os; os.path.realpath(x)`, `import os.path; os.getenv()`,
+  bare `builtins.open` unless shadowed); anchors change from short attr
+  names to canonical dotted names (`getenv` -> `os.getenv`); findings
+  become one per occurrence with `line`; `examined_n` counts in-scope
+  files where an active scan ran (PASS may become VACUOUS).
+- PluginRegistry validates manifest-local checks by default; dark local
+  checks now FAIL (no opt-out); manifest-local `min_surface` defaults 1.
+- NoForbiddenLiteral scans HEAD commit in worktree/HEAD views by default;
+  `commit=None` disables commit scanning; index view keeps config only.
+- `Finding.line` text output gains `:line` where known (display-only).
+- Versioning policy: 0.2.x is the forward line allowing labelled breaking
+  cleanups and refactoring; 0.3.0 is reserved for redesign; public
+  manifest-facing import paths and constructor kwargs keep aliases
+  through 0.2.x and are removed in 0.3.0. Contract docstring and roadmap
+  updated.
+
 ## 0.2.2
 
 ### Added
