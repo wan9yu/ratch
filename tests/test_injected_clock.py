@@ -12,12 +12,12 @@ InjectedClock = importlib.import_module(
 ).InjectedClock
 
 
-def injected_clock_should_pass_when_no_clock_type_exists():
+def injected_clock_should_be_not_applicable_when_no_clock_type_exists():
     ws = FakeWorkspace(files={'app.py': 'import time\nnow = time.time()\n'})
 
     actual_state = InjectedClock().check(ws).state
 
-    expected_state = State.PASS
+    expected_state = State.NOT_APPLICABLE
     assert actual_state is expected_state
 
 
@@ -61,7 +61,7 @@ def injected_clock_should_fail_when_required_seam_is_absent_and_tree_has_unparse
     assert report.exit_code == 1
 
 
-def injected_clock_should_pass_when_seam_is_absent_and_not_required():
+def injected_clock_should_be_not_applicable_when_seam_is_absent_and_not_required():
     ws = FakeWorkspace(files={"app.py": "import time\nnow = time.time()\n"})
 
     result = InjectedClock(require_armed=False).check(ws)
@@ -69,8 +69,8 @@ def injected_clock_should_pass_when_seam_is_absent_and_not_required():
         [InjectedClock(require_armed=False)], ws,
     )
 
-    assert result.state is State.PASS
-    assert result.examined_n == 1
+    assert result.state is State.NOT_APPLICABLE
+    assert result.examined_n == 0
     assert report.exit_code == 0
 
 
@@ -266,12 +266,12 @@ def injected_clock_should_be_discoverable_when_registered_as_an_entry_point():
     assert loaded is InjectedClock
 
 
-def injected_clock_should_pass_when_clock_paths_file_is_absent():
+def injected_clock_should_be_not_applicable_when_clock_paths_file_is_absent():
     ws = FakeWorkspace(files={"app.py": "import time\nnow = time.time()\n"})
 
     result = InjectedClock(clock_paths=("pkg/clock.py",)).check(ws)
 
-    assert result.state is State.PASS
+    assert result.state is State.NOT_APPLICABLE
 
 
 def injected_clock_should_fail_when_clock_paths_exists_and_app_reads_time():
@@ -453,7 +453,7 @@ def injected_clock_should_fail_when_an_unaliased_dotted_import_binds_its_first_s
     assert result.findings[0].anchor == "asyncio.sleep"
 
 
-def injected_clock_should_pass_when_clock_paths_disables_the_class_scan():
+def injected_clock_should_be_not_applicable_when_clock_paths_disables_the_class_scan():
     ws = FakeWorkspace(files={
         "other/seam.py": "class Clock:\n    pass\n",
         "app.py": "import time\nnow = time.time()\n",
@@ -461,7 +461,7 @@ def injected_clock_should_pass_when_clock_paths_disables_the_class_scan():
 
     result = InjectedClock(clock_paths=("pkg/clock.py",)).check(ws)
 
-    assert result.state is State.PASS
+    assert result.state is State.NOT_APPLICABLE
 
 
 def injected_clock_should_pass_when_a_configured_clock_path_exempts_the_seam_file():
@@ -750,12 +750,13 @@ def injected_clock_should_raise_when_a_budget_is_not_positive():
     assert "budgets" in str(raised.value)
 
 
-def injected_clock_should_report_unarmed_when_no_clock_seam_exists():
+def injected_clock_should_report_not_applicable_and_measured_when_no_clock_seam_exists():
     ws = FakeWorkspace(files={"app.py": "import time\nnow = time.time()\n"})
 
     result = InjectedClock().check(ws)
 
-    assert result.state is State.PASS
+    assert result.state is State.NOT_APPLICABLE
+    assert result.examined_n == 0
     assert result.measured is not None
     assert "unarmed" in str(result.measured.value)
 
@@ -766,5 +767,15 @@ def injected_clock_should_be_vacuous_and_still_measured_when_armed_required_with
     result = InjectedClock(require_armed=True).check(ws)
 
     assert result.state is State.VACUOUS
+    assert result.measured is not None
+    assert "unarmed" in str(result.measured.value)
+
+
+def injected_clock_should_fail_when_budgets_are_configured_without_an_armed_seam():
+    ws = FakeWorkspace(files={"app.py": "import time\nnow = time.time()\n"})
+
+    result = InjectedClock(budgets={"app.py": 1}).check(ws)
+
+    assert result.state is State.FAIL
     assert result.measured is not None
     assert "unarmed" in str(result.measured.value)

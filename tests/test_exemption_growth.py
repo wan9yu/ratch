@@ -307,3 +307,197 @@ def exemption_growth_should_treat_a_renamed_skip_check_as_the_same_exemption_whe
     result = ExemptionGrowth().check(ws)
 
     assert result.state is State.PASS
+
+
+def _manifest_returning(expression):
+    return (
+        "class HookCheck:\n"
+        "    id = 'hook-check'\n"
+        "    def exemptions(self):\n"
+        f"        return {expression}\n"
+        "CHECKS = [HookCheck()]\n"
+    )
+
+
+def exemption_growth_should_fail_when_an_allow_regex_is_added_without_a_waiver():
+    old = _manifest_returning("[]")
+    new = _manifest_returning(
+        "[('allow_regex', r'@users\\.noreply\\.github\\.com')]"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == (
+        "hook-check:allow_regex:@users\\.noreply\\.github\\.com"
+    )
+
+
+def exemption_growth_should_pass_when_a_regex_waiver_contains_spaces():
+    old = _manifest_returning("[]")
+    new = _manifest_returning("[('allow_regex', 'Co-Authored-By: Bot')]")
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+        git_log_text=(
+            "Ratch-Exemption-Growth: hook-check allow_regex "
+            "Co-Authored-By: Bot\n"
+        ),
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.PASS
+
+
+def exemption_growth_should_ignore_allow_regex_changes_when_tracking_is_off():
+    old = _manifest_returning("[]")
+    new = _manifest_returning("[('allow_regex', 'BroadPattern')]")
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+    )
+
+    result = ExemptionGrowth(track_allow_regex=False).check(ws)
+
+    assert result.state is State.PASS
+
+
+def exemption_growth_should_treat_identity_allow_regex_as_a_distinct_kind_when_allow_regex_exists():
+    old = _manifest_returning("[('allow_regex', 'Bot')]")
+    new = _manifest_returning("[('identity_allow_regex', 'Bot')]")
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == (
+        "hook-check:identity_allow_regex:Bot"
+    )
+
+
+def exemption_growth_should_fail_when_a_budget_is_raised():
+    old = _manifest_returning("[('budget', 'big.py', 1200)]")
+    new = _manifest_returning("[('budget', 'big.py', 1300)]")
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == "hook-check:budget:big.py"
+    assert "1200 -> 1300" in result.findings[0].message
+
+
+def exemption_growth_should_pass_when_a_budget_is_lowered():
+    old = _manifest_returning("[('budget', 'big.py', 1200)]")
+    lowered = _manifest_returning("[('budget', 'big.py', 1100)]")
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": lowered},
+        history={"HEAD": {"ratch_checks.py": old}},
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.PASS
+
+
+def exemption_growth_should_pass_when_a_budget_is_removed():
+    old = _manifest_returning("[('budget', 'big.py', 1200)]")
+    removed = _manifest_returning("[]")
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": removed},
+        history={"HEAD": {"ratch_checks.py": old}},
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.PASS
+
+
+def exemption_growth_should_fail_when_a_budget_is_newly_added():
+    old = _manifest_returning("[]")
+    new = _manifest_returning("[('budget', 'big.py', 1200)]")
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.FAIL
+    assert "new cap 1200" in result.findings[0].message
+
+
+def exemption_growth_should_pass_when_a_budget_growth_is_waived():
+    old = _manifest_returning("[('budget', 'big.py', 1200)]")
+    new = _manifest_returning("[('budget', 'big.py', 1300)]")
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+        git_log_text=(
+            "Ratch-Exemption-Growth: hook-check budget big.py\n"
+        ),
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.PASS
+
+
+def exemption_growth_should_error_when_two_budget_caps_conflict():
+    old = _manifest_returning("[]")
+    new = _manifest_returning(
+        "[('budget', 'big.py', 1200), ('budget', 'big.py', 1300)]"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.ERROR
+    assert "conflicting budget" in result.diagnostic
+
+
+def exemption_growth_should_error_when_a_budget_cap_is_boolean():
+    old = _manifest_returning("[]")
+    new = _manifest_returning("[('budget', 'big.py', True)]")
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.ERROR
+
+
+def exemption_growth_should_fail_when_a_loc_cap_budget_is_raised():
+    old = (
+        "from ratch.checks.loc_cap import LocCap\n"
+        "CHECKS = [LocCap(budgets={'big.py': 1200})]\n"
+    )
+    new = (
+        "from ratch.checks.loc_cap import LocCap\n"
+        "CHECKS = [LocCap(budgets={'big.py': 1300})]\n"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == "loc-cap:budget:big.py"

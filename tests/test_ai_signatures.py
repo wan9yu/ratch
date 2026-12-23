@@ -375,3 +375,82 @@ def no_ai_signatures_should_pass_when_a_files_allow_is_used_with_fail_stale():
     ).check(ws)
 
     assert result.state is State.PASS
+
+
+def no_ai_signatures_should_pass_when_identity_allow_fullmatches_the_identity_email():
+    sha = "1a2b3c4d5e6f7a8b"
+    email = "actions@users.noreply.github.com"
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        git_log_text=_log((
+            sha, "tremor-bot", email, "tremor-bot", email, "chore: tick\n",
+        )),
+    )
+
+    result = NoAiSignatures(
+        identity_allow=(r"actions@users\.noreply\.github\.com",),
+        fail_stale=True,
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+
+def no_ai_signatures_should_fail_when_identity_allow_matches_only_a_name_with_fail_stale():
+    sha = "1a2b3c4d5e6f7a8b"
+    email = "actions@users.noreply.github.com"
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        git_log_text=_log((
+            sha, "tremor-bot", email, "tremor-bot", email, "chore: tick\n",
+        )),
+    )
+
+    result = NoAiSignatures(
+        identity_allow=(r"tremor-bot",),
+        fail_stale=True,
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert any(f.anchor == "tremor-bot" for f in result.findings)
+
+
+def no_ai_signatures_should_not_suppress_body_hits_when_identity_allow_matches():
+    sha = "1a2b3c4d5e6f7a8b"
+    email = "actions@users.noreply.github.com"
+    body = f"feat: thing\n\nCo-Authored-By: Bot <{email}>\n"
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        git_log_text=_log((
+            sha, "tremor-bot", email, "tremor-bot", email, body,
+        )),
+    )
+
+    result = NoAiSignatures(
+        identity_allow=(r"actions@users\.noreply\.github\.com",),
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert any("Co-Authored-By:" in f.anchor for f in result.findings)
+
+
+def no_ai_signatures_should_expose_allow_and_identity_allow_records_when_exemptions_are_read():
+    allow = (r"line-pattern",)
+    identity = (r"identity-pattern",)
+
+    check = NoAiSignatures(allow=allow, identity_allow=identity)
+
+    assert list(check.exemptions()) == [
+        ("allow_regex", r"line-pattern"),
+        ("identity_allow_regex", r"identity-pattern"),
+    ]
+
+
+def no_ai_signatures_should_raise_when_identity_allow_is_used_without_the_log_source():
+    import pytest
+
+    with pytest.raises(ValueError) as raised:
+        NoAiSignatures(
+            sources=("tags",), identity_allow=(r"bot",),
+        )
+
+    assert "identity_allow" in str(raised.value)

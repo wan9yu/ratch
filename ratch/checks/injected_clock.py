@@ -227,11 +227,12 @@ class InjectedClock:
         and every clock_paths entry exempt a file by exact path or by
         a "/" prefixed suffix. paths= limits which modules are
         examined, and examined_n below min_surface is VACUOUS. An
-        unarmed check reports PASS when the tree has a parseable
-        module, with a measured note "unarmed: no Clock seam", and
-        VACUOUS with zero examined modules under require_armed=True; an
-        unparseable *.py is forwarded either way, so the runner still
-        fails the gate.
+        unarmed check reports NOT_APPLICABLE with examined_n=0 and a
+        measured note "unarmed: no Clock seam"; require_armed=True reports
+        VACUOUS with examined_n=0; budgets= configured without an armed
+        seam FAIL (the pins cannot be verified); an unparseable *.py is
+        forwarded either way, so the runner fails the gate before
+        NOT_APPLICABLE is honored.
 
     Why:
         Tests and production must share one clock; a raw now() call
@@ -338,20 +339,35 @@ class InjectedClock:
             if self.clock_paths is None and _has_clock_class(tree):
                 found_clock = True
         if not found_clock:
-            # The runner re-derives the shipped state from examined_n, so a
-            # required seam with nothing armed must report zero examined
-            # modules; reporting the parseable count would fold back to PASS.
-            n = 0 if self.require_armed else len(trees)
+            measured = MeasuredValue(
+                value="unarmed: no Clock seam",
+                state=MState.ABSENT,
+                source="clock_seam",
+                measured_at=ws.now(),
+            )
+            if self.budgets:
+                findings = [
+                    Finding(
+                        self.id, path, "missing",
+                        message="budget requires an armed clock seam",
+                    )
+                    for path in sorted(self.budgets)
+                ]
+                return Result(
+                    self.id, State.FAIL, examined_n=0,
+                    skipped_n=ws.skipped_n,
+                    unparseable_n=ws.unparseable_n, findings=findings,
+                    measured=measured,
+                )
+            state = (
+                State.VACUOUS if self.require_armed
+                else State.NOT_APPLICABLE
+            )
             return Result(
-                self.id, self._state([], n),
-                examined_n=n, skipped_n=ws.skipped_n,
+                self.id, state, examined_n=0,
+                skipped_n=ws.skipped_n,
                 unparseable_n=ws.unparseable_n, findings=[],
-                measured=MeasuredValue(
-                    value="unarmed: no Clock seam",
-                    state=MState.ABSENT,
-                    source="clock_seam",
-                    measured_at=ws.now(),
-                ),
+                measured=measured,
             )
         findings = []
         examined_n = 0
@@ -374,6 +390,12 @@ class InjectedClock:
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=ws.unparseable_n, findings=findings,
         )
+
+    def exemptions(self):
+        return [
+            ("budget", path, cap)
+            for path, cap in sorted(self.budgets.items())
+        ]
 
     def plants(self, ws):
         files = {

@@ -3,6 +3,7 @@ from collections.abc import Iterable
 
 from ratch.check import Plant
 from ratch.checks import match_globs
+from ratch.exemptions import NON_PATH_KINDS, check_records
 from ratch.registry import load_manifest_source
 from ratch.result import Finding, Result, State, instance_labels
 from ratch.testing import FakeWorkspace
@@ -105,58 +106,30 @@ class ExemptionLiveness:
         findings = []
         examined_n = 0
         for check, check_id, owner in zip(checks, ids, owners):
-            hook = getattr(check, "exemptions", None)
-            if not callable(hook):
-                continue
-            entries = hook()
-            if (
-                isinstance(entries, (str, bytes))
-                or not isinstance(entries, Iterable)
-            ):
+            try:
+                records = check_records(owner, check)
+            except ValueError as exc:
                 return Result(
                     self.id, State.ERROR, examined_n=0,
                     skipped_n=ws.skipped_n, findings=[],
-                    diagnostic=(
-                        f"{owner}: exemptions() must return "
-                        "(kind, glob) pairs"
-                    ),
+                    diagnostic=str(exc),
                 )
-            for entry in entries:
-                if isinstance(entry, (str, bytes)):
-                    return Result(
-                        self.id, State.ERROR, examined_n=0,
-                        skipped_n=ws.skipped_n, findings=[],
-                        diagnostic=(
-                            f"{owner}: malformed exemption entry: {entry!r}"
-                        ),
-                    )
-                try:
-                    kind, glob, *_ = entry
-                except (TypeError, ValueError):
-                    return Result(
-                        self.id, State.ERROR, examined_n=0,
-                        skipped_n=ws.skipped_n, findings=[],
-                        diagnostic=(
-                            f"{owner}: malformed exemption entry: {entry!r}"
-                        ),
-                    )
-                if not isinstance(kind, str) or not isinstance(glob, str):
-                    return Result(
-                        self.id, State.ERROR, examined_n=0,
-                        skipped_n=ws.skipped_n, findings=[],
-                        diagnostic=(
-                            f"{owner}: malformed exemption entry: {entry!r}"
-                        ),
-                    )
+            for record in records:
+                if record.kind in NON_PATH_KINDS:
+                    continue
                 examined_n += 1
                 if any(
-                    match_globs(path, (glob,)) for path in tracked
+                    match_globs(path, (record.value,)) for path in tracked
                 ):
                     continue
                 findings.append(
                     Finding(
-                        self.id, owner, f"{kind}:{glob}",
-                        message=f"stale exemption: {kind}={glob}",
+                        self.id, owner,
+                        f"{record.kind}:{record.value}",
+                        message=(
+                            f"stale exemption: {record.kind}="
+                            f"{record.value}"
+                        ),
                     )
                 )
         if findings:

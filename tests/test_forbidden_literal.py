@@ -153,7 +153,7 @@ def no_forbidden_literal_should_disable_commit_scanning_when_commit_is_none():
 
 
 def no_forbidden_literal_should_raise_when_commit_is_unknown():
-    commit = "history"
+    commit = "unknown"
 
     with pytest.raises(ValueError) as raised:
         NoForbiddenLiteral(patterns=_PATTERNS, commit=commit)
@@ -229,3 +229,83 @@ def no_forbidden_literal_should_scan_head_body_when_enabled_and_disable_commit_v
 
     assert default_result.state is State.FAIL
     assert disabled_result.state is State.PASS
+
+
+def no_forbidden_literal_should_raise_when_rng_is_used_without_history():
+    rng = "0" * 40
+
+    with pytest.raises(ValueError) as raised:
+        NoForbiddenLiteral(patterns=_PATTERNS, rng=rng)
+
+    assert "rng" in str(raised.value)
+
+
+def no_forbidden_literal_should_scan_history_from_rng_when_commit_is_history(tmp_path):
+    banned = "cl" + "aude"
+    repo = make_tmp_repo(tmp_path, {"ok.py": "x = 1\n"})
+    anchor = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "--allow-empty", "-qm",
+         f"add {banned}"],
+        check=True,
+    )
+
+    head_sha = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--short=9", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    result = NoForbiddenLiteral(
+        patterns=_PATTERNS, commit="history", rng=anchor,
+    ).check(Workspace(repo, "worktree"))
+
+    assert result.state is State.FAIL
+    assert any(
+        f.anchor == f"{head_sha}:subject:add {banned}"
+        for f in result.findings
+    )
+
+
+def no_forbidden_literal_should_error_when_a_history_rng_is_not_an_ancestor(tmp_path):
+    repo = make_tmp_repo(tmp_path, {"ok.py": "x = 1\n"})
+
+    result = NoForbiddenLiteral(
+        patterns=_PATTERNS, commit="history", rng="0" * 40,
+    ).check(Workspace(repo, "worktree"))
+
+    assert result.state is State.ERROR
+    assert "rng" in result.diagnostic
+
+
+def no_forbidden_literal_should_fail_when_history_is_scanned_in_a_shallow_clone():
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"}, shallow=True,
+    )
+
+    result = NoForbiddenLiteral(
+        patterns=_PATTERNS, commit="history",
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert any(f.path == "<git>" and f.anchor == "shallow"
+               for f in result.findings)
+
+
+def no_forbidden_literal_should_skip_history_when_history_mode_is_used_in_index_view():
+    banned = "cl" + "aude"
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        view="index",
+        git_log_text=(
+            "ffffff111\x00Dev\x00dev@example.test\x00Dev\x00"
+            f"dev@example.test\x00add {banned}\x00\n"
+        ),
+    )
+
+    result = NoForbiddenLiteral(
+        patterns=_PATTERNS, commit="history",
+    ).check(ws)
+
+    assert result.state is State.PASS

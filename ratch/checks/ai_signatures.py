@@ -27,12 +27,20 @@ class NoAiSignatures:
         default None scans the whole history. allow=() holds regexes
         matched (case-insensitive) against the line containing a hit; a
         matching line is dropped (per line), while a mixed commit with an
-        allowed line and a non-allowed line still fails. fail_stale=True
-        requires every allow= regex to suppress at least one hit line in
-        the scanned range; unused entries FAIL (path <allow>, anchor the
+        allowed line and a non-allowed line still fails. identity_allow=()
+        holds regexes fullmatched against author/committer name/email
+        lines (commit identity fields) only; a matching identity line is
+        dropped, while message-body hits still fail unless allow= matches
+        the line. A name-only entry does not suppress an email-line hit and
+        counts as stale; allow the identity field line that carries the
+        hit. fail_stale=True requires every allow= regex (and every
+        identity_allow= regex) to suppress at least one hit line in the
+        scanned range; unused entries FAIL (path <allow>, anchor the
         pattern). Liveness is over the scanned range only: with rng= a
         pre-range allow is stale, and history is immutable so this mostly
-        catches typos. Shallow early-returns skip stale checks.
+        catches typos. Shallow early-returns skip stale checks. exemptions()
+        exposes allow= as allow_regex and identity_allow= as
+        identity_allow_regex for exemption-growth.
 
     Why:
         An AI attribution trailer or bot identity is a provenance leak that
@@ -64,7 +72,7 @@ class NoAiSignatures:
         "\N{ROBOT FACE}",
         r"[\w.+-]+@users\.noreply\.[\w.]+",
     ), min_surface=1, sources=("log",), files=(), rng=None, allow=(),
-            fail_stale=False):
+            fail_stale=False, identity_allow=()):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.patterns = tuple(patterns)
@@ -73,8 +81,14 @@ class NoAiSignatures:
         self.files = tuple(files)
         self.rng = rng
         self.allow = tuple(allow)
+        self.identity_allow = tuple(identity_allow)
+        if self.identity_allow and "log" not in self.sources:
+            raise ValueError("identity_allow requires sources containing log")
         self.fail_stale = fail_stale
         self._allow = tuple(re.compile(p, re.IGNORECASE) for p in self.allow)
+        self._identity = tuple(
+            re.compile(p, re.IGNORECASE) for p in self.identity_allow
+        )
 
     def _state(self, findings, examined_n):
         if findings:
@@ -86,7 +100,8 @@ class NoAiSignatures:
     def _is_shallow(self, ws):
         return ws.is_shallow()
 
-    def _scan(self, haystack, path, prefix, findings, used):
+    def _scan(self, haystack, path, prefix, findings, used, identity_used,
+              identity_lines):
         for pattern in self.patterns:
             rx = re.compile(pattern, re.IGNORECASE)
             hit = False
@@ -96,12 +111,21 @@ class NoAiSignatures:
                 if end == -1:
                     end = len(haystack)
                 line = haystack[start:end]
+                line_index = haystack.count("\n", 0, start)
                 allowed = [
                     i for i, a in enumerate(self._allow) if a.search(line)
                 ]
-                if allowed:
+                identity = []
+                if line_index < identity_lines:
+                    identity = [
+                        i for i, a in enumerate(self._identity)
+                        if a.fullmatch(line)
+                    ]
+                if allowed or identity:
                     for i in allowed:
                         used[i] = True
+                    for i in identity:
+                        identity_used[i] = True
                     continue
                 hit = True
             if hit:
@@ -131,6 +155,7 @@ class NoAiSignatures:
                 skipped_n=ws.skipped_n, diagnostic=error,
             )
         used = [False] * len(self._allow)
+        identity_used = [False] * len(self._identity)
         if "log" in self.sources:
             range_spec = f"{self.rng}..HEAD" if self.rng else None
             try:
@@ -149,7 +174,10 @@ class NoAiSignatures:
                 an, ae, cn, ce, body = fields[i + 1:i + 6]
                 examined_n += 1
                 haystack = "\n".join([an, ae, cn, ce, body])
-                self._scan(haystack, "<commit>", sha[:9], findings, used)
+                self._scan(
+                    haystack, "<commit>", sha[:9], findings, used,
+                    identity_used, 4,
+                )
         if "tags" in self.sources:
             proc = ws.run([
                 "git", "for-each-ref", "refs/tags",
@@ -158,20 +186,32 @@ class NoAiSignatures:
             blob = proc.stdout or ""
             if blob.strip():
                 examined_n += 1
-                self._scan(blob, "<tag>", "tag", findings, used)
+                self._scan(
+                    blob, "<tag>", "tag", findings, used,
+                    identity_used, 0,
+                )
         if "files" in self.sources:
             tracked = set(ws.tracked_files())
             for path in self.files:
                 if path not in tracked:
                     continue
                 examined_n += 1
-                self._scan(ws.read(path), path, path, findings, used)
+                self._scan(
+                    ws.read(path), path, path, findings, used,
+                    identity_used, 0,
+                )
         if self.fail_stale:
             for i, pattern in enumerate(self.allow):
                 if not used[i]:
                     findings.append(
                         Finding(self.id, "<allow>", pattern,
                                 message=f"stale allow: {pattern}")
+                    )
+            for i, pattern in enumerate(self.identity_allow):
+                if not identity_used[i]:
+                    findings.append(
+                        Finding(self.id, "<allow>", pattern,
+                                message=f"stale identity_allow: {pattern}")
                     )
         return Result(
             self.id, self._state(findings, examined_n),
@@ -181,6 +221,13 @@ class NoAiSignatures:
                 ws, self.rng if "log" in self.sources else None,
             ),
         )
+
+    def exemptions(self):
+        entries = [("allow_regex", p) for p in self.allow]
+        entries.extend(
+            ("identity_allow_regex", p) for p in self.identity_allow
+        )
+        return entries
 
     def plants(self, ws):
         sha = "0f1e2d3c4b5a6978"

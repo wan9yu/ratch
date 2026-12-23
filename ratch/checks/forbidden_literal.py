@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from ratch.check import Plant
-from ratch.checks import match_globs
+from ratch.checks import anchor_error, anchor_measure, match_globs
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -34,9 +34,15 @@ class NoForbiddenLiteral:
         scans git config identity plus, in worktree views, the HEAD commit
         author/committer/subject/body via git log (HEAD view already
         carries HEAD fields in commit_identity; index view keeps config
-        identity only, so a bad HEAD does not block commit --amend);
+        identity only, so a bad HEAD does not block commit --amend).
+        commit="history" scans every commit in rng..HEAD (or all reachable
+        commits when rng=None) with anchors <sha>:<field>:<value>, skips
+        history in index view, keeps config identity in worktree only and
+        skips commit_identity in HEAD view to avoid duplicate HEAD fields;
+        a shallow clone FAILs, an invalid/non-ancestor rng is ERROR.
         commit=None disables every commit vector (config identity and HEAD
-        commit) and does not count a commit surface in examined_n.
+        commit) and does not count a commit surface in examined_n; rng is
+        only accepted with commit="history".
 
     Why:
         An author-tool literal in shipped content, a path, or a commit trailer
@@ -59,15 +65,20 @@ class NoForbiddenLiteral:
     tolerates_unparseable = False
 
     def __init__(self, patterns=(), min_surface=1, exclude_paths=(),
-                 commit: str | None = "HEAD"):
+                 commit: str | None = "HEAD", rng=None):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
-        if commit not in ("HEAD", None):
-            raise ValueError("commit must be 'HEAD' or None")
+        if commit not in ("HEAD", "history", None):
+            raise ValueError(
+                "commit must be 'HEAD', 'history' or None"
+            )
+        if rng is not None and commit != "history":
+            raise ValueError("rng requires commit='history'")
         self.patterns = tuple(patterns)
         self.min_surface = min_surface
         self.exclude_paths = tuple(exclude_paths)
         self.commit = commit
+        self.rng = rng
 
     def _state(self, findings, examined_n):
         if findings:
@@ -75,6 +86,16 @@ class NoForbiddenLiteral:
         if examined_n < self.min_surface:
             return State.VACUOUS
         return State.PASS
+
+    def _scan_fields(self, fields, compiled, findings, prefix=""):
+        for field, value in fields.items():
+            for pattern, rx in compiled:
+                if rx.search(str(value)):
+                    anchor = f"{prefix}{field}:{value}"
+                    findings.append(
+                        Finding(self.id, "<commit>", anchor,
+                                message=f"commit {anchor}")
+                    )
 
     def check(self, ws):
         if not self.patterns:
@@ -85,9 +106,11 @@ class NoForbiddenLiteral:
         tracked = ws.tracked_files()
         cached = ws.view == "index"
         head = ws.view == "HEAD"
+        compiled = [
+            (pattern, re.compile(pattern)) for pattern in self.patterns
+        ]
         findings = []
-        for pattern in self.patterns:
-            rx = re.compile(pattern)
+        for pattern, rx in compiled:
             for path, line, text in ws.git_grep(pattern, cached=cached, head=head):
                 if match_globs(path, self.exclude_paths):
                     continue
@@ -103,45 +126,97 @@ class NoForbiddenLiteral:
                     findings.append(
                         Finding(self.id, path, path, message=f"filename: {path}")
                     )
-            if self.commit is not None:
-                for field, value in ws.commit_identity().items():
-                    if rx.search(str(value)):
-                        anchor = f"{field}:{value}"
-                        findings.append(
-                            Finding(self.id, "<commit>", anchor,
-                                    message=f"commit {anchor}")
-                        )
-                if ws.view == "worktree":
-                    raw = ws.git_log(
-                        fmt="%an%x00%ae%x00%cn%x00%ce%x00%s%x00%b",
-                        extra=["-1"],
+        measured = None
+        if self.commit == "history":
+            if ws.view != "index":
+                measured = anchor_measure(ws, self.rng)
+                if ws.is_shallow():
+                    return Result(
+                        self.id, State.FAIL,
+                        examined_n=len(tracked),
+                        skipped_n=ws.skipped_n,
+                        findings=[Finding(
+                            self.id, "<git>", "shallow",
+                            message="shallow clone; history is incomplete; "
+                                    "use fetch-depth: 0",
+                        )],
+                        measured=measured,
                     )
-                    if raw.strip():
-                        parts = raw.rstrip("\n").split("\x00", 5)
-                        if len(parts) == 6:
-                            an, ae, cn, ce, subject, body = parts
-                            fields = {
+                error = anchor_error(ws, self.rng)
+                if error:
+                    return Result(
+                        self.id, State.ERROR, examined_n=0,
+                        skipped_n=ws.skipped_n, findings=[],
+                        diagnostic=error,
+                    )
+                range_spec = f"{self.rng}..HEAD" if self.rng else None
+                try:
+                    raw = ws.git_log(
+                        fmt="%H%x00%an%x00%ae%x00%cn%x00%ce%x00%s%x00%b%x00",
+                        rng=range_spec,
+                    )
+                except RuntimeError as exc:
+                    return Result(
+                        self.id, State.ERROR, examined_n=0,
+                        skipped_n=ws.skipped_n, findings=[],
+                        diagnostic=str(exc),
+                    )
+                fields = raw.split("\x00")
+                for i in range(0, len(fields) - 6, 7):
+                    sha = fields[i].strip()
+                    if not sha:
+                        continue
+                    an, ae, cn, ce, subject, body = fields[i + 1:i + 7]
+                    self._scan_fields(
+                        {
+                            "author_name": an,
+                            "author_email": ae,
+                            "committer_name": cn,
+                            "committer_email": ce,
+                            "subject": subject,
+                            "body": body,
+                        },
+                        compiled, findings, prefix=f"{sha[:9]}:",
+                    )
+                if ws.view == "worktree":
+                    self._scan_fields(
+                        dict(ws.commit_identity()), compiled, findings,
+                    )
+        elif self.commit == "HEAD":
+            self._scan_fields(
+                dict(ws.commit_identity()), compiled, findings,
+            )
+            if ws.view == "worktree":
+                raw = ws.git_log(
+                    fmt="%an%x00%ae%x00%cn%x00%ce%x00%s%x00%b",
+                    extra=["-1"],
+                )
+                if raw.strip():
+                    parts = raw.rstrip("\n").split("\x00", 5)
+                    if len(parts) == 6:
+                        an, ae, cn, ce, subject, body = parts
+                        self._scan_fields(
+                            {
                                 "author_name": an,
                                 "author_email": ae,
                                 "committer_name": cn,
                                 "committer_email": ce,
                                 "subject": subject,
                                 "body": body,
-                            }
-                            for field, value in fields.items():
-                                if rx.search(str(value)):
-                                    anchor = f"{field}:{value}"
-                                    findings.append(
-                                        Finding(
-                                            self.id, "<commit>", anchor,
-                                            message=f"commit {anchor}",
-                                        )
-                                    )
-        examined_n = len(tracked) + (1 if self.commit is not None else 0)
+                            },
+                            compiled, findings,
+                        )
+        commit_surface = 0
+        if self.commit is not None:
+            if self.commit == "history" and ws.view == "index":
+                commit_surface = 0
+            else:
+                commit_surface = 1
+        examined_n = len(tracked) + commit_surface
         return Result(
             self.id, self._state(findings, examined_n),
             examined_n=examined_n, skipped_n=ws.skipped_n,
-            unparseable_n=0, findings=findings,
+            unparseable_n=0, findings=findings, measured=measured,
         )
 
     def exemptions(self):

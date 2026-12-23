@@ -320,3 +320,45 @@ def exemption_liveness_should_error_when_an_exemption_entry_is_a_string():
 
     assert result.state is State.ERROR
     assert "malformed exemption entry" in result.diagnostic
+
+
+def exemption_liveness_should_be_not_applicable_when_only_non_path_entries_exist():
+    manifest = (
+        "class HookCheck:\n"
+        "    id = 'hook-check'\n"
+        "    def exemptions(self):\n"
+        "        return [('allow_regex', 'x'), ('budget', 'app.py', 1200)]\n"
+        "CHECKS = [HookCheck()]\n"
+    )
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": manifest,
+        "app.py": "x = 1\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.NOT_APPLICABLE
+    assert result.examined_n == 0
+
+
+def exemption_liveness_should_still_check_path_kinds_when_regex_and_budget_entries_exist():
+    manifest = (
+        "class HookCheck:\n"
+        "    id = 'hook-check'\n"
+        "    def exemptions(self):\n"
+        "        return [('allow_regex', 'x'), "
+        "('exclude_paths', 'docs/**')]\n"
+        "CHECKS = [HookCheck()]\n"
+    )
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": manifest,
+        "README.md": "x\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].identity == (
+        "exemption-liveness", "hook-check", "exclude_paths:docs/**",
+    )
+    assert result.examined_n == 1

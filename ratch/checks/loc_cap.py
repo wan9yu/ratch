@@ -91,6 +91,12 @@ class LocCap:
             examined_n=examined_n, skipped_n=ws.skipped_n, findings=findings,
         )
 
+    def exemptions(self):
+        return [
+            ("budget", path, cap)
+            for path, cap in sorted(self.budgets.items())
+        ]
+
     def plants(self, ws):
         blob = "x = 1\n" * (self.max_lines + 1)
         yield Plant(

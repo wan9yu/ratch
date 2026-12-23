@@ -35,10 +35,10 @@ def derive_state(raw, examined_n, unparseable_n, tolerates_unparseable,
     """Re-derive the shipped state for one check from its raw report."""
     if raw is State.ERROR:
         return State.ERROR
-    if raw is State.NOT_APPLICABLE:
-        return State.NOT_APPLICABLE
     if unparseable_n > 0 and not tolerates_unparseable:
         return State.FAIL
+    if raw is State.NOT_APPLICABLE:
+        return State.NOT_APPLICABLE
     return verdict(findings, examined_n, min_surface)
 
 

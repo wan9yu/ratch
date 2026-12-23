@@ -333,3 +333,17 @@ def runner_should_number_duplicate_labels_when_two_checks_share_an_id():
 
     assert [e.label for e in report.entries] == ["dup#1", "dup#2"]
     assert report.results["dup"].examined_n == 2
+
+
+def runner_should_fail_a_not_applicable_result_when_a_python_file_is_unparseable():
+    from ratch.checks.injected_clock import InjectedClock
+    from ratch.testing import FakeWorkspace
+    ws = FakeWorkspace(files={
+        "app.py": "x = 1\n",
+        "broken.py": "def broken(:\n",
+    })
+
+    report = Runner(use_nice=False).run([InjectedClock()], ws)
+
+    assert report.results["injected-clock"].state is State.FAIL
+    assert report.exit_code == 1

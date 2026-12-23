@@ -6,20 +6,17 @@ import sys
 from collections import Counter
 
 from ratch.check import Plant
-from ratch.exemptions import collect_exemptions
+from ratch.exemptions import (
+    BUDGET_KIND,
+    REGEX_KINDS,
+    collect_exemption_records,
+    parse_record,
+)
 from ratch.registry import load_manifest_source
 from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 _ID_ALIASES = {"no-pytest-skip": "no-skipped-tests"}
-
-
-def _normalize(entries):
-    return [
-        (_ID_ALIASES.get(owner, owner), kind, glob)
-        for owner, kind, glob in entries
-    ]
-
 
 _ANCHOR_SCRIPT = """
 import json
@@ -32,13 +29,37 @@ if not manifest.is_file():
     print("[]")
 else:
     sys.path.insert(0, str(tree))
-    from ratch.exemptions import collect_exemptions
     from ratch.registry import load_manifest_source
 
     module = load_manifest_source(
         manifest.read_text(encoding="utf-8"), "ratch_checks_anchor",
     )
-    print(json.dumps(collect_exemptions(getattr(module, "CHECKS", ()))))
+    rows = []
+    for check in getattr(module, "CHECKS", ()):
+        owner = getattr(check, "id", repr(check))
+        hook = getattr(check, "exemptions", None)
+        if not callable(hook):
+            continue
+        raw = hook()
+        if isinstance(raw, (str, bytes)):
+            raise ValueError(f"{owner}: exemptions() must be iterable")
+        for entry in raw:
+            if isinstance(entry, (str, bytes)):
+                raise ValueError(
+                    f"{owner}: malformed exemption entry: {entry!r}"
+                )
+            try:
+                items = list(entry)
+            except TypeError:
+                raise ValueError(
+                    f"{owner}: malformed exemption entry: {entry!r}"
+                )
+            if len(items) < 2:
+                raise ValueError(
+                    f"{owner}: malformed exemption entry: {entry!r}"
+                )
+            rows.append([owner, *items])
+    print(json.dumps(rows))
 """
 
 _WITHOUT = (
@@ -76,22 +97,61 @@ def _manifest_exemptions_at(ws, anchor, manifest):
         raw = json.loads(proc.stdout or "[]")
     except ValueError as exc:
         raise RuntimeError(f"anchor manifest output: {exc}") from exc
-    return [tuple(item) for item in raw]
+    records = []
+    for row in raw:
+        if not isinstance(row, list) or len(row) < 2:
+            raise RuntimeError(f"anchor exemption row malformed: {row!r}")
+        records.append(parse_record(row[0], row[1:]))
+    return records
+
+
+def _owner(name):
+    return _ID_ALIASES.get(name, name)
+
+
+def _growth_counts(records, track_allow_regex):
+    counts = Counter()
+    for record in records:
+        if record.kind == BUDGET_KIND:
+            continue
+        if record.kind in REGEX_KINDS and not track_allow_regex:
+            continue
+        counts[(_owner(record.owner), record.kind, record.value)] += 1
+    return counts
+
+
+def _budgets(records):
+    budgets = {}
+    for record in records:
+        if record.kind != BUDGET_KIND:
+            continue
+        key = (_owner(record.owner), record.kind, record.value)
+        cap = record.extra[0]
+        if key in budgets and budgets[key] != cap:
+            raise ValueError(
+                f"{record.owner}: conflicting budget exemptions for "
+                f"{record.value}"
+            )
+        budgets[key] = cap
+    return budgets
 
 
 def _waivers(ws, anchor, prefix):
     raw = ws.git_log(fmt="%B", rng=f"{anchor}..HEAD")
     waived = Counter()
-    for line in raw.splitlines():
-        line = line.strip()
+    for raw_line in raw.splitlines():
+        line = raw_line.strip()
         if not line.startswith(prefix):
             continue
         rest = line[len(prefix):].strip()
-        parts = rest.split()
-        if len(parts) != 3:
+        parts = rest.split(None, 2)
+        if len(parts) < 3:
             raise ValueError(f"malformed waiver trailer: {line}")
-        owner = _ID_ALIASES.get(parts[0], parts[0])
-        waived[(owner, parts[1], parts[2])] += 1
+        owner, kind, value = parts
+        owner = _ID_ALIASES.get(owner, owner)
+        if kind not in REGEX_KINDS and len(value.split()) != 1:
+            raise ValueError(f"malformed waiver trailer: {line}")
+        waived[(owner, kind, value)] += 1
     return waived
 
 
@@ -99,20 +159,26 @@ class ExemptionGrowth:
     """Fail when manifest exemptions grow net against an anchor commit.
 
     Rule:
-        Compare the normalized multiset of (check_id, kind, glob)
-        exemptions from the current view's manifest against the manifest
-        at anchor (default "HEAD", so worktree or index versus HEAD).
-        Any commit-ish ancestor of HEAD can be the anchor (pinned SHA,
-        tag, or merge-base); first adoption pins the anchor at the
-        adoption commit or tag so the delta is zero and no waiver is
-        needed. A shallow repository, a missing or non-ancestor anchor,
-        an unreadable current or anchor manifest, or a malformed waiver
-        trailer is ERROR; anchor=None and an absent manifest are VACUOUS.
-        Growth is FAIL unless offset by commit trailers in anchor..HEAD
-        with the grammar
-        Ratch-Exemption-Growth: <check_id> <kind> <glob>; each trailer
-        waives one occurrence, and anyone with commit access may waive
-        (the commit log is the audit trail).
+        Compare normalized exemptions from the current view's manifest
+        against the manifest at anchor (default "HEAD", so worktree or
+        index versus HEAD). Any commit-ish ancestor of HEAD can be the
+        anchor (pinned SHA, tag, or merge-base); first adoption pins the
+        anchor at the adoption commit or tag so the delta is zero and no
+        waiver is needed. Path and regex exemptions (allow_regex,
+        identity_allow_regex when track_allow_regex=True, the default)
+        use multiset growth. Budget exemptions ("budget", path, cap) are
+        directional: a new budget or a raised cap is growth; lowering or
+        removing a budget is not; conflicting caps for one check/path are
+        ERROR. A shallow repository, a missing or non-ancestor anchor,
+        an unreadable current or anchor manifest, conflicting budgets, or
+        a malformed waiver trailer is ERROR; anchor=None and an absent
+        manifest are VACUOUS. Growth is FAIL unless offset by commit
+        trailers in anchor..HEAD: path/budget trailers use
+        Ratch-Exemption-Growth: <check_id> <kind> <value>; regex kinds
+        take the rest of the line as the pattern (spaces allowed, no
+        quoting; patterns cannot have leading/trailing whitespace or
+        newlines). Each trailer waives one occurrence; anyone with commit
+        access may waive (the commit log is the audit trail).
 
     Why:
         An exemption is a hole in a gate; the set must only shrink or
@@ -124,12 +190,12 @@ class ExemptionGrowth:
         manifest with one) and a clean fixture (same manifest at HEAD).
 
     Not this:
-        Not a baseline file and not a writer. Not a waiver for
-        inclusion scopes (paths=, files=) or regex allow= entries. Not a
-        liveness check for existing exemptions (see exemption-liveness).
-        Historical anchor manifests execute in a fresh subprocess from
-        the archived anchor tree, with the same trust model as the
-        current manifest: arbitrary code from the repository.
+        Not a baseline file and not a writer. Not a waiver for inclusion
+        scopes (paths=, files=). Not a liveness check for existing
+        exemptions (see exemption-liveness). Historical anchor manifests
+        execute in a fresh subprocess from the archived anchor tree,
+        with the same trust model as the current manifest: arbitrary code
+        from the repository.
     """
 
     id = "exemption-growth"
@@ -138,13 +204,15 @@ class ExemptionGrowth:
 
     def __init__(self, min_surface=1, anchor: str | None = "HEAD",
                  manifest="ratch_checks.py",
-                 waiver_prefix="Ratch-Exemption-Growth:"):
+                 waiver_prefix="Ratch-Exemption-Growth:",
+                 track_allow_regex=True):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
         self.anchor = anchor
         self.manifest = manifest
         self.waiver_prefix = waiver_prefix
+        self.track_allow_regex = track_allow_regex
 
     def _state(self, findings, examined_n):
         return verdict(findings, examined_n, self.min_surface)
@@ -189,36 +257,65 @@ class ExemptionGrowth:
                 source, "ratch_exemption_growth_current",
             )
             current_checks = list(getattr(module, "CHECKS", ()))
-            current_entries = _normalize(
-                collect_exemptions(current_checks)
+            current_records = collect_exemption_records(current_checks)
+            current_keys = _growth_counts(
+                current_records, self.track_allow_regex,
             )
+            current_budgets = _budgets(current_records)
         except Exception as exc:
             return self._error(f"current manifest: {exc}", ws)
         try:
-            anchor_entries = _normalize(_manifest_exemptions_at(
+            anchor_records = _manifest_exemptions_at(
                 ws, self.anchor, self.manifest,
-            ))
+            )
+            anchor_keys = _growth_counts(
+                anchor_records, self.track_allow_regex,
+            )
+            anchor_budgets = _budgets(anchor_records)
         except Exception as exc:
             return self._error(f"anchor manifest: {exc}", ws)
         try:
             waived = _waivers(ws, self.anchor, self.waiver_prefix)
         except Exception as exc:
             return self._error(str(exc), ws)
-        delta = Counter(current_entries) - Counter(anchor_entries)
         findings = []
+        delta = Counter(current_keys) - Counter(anchor_keys)
         for key in sorted(delta):
+            owner, kind, value = key
             unwaived = delta[key] - waived.get(key, 0)
             if unwaived <= 0:
                 continue
-            check_id, kind, glob = key
             findings.append(
                 Finding(
                     self.id, self.manifest,
-                    f"{check_id}:{kind}:{glob}",
+                    f"{owner}:{kind}:{value}",
                     count=unwaived,
                     message=(
-                        f"unwaived exemption growth: {check_id} "
-                        f"{kind} {glob} (+{unwaived})"
+                        f"unwaived exemption growth: {owner} "
+                        f"{kind} {value} (+{unwaived})"
+                    ),
+                )
+            )
+        for key in sorted(current_budgets):
+            owner, kind, path = key
+            cap = current_budgets[key]
+            anchor_cap = anchor_budgets.get(key)
+            if anchor_cap is not None and cap <= anchor_cap:
+                continue
+            if waived.get(key, 0) > 0:
+                continue
+            detail = (
+                f"new cap {cap}" if anchor_cap is None
+                else f"{anchor_cap} -> {cap}"
+            )
+            findings.append(
+                Finding(
+                    self.id, self.manifest,
+                    f"{owner}:{kind}:{path}",
+                    count=1,
+                    message=(
+                        f"unwaived exemption growth: {owner} "
+                        f"budget {path} ({detail})"
                     ),
                 )
             )
