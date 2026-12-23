@@ -9,13 +9,20 @@ Optional members are read with strict defaults via getattr:
 - kind: "gate" (eyes do not affect the exit code; meta checks are gates)
 - min_surface: 1
 - tolerates_unparseable: False
+- label: optional stable report label (labelled(check, label) helper);
+  explicit labels must be nonempty and globally unique, otherwise the
+  manifest fails to load (exit 3); unlabeled checks use id / id#n
 - exemptions(): iterable of (kind, value, *reserved) tuples consumed by
   exemption-liveness and exemption-growth. Path kinds exclude_paths /
   allow_paths / attr_allow_paths carry globs; allow_regex /
   identity_allow_regex carry patterns; budget is ("budget", path, cap)
-  with a non-bool int cap;
-  trailing items on other kinds stay reserved for future fields such as
-  TTL and are ignored today. Unknown kinds keep legacy glob liveness.
+  with a non-bool int cap. Trailing items on other kinds are reserved
+  and ignored. Exemptions can carry an expiry via until(value, expires)
+  on the value (or budget cap): exemption-liveness validates exact
+  YYYY-MM-DD dates (expired FAIL, malformed ERROR) and reports the
+  nearest expiry; expiry is enforced only when exemption-liveness is
+  enabled and is excluded from exemption-growth keys. Unknown kinds keep
+  legacy glob liveness.
 Catalog registration (plugin-registry) requires catalog plugins to
 declare an explicit min_surface >= 1, while manifest-local checks default
 min_surface to 1. plugin-registry also validates manifest-local checks
@@ -57,6 +64,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from ratch.result import Result
+
+
+def labelled(check, label):
+    """Attach a stable report label to a check instance; return it."""
+    if not isinstance(label, str) or not label.strip():
+        raise ValueError(f"check label must be a nonempty string: {label!r}")
+    check.label = label
+    return check
 
 if TYPE_CHECKING:
     # TYPE_CHECKING-only: resolves the Workspace forward reference for

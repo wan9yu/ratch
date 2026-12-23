@@ -1,4 +1,6 @@
 """Shared exemption collection for liveness and growth checks."""
+import datetime
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -12,7 +14,41 @@ __all__ = [
     "collect_exemption_records",
     "collect_exemptions",
     "parse_record",
+    "until",
 ]
+
+_DATE_RX = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _validate_expiry(expires):
+    if not isinstance(expires, str) or not _DATE_RX.fullmatch(expires):
+        raise ValueError(f"expiry must be YYYY-MM-DD: {expires!r}")
+    try:
+        datetime.date.fromisoformat(expires)
+    except ValueError as exc:
+        raise ValueError(f"expiry must be YYYY-MM-DD: {expires!r}") from exc
+
+
+class _UntilStr(str):
+    expires: str
+
+
+class _UntilInt(int):
+    expires: str
+
+
+def until(value, expires):
+    """Attach an ISO YYYY-MM-DD expiry to a string or int budget cap."""
+    _validate_expiry(expires)
+    if isinstance(value, str):
+        wrapped = str.__new__(_UntilStr, str(value))
+        wrapped.expires = expires
+        return wrapped
+    if isinstance(value, int) and not isinstance(value, bool):
+        wrapped = int.__new__(_UntilInt, int(value))
+        wrapped.expires = expires
+        return wrapped
+    raise ValueError("until value must be a str or non-bool int")
 
 PATH_KINDS = frozenset({"exclude_paths", "allow_paths", "attr_allow_paths"})
 REGEX_KINDS = frozenset({"allow_regex", "identity_allow_regex"})
@@ -26,6 +62,7 @@ class Exemption:
     kind: str
     value: str
     extra: tuple = ()
+    expires: str | None = None
 
 
 def _raw_entries(owner, check):
@@ -83,11 +120,17 @@ def _record(owner, entry):
         raise ValueError(
             f"{owner}: malformed exemption entry: {entry!r}"
         )
-    kind, value, extra = items[0], items[1], tuple(items[2:])
-    if not isinstance(kind, str) or not isinstance(value, str):
+    kind, raw_value, extra = items[0], items[1], tuple(items[2:])
+    if not isinstance(kind, str) or not isinstance(raw_value, str):
         raise ValueError(
             f"{owner}: malformed exemption entry: {entry!r}"
         )
+    expires = getattr(raw_value, "expires", None)
+    if expires is not None and not isinstance(expires, str):
+        raise ValueError(
+            f"{owner}: malformed exemption entry: {entry!r}"
+        )
+    value = str(raw_value)
     if kind == BUDGET_KIND:
         if len(extra) != 1:
             raise ValueError(
@@ -100,8 +143,16 @@ def _record(owner, entry):
                 f"{owner}: malformed exemption entry: budget cap must "
                 "be an int"
             )
-        extra = (cap,)
-    return Exemption(owner, kind, value, extra)
+        if expires is None:
+            cap_expires = getattr(cap, "expires", None)
+            if cap_expires is not None:
+                if not isinstance(cap_expires, str):
+                    raise ValueError(
+                        f"{owner}: malformed exemption entry: {entry!r}"
+                    )
+                expires = cap_expires
+        extra = (int(cap),)
+    return Exemption(owner, kind, value, extra, expires)
 
 
 def parse_record(owner, entry):

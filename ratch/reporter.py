@@ -51,7 +51,10 @@ Discovery JSON schema v1 (list --format json / describe ID --format json):
   "signature": "(...)"}; signature is display-only and provisional until
   1.0.
 - error: {"schema_version": 1, "error": "<message>"} for check/list/
-  describe JSON errors, with a stderr line and exit code 3.
+  describe/diff JSON errors, with a stderr line and exit code 3.
+- diff: schema v1 (ratch/diff.py): regressions, new, resolved,
+  state_changes, vanished, eyes; exit 0 no regression, 1 regression,
+  3 error. Usage/argparse errors print stderr and exit 3 without JSON.
 """
 import json
 

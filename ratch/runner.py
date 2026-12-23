@@ -26,7 +26,7 @@ import os
 from dataclasses import dataclass, field
 
 from ratch.result import (
-    Finding, Result, State, instance_labels, run_exit_code, verdict,
+    Finding, Result, State, resolve_labels, run_exit_code, verdict,
 )
 
 
@@ -101,7 +101,7 @@ class Runner:
             if getattr(check, "kind", "gate") != "eye"
         ]
         exit_code = run_exit_code(gates)
-        labels = instance_labels([check.id for check in checks])
+        labels = resolve_labels(checks)
         entries = [
             Entry(
                 label=label,

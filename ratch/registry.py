@@ -10,6 +10,8 @@ import importlib.util
 import pathlib
 import tempfile
 
+from ratch.result import resolve_labels
+
 __all__ = ["discover", "load_manifest", "load_manifest_source", "resolve_root"]
 
 
@@ -34,7 +36,9 @@ def load_manifest(repo_root):
         return []
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return list(module.CHECKS)
+    checks = list(module.CHECKS)
+    resolve_labels(checks)
+    return checks
 
 
 def load_manifest_source(source, name="ratch_checks"):
@@ -47,6 +51,8 @@ def load_manifest_source(source, name="ratch_checks"):
         raise RuntimeError("could not load manifest")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    if hasattr(module, "CHECKS"):
+        resolve_labels(list(module.CHECKS))
     return module
 
 

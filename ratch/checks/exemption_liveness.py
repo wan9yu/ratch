@@ -1,10 +1,17 @@
 """Exemption-liveness meta-check."""
+import datetime
+import re
+
 from ratch.check import Plant
 from ratch.checks import match_globs
 from ratch.exemptions import NON_PATH_KINDS, check_records
 from ratch.registry import load_manifest_source
-from ratch.result import Finding, Result, State, instance_labels
+from ratch.result import (
+    Finding, MeasuredValue, MState, Result, State, resolve_labels,
+)
 from ratch.testing import FakeWorkspace
+
+_DATE_RX = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 _MANIFEST = "ratch_checks.py"
 
@@ -34,9 +41,13 @@ class ExemptionLiveness:
         least one tracked path via match_globs; allow_regex,
         identity_allow_regex and budget entries are skipped and not
         counted. A glob matching zero tracked paths is FAIL with path =
-        owner id (id#n for duplicate ids in the manifest) and anchor
-        kind:value. examined_n counts path entries verified; zero entries
-        is NOT_APPLICABLE (exit 0).
+        owner label (stable label or id#n for duplicates in the manifest)
+        and anchor kind:value. Entries carrying an until() expiry have
+        their exact YYYY-MM-DD date checked against ws.now(): expired is
+        FAIL (anchor kind:value:expired:date), malformed is ERROR, today
+        is not expired; measured reports the nearest expiry date.
+        examined_n counts path entries verified; zero entries is
+        NOT_APPLICABLE (exit 0).
         A missing manifest is VACUOUS; an unloadable or unparseable
         manifest, or one missing CHECKS, is ERROR. Liveness is path-level
         existence only (no would-be-finding tracking); inclusion scopes
@@ -101,11 +112,19 @@ class ExemptionLiveness:
                 diagnostic="manifest missing CHECKS",
             )
         checks = list(checks)
-        ids = [getattr(check, "id", repr(check)) for check in checks]
-        owners = instance_labels(ids)
+        try:
+            owners = resolve_labels(checks)
+        except ValueError as exc:
+            return Result(
+                self.id, State.ERROR, examined_n=0,
+                skipped_n=ws.skipped_n, findings=[],
+                diagnostic=str(exc),
+            )
         findings = []
         examined_n = 0
-        for check, check_id, owner in zip(checks, ids, owners):
+        expiry_dates = []
+        today = ws.now()
+        for check, owner in zip(checks, owners):
             try:
                 records = check_records(owner, check)
             except ValueError as exc:
@@ -115,6 +134,36 @@ class ExemptionLiveness:
                     diagnostic=str(exc),
                 )
             for record in records:
+                if record.expires is not None:
+                    try:
+                        if not _DATE_RX.fullmatch(record.expires):
+                            raise ValueError(record.expires)
+                        expires_date = datetime.date.fromisoformat(
+                            record.expires
+                        )
+                    except ValueError:
+                        return Result(
+                            self.id, State.ERROR, examined_n=0,
+                            skipped_n=ws.skipped_n, findings=[],
+                            diagnostic=(
+                                f"{owner}: malformed expiry: "
+                                f"{record.expires!r}"
+                            ),
+                        )
+                    expiry_dates.append(expires_date)
+                    if expires_date < today:
+                        findings.append(
+                            Finding(
+                                self.id, owner,
+                                f"{record.kind}:{record.value}:expired:"
+                                f"{record.expires}",
+                                message=(
+                                    f"expired exemption: {record.kind}="
+                                    f"{record.value} (expired "
+                                    f"{record.expires})"
+                                ),
+                            )
+                        )
                 if record.kind in NON_PATH_KINDS:
                     continue
                 examined_n += 1
@@ -132,23 +181,55 @@ class ExemptionLiveness:
                         ),
                     )
                 )
+        measured = None
+        if expiry_dates:
+            nearest = min(expiry_dates)
+            measured = MeasuredValue(
+                value=f"nearest expiry {nearest.isoformat()}",
+                state=MState.MEASURED,
+                source="exemption_expiry",
+                measured_at=today,
+            )
         if findings:
             return Result(
                 self.id, State.FAIL, examined_n=examined_n,
                 skipped_n=ws.skipped_n, findings=findings,
+                measured=measured,
             )
         if examined_n == 0:
             return Result(
                 self.id, State.NOT_APPLICABLE, examined_n=0,
                 skipped_n=ws.skipped_n, findings=[],
+                measured=measured,
                 diagnostic="no exemption globs configured",
             )
         return Result(
             self.id, self._state([], examined_n),
             examined_n=examined_n, skipped_n=ws.skipped_n, findings=[],
+            measured=measured,
         )
 
     def plants(self, ws):
+        expired_manifest = (
+            "from ratch.exemptions import until\n"
+            "class HookCheck:\n"
+            "    id = 'hook-check'\n"
+            "    def exemptions(self):\n"
+            "        return [('exclude_paths', "
+            "until('docs/**', '2000-01-01'))]\n"
+            "CHECKS = [HookCheck()]\n"
+        )
+        yield Plant(
+            label="expired-exclude",
+            planted_ws=FakeWorkspace(files={
+                "ratch_checks.py": expired_manifest,
+                "docs/a.md": "x\n",
+            }),
+            expected=(
+                self.id, "hook-check",
+                "exclude_paths:docs/**:expired:2000-01-01",
+            ),
+        )
         yield Plant(
             label="stale-exclude",
             planted_ws=FakeWorkspace(files={

@@ -42,6 +42,11 @@ class LocCap:
         self.paths = None if paths is None else tuple(paths)
         self.budgets = {}
         for path, cap in (budgets or {}).items():
+            if getattr(path, "expires", None) is not None:
+                raise ValueError(
+                    "until() is not supported on budget paths; "
+                    "wrap the budget cap"
+                )
             if (not isinstance(cap, int) or isinstance(cap, bool)
                     or cap < max_lines):
                 raise ValueError("budgets must be ints >= max_lines")

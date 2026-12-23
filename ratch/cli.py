@@ -11,6 +11,7 @@ import sys
 from contextlib import redirect_stdout
 
 from ratch import distribution_version
+from ratch.diff import diff_files, render_diff_json, render_diff_text
 from ratch.registry import discover, load_manifest, resolve_root
 from ratch.reporter import (
     render_describe_json,
@@ -50,6 +51,12 @@ def build_parser():
     describe = sub.add_parser("describe")
     describe.add_argument("id")
     describe.add_argument(
+        "--format", choices=("text", "json"), default="text",
+    )
+    diff = sub.add_parser("diff")
+    diff.add_argument("old")
+    diff.add_argument("new")
+    diff.add_argument(
         "--format", choices=("text", "json"), default="text",
     )
     return parser
@@ -132,6 +139,22 @@ def cmd_describe(check_id, fmt="text"):
     return 0
 
 
+def cmd_diff(old_path, new_path, fmt="text"):
+    try:
+        result = diff_files(old_path, new_path)
+    except Exception as exc:
+        message = str(exc) or type(exc).__name__
+        print(f"ratch: {message}", file=sys.stderr)
+        if fmt == "json":
+            sys.stdout.write(render_error_json(message))
+        return 3
+    if fmt == "json":
+        sys.stdout.write(render_diff_json(result))
+    else:
+        sys.stdout.write(render_diff_text(result))
+    return 1 if result["regressions"] else 0
+
+
 def _print_empty(root):
     manifest = root / "ratch_checks.py"
     if manifest.is_file():
@@ -206,6 +229,8 @@ def main(argv=None):
         return cmd_list(root, args.format)
     if args.command == "describe":
         return cmd_describe(args.id, args.format)
+    if args.command == "diff":
+        return cmd_diff(args.old, args.new, args.format)
 
     if args.compact:
         os.environ["RATCH_COMPACT"] = "1"

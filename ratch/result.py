@@ -89,6 +89,52 @@ def instance_labels(ids):
     return labels
 
 
+def _check_id(check):
+    return getattr(check, "id", repr(check))
+
+
+def resolve_labels(checks):
+    """Resolve globally unique labels for checks; validate explicit labels.
+
+    Explicit ``label`` attributes must be nonempty strings, unique across
+    checks, and must not collide with any other resolved label. Unlabeled
+    checks keep instance_labels behavior among unlabeled siblings of the
+    same id; explicitly labelled siblings keep their labels.
+    """
+    checks = list(checks)
+    labels: list[str] = [""] * len(checks)
+    explicit = {}
+    for index, check in enumerate(checks):
+        raw = getattr(check, "label", None)
+        if raw is None:
+            continue
+        if not isinstance(raw, str) or not raw.strip():
+            raise ValueError(
+                f"check label must be a nonempty string: {raw!r}"
+            )
+        if raw in explicit:
+            raise ValueError(f"duplicate check label: {raw}")
+        explicit[raw] = index
+        labels[index] = raw
+    unlabeled = {}
+    for index, check in enumerate(checks):
+        if labels[index]:
+            continue
+        unlabeled.setdefault(_check_id(check), []).append(index)
+    for check_id, indices in unlabeled.items():
+        if len(indices) == 1:
+            labels[indices[0]] = check_id
+        else:
+            for number, index in enumerate(indices, start=1):
+                labels[index] = f"{check_id}#{number}"
+    seen = {}
+    for index, label in enumerate(labels):
+        if label in seen:
+            raise ValueError(f"check label collision: {label}")
+        seen[label] = index
+    return labels
+
+
 def run_exit_code(results: Iterable[Result]) -> int:
     present = {r.state for r in results}
     for state in PRECEDENCE:

@@ -1,3 +1,5 @@
+import datetime
+
 import pytest
 
 from ratch.checks.bdd_conventions import BddTestConventions
@@ -362,3 +364,143 @@ def exemption_liveness_should_still_check_path_kinds_when_regex_and_budget_entri
         "exemption-liveness", "hook-check", "exclude_paths:docs/**",
     )
     assert result.examined_n == 1
+
+
+def _dated_manifest(kind, value_expr, extra=""):
+    return (
+        "from ratch.exemptions import until\n"
+        "class HookCheck:\n"
+        "    id = 'hook-check'\n"
+        "    def exemptions(self):\n"
+        f"        return [('{kind}', {value_expr})]\n"
+        + extra +
+        "CHECKS = [HookCheck()]\n"
+    )
+
+
+def exemption_liveness_should_fail_when_a_dated_exemption_is_expired():
+    manifest = _dated_manifest(
+        "exclude_paths", "until('docs/**', '2026-01-01')",
+    )
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": manifest,
+        "docs/a.md": "x\n",
+    }, today=datetime.date(2026, 6, 1))
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].identity == (
+        "exemption-liveness", "hook-check",
+        "exclude_paths:docs/**:expired:2026-01-01",
+    )
+    assert result.measured is not None
+    assert "nearest expiry 2026-01-01" in str(result.measured.value)
+
+
+def exemption_liveness_should_pass_and_report_nearest_expiry_when_dates_are_today_and_future():
+    manifest = (
+        "from ratch.exemptions import until\n"
+        "class HookCheck:\n"
+        "    id = 'hook-check'\n"
+        "    def exemptions(self):\n"
+        "        return [('exclude_paths', until('docs/**', '2026-06-01')), "
+        "('allow_regex', until('Bot', '2027-01-01'))]\n"
+        "CHECKS = [HookCheck()]\n"
+    )
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": manifest,
+        "docs/a.md": "x\n",
+    }, today=datetime.date(2026, 6, 1))
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.PASS
+    assert result.measured is not None
+    assert "nearest expiry 2026-06-01" in str(result.measured.value)
+
+
+def exemption_liveness_should_error_when_a_dated_exemption_has_a_malformed_date():
+    manifest = (
+        "class Bad(str):\n"
+        "    expires = '2026-1-1'\n"
+        "class HookCheck:\n"
+        "    id = 'hook-check'\n"
+        "    def exemptions(self):\n"
+        "        return [('exclude_paths', Bad('docs/**'))]\n"
+        "CHECKS = [HookCheck()]\n"
+    )
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": manifest,
+        "docs/a.md": "x\n",
+    })
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.ERROR
+    assert "malformed expiry" in result.diagnostic
+
+
+def exemption_liveness_should_fail_when_an_expired_skipped_kind_is_not_counted():
+    manifest = _dated_manifest(
+        "allow_regex", "until('Bot', '2000-01-01')",
+    )
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": manifest,
+        "app.py": "x\n",
+    }, today=datetime.date(2026, 6, 1))
+
+    result = ExemptionLiveness().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.examined_n == 0
+    assert result.findings[0].anchor == "allow_regex:Bot:expired:2000-01-01"
+
+
+def exemption_liveness_should_raise_when_until_receives_invalid_values_and_dates():
+    from ratch.exemptions import until
+
+    errors = []
+    for value, expires in [("docs/**", "2026-1-1"), ("docs/**", "20260101"),
+                           (True, "2026-01-01"), (1.5, "2026-01-01")]:
+        try:
+            until(value, expires)
+        except ValueError as exc:
+            errors.append(str(exc))
+
+    assert len(errors) == 4
+
+
+def exemption_liveness_should_raise_when_until_wraps_a_budget_path():
+    from ratch.checks.injected_clock import InjectedClock
+    from ratch.checks.loc_cap import LocCap
+    from ratch.exemptions import until
+
+    errors = []
+    for factory in [
+        lambda: LocCap(budgets={until("big.py", "2027-01-01"): 1200}),
+        lambda: InjectedClock(budgets={until("big.py", "2027-01-01"): 2}),
+    ]:
+        try:
+            factory()
+        except ValueError as exc:
+            errors.append(str(exc))
+
+    assert len(errors) == 2
+
+
+def exemption_liveness_should_pass_when_expiry_is_added_to_an_existing_exemption():
+    from ratch.checks.exemption_growth import ExemptionGrowth
+    old = _dated_manifest("exclude_paths", "'docs/**'")
+    new = _dated_manifest(
+        "exclude_paths", "until('docs/**', '2027-01-01')",
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+        today=datetime.date(2026, 6, 1),
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.PASS
