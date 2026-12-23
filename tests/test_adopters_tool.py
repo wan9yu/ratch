@@ -53,7 +53,9 @@ def _public_fetch(url, token=None):
     if "/contents/" in url:
         return {
             "type": "file",
-            "content": base64.b64encode(b"ratch==0.2.5").decode("ascii"),
+            "content": base64.b64encode(
+                b"ratch==0.2.5 ratch==0.2.6"
+            ).decode("ascii"),
         }
     return {"private": False, "archived": False, "default_branch": "main"}
 

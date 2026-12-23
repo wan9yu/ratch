@@ -8,7 +8,7 @@ Public projects using ratch gates or consuming the ratch JSON report.
 | Name | Kind | Usage | Manifest | Workflow | Pin | Verified |
 | --- | --- | --- | --- | --- | --- | --- |
 | [argus-redact](https://github.com/wan9yu/argus-redact) | maintainer | gate | [ratch_checks.py](https://github.com/wan9yu/argus-redact/blob/main/ratch_checks.py) | [.github/workflows/test.yml](https://github.com/wan9yu/argus-redact/blob/main/.github/workflows/test.yml) | [ratch==0.2.5](https://github.com/wan9yu/argus-redact/blob/main/pyproject.toml) | 2026-12-23 |
-| [tremor](https://github.com/wan9yu/tremor) | maintainer | gate | [ratch_checks.py](https://github.com/wan9yu/tremor/blob/main/ratch_checks.py) | [.github/workflows/ci.yml](https://github.com/wan9yu/tremor/blob/main/.github/workflows/ci.yml) | [ratch==0.2.5](https://github.com/wan9yu/tremor/blob/main/.github/workflows/ci.yml) | 2026-12-23 |
+| [tremor](https://github.com/wan9yu/tremor) | maintainer | gate | [ratch_checks.py](https://github.com/wan9yu/tremor/blob/main/ratch_checks.py) | [.github/workflows/ci.yml](https://github.com/wan9yu/tremor/blob/main/.github/workflows/ci.yml) | [ratch==0.2.6](https://github.com/wan9yu/tremor/blob/main/.github/workflows/ci.yml) | 2026-12-23 |
 
 Listed: 2 · maintainer 2 · external 0 · gate 2 · tool 0
 <!-- ratch:adopters:end -->

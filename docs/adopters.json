@@ -20,7 +20,7 @@
       "manifest": "ratch_checks.py",
       "workflow": ".github/workflows/ci.yml",
       "pin_source": ".github/workflows/ci.yml",
-      "ratch_pin": "ratch==0.2.5",
+      "ratch_pin": "ratch==0.2.6",
       "verified": "2026-12-23"
     }
   ]
