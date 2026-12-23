@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.2.6
+
+### Added
+
+- `docs/adopters.json` curated opt-in registry with `argus-redact` and
+  `tremor` as maintainer gate projects, schema validation, counts, and
+  generated `docs/adopters.md` table region plus listing rules, usage rule,
+  badge snippet and CI snippet.
+- Shields.io endpoint JSON: `docs/badge/gated.json` (static "ratch gated"
+  badge for adopters) and `docs/badge/adopters.json` (generated
+  "adopters: <maintainer> maintainer · <external> external" badge), with
+  README EN/ZH endpoints and Adopters sections.
+- `tools/adopters.py` stdlib CLI: `--check` offline registry/generated-output
+  validation and CI-snippet pin drift guard; `--write` deterministic
+  regeneration; `--verify-live` read-only GitHub API checks (public,
+  non-archived, manifest/workflow/pin source/link exist, pin string present;
+  never executes manifests).
+- Workflows: `.github/workflows/adopters.yml` path-filtered validation
+  (installs pytest, runs --check and tool tests; contents: read) and
+  `.github/workflows/adopters-live.yml` weekly/dispatch live verification
+  (contents: read, issues: write; opens/updates or closes one tracking issue
+  on failure/recovery); actions pinned to existing SHAs; no auto-commit bots.
+- `tests/test_adopters_tool.py` validation, rendering, stale-output, pin
+  drift, live-fetch fakes, workflow shape and docs snippet tests.
+
+### Notes
+
+- Additive only; catalog 28 / enabled 25 unchanged. Badges are self-asserted
+  and imply no endorsement/certification; no telemetry or adopter workflow
+  requirement. Follow-up badge commits on argus-redact and tremor are
+  separate repo changes after release.
+
 ## 0.2.5
 
 ### Added

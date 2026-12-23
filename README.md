@@ -3,6 +3,7 @@
 # ratch
 
 [![ci](https://github.com/wan9yu/ratch/actions/workflows/ci.yml/badge.svg)](https://github.com/wan9yu/ratch/actions/workflows/ci.yml)
+[![adopters](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/wan9yu/ratch/main/docs/badge/adopters.json)](docs/adopters.md)
 
 <!-- ratch:authored -->
 A written team agreement works when people keep it. An agent does not
@@ -58,6 +59,16 @@ surface in this repository.
 
 This repository is gated by its own root `ratch_checks.py`. `./build.sh`
 and CI install, run pytest, then `ratch check --compact`.
+
+**Adopters** — public projects using ratch gates or the JSON report are
+listed in [docs/adopters.md](docs/adopters.md) with rules and badge/CI
+snippets. Maintainer projects: argus-redact, tremor; external adopters: none
+listed yet. Gate-running projects may use the [gated by ratch
+badge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/wan9yu/ratch/main/docs/badge/gated.json)
+linked to their rules file; the registry count drives the [adopters
+badge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/wan9yu/ratch/main/docs/badge/adopters.json).
+Badges are self-asserted, not endorsements or certifications, and do not
+claim "gates proven".
 
 **Provenance** — commit identity is no longer a person:
 

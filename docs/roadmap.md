@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.2.5)
-Baseline: ratch 0.2.5, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.2.6)
+Baseline: ratch 0.2.6, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
 
 0.2.x is the forward development line: additive features, soundness
 fixes, labelled breaking cleanups and continuous refactoring are allowed
@@ -63,6 +63,18 @@ manifest error exit 3); first-class `ratch diff old.json new.json` (count
 aggregation, eyes never regress, state rank/vanished/kind-flip rules, JSON
 schema v1, exit 0/1/3); docs/recipes. Configured self-test/teeth decay and
 re-anchor mechanism remain deferred; re-anchor contract documented.
+
+### 0.2.6 — Adoption Signals (shipped)
+
+Curated opt-in `docs/adopters.json` registry (maintainer vs external; gate vs
+tool/both; manifest/workflow/pin evidence; verified date) with generated
+`docs/adopters.md` table region. Centrally hosted shields.io endpoint JSON:
+`docs/badge/gated.json` (adopter badge) and `docs/badge/adopters.json`
+(generated count badge: maintainer/external split). `tools/adopters.py`
+stdlib CLI (`--check`, `--write`, `--verify-live` GitHub API read-only checks)
+and ratch-side workflows: path-filtered validation (installs pytest, never
+executes manifests) plus weekly live verification that opens/closes a tracking
+issue. No telemetry, no adopter workflow requirement, no auto-commit bots.
 
 ### 0.3.0 — deliberate redesign (reserved)
 

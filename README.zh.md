@@ -51,6 +51,13 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 
 ## 插件
 
+**采用方** — 公开使用 ratch gates 或 JSON 报告的项目列在
+[docs/adopters.md](docs/adopters.md)，含规则与 badge/CI 片段。维护者项目：
+argus-redact、tremor；外部采用方：暂无。运行 gate 的项目可使用链接到规则文件的
+[gated by ratch badge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/wan9yu/ratch/main/docs/badge/gated.json)；
+注册表计数驱动 [adopters badge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/wan9yu/ratch/main/docs/badge/adopters.json)。
+徽章属于使用方自行声明，不代表背书或认证，也不声称 “gates proven”。
+
 **出处** — 提交身份不再是某个人：
 
 - `no-forbidden-literal` — 你传入的字面量；扫内容、文件名与提交身份；`commit="history"` 增加历史提交（`rng=` 限定 rng..HEAD，省略则扫全部提交；index 视图跳过；浅克隆 FAIL）；空 `patterns=` 为 VACUOUS；`exclude_paths=` 跳过内容和文件名
