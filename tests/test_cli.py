@@ -407,3 +407,107 @@ def main_should_print_an_empty_json_report_when_no_manifest_exists(tmp_path, mon
     assert report["entries"] == []
     assert report["exit_code"] == 0
     assert "no ratch_checks.py at" in captured.err
+
+
+def main_should_print_a_json_catalog_when_list_format_json_is_requested(tmp_path, monkeypatch, capsys):
+    repo = make_tmp_repo(tmp_path, {
+        "a.py": "x = 1\n",
+        "ratch_checks.py": _MANIFEST,
+    })
+    monkeypatch.chdir(repo)
+
+    code = main(["list", "--format", "json"])
+    out = capsys.readouterr().out
+    report = json.loads(out)
+
+    assert code == 0
+    assert report["schema_version"] == 1
+    assert isinstance(report["ratch_version"], str)
+    names = [entry["name"] for entry in report["entries"]]
+    assert names == sorted(names)
+    entries = {entry["name"]: entry for entry in report["entries"]}
+    assert entries["no-forbidden-literal"] == {
+        "name": "no-forbidden-literal",
+        "kind": "gate",
+        "status": "enabled",
+    }
+    assert entries["no-external-font-cdn"]["status"] == "catalog"
+    assert entries["exemption-growth"] == {
+        "name": "exemption-growth",
+        "kind": "meta",
+        "status": "meta",
+    }
+
+
+def main_should_emit_catalog_entries_and_manifest_error_when_list_json_manifest_fails(tmp_path, monkeypatch, capsys):
+    (tmp_path / "ratch_checks.py").write_text("raise RuntimeError('boom')\n")
+    monkeypatch.chdir(tmp_path)
+
+    code = main(["list", "--format", "json"])
+    captured = capsys.readouterr()
+    report = json.loads(captured.out)
+
+    assert code == 3
+    assert report["schema_version"] == 1
+    assert "RuntimeError: boom" in report["manifest_error"]
+    statuses = {entry["status"] for entry in report["entries"]}
+    assert "enabled" not in statuses
+    assert len(report["entries"]) == len(discover())
+    assert "manifest load failed" in captured.err
+
+
+def main_should_emit_only_json_when_a_manifest_prints_during_list_json(tmp_path, monkeypatch, capsys):
+    (tmp_path / "ratch_checks.py").write_text("print('noise')\nCHECKS = []\n")
+    monkeypatch.chdir(tmp_path)
+
+    code = main(["list", "--format", "json"])
+    out = capsys.readouterr().out
+    report = json.loads(out)
+
+    assert code == 0
+    assert report["schema_version"] == 1
+    assert len(report["entries"]) == len(discover())
+
+
+def main_should_print_a_json_catalog_without_manifest_error_when_no_manifest_exists(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+
+    code = main(["list", "--format", "json"])
+    captured = capsys.readouterr()
+    report = json.loads(captured.out)
+
+    assert code == 0
+    assert "manifest_error" not in report
+    assert report["entries"]
+
+
+def main_should_print_a_json_description_when_describe_format_json_is_requested(capsys):
+    name = "no-forbidden-literal"
+
+    code = main(["describe", name, "--format", "json"])
+    out = capsys.readouterr().out
+    report = json.loads(out)
+
+    assert code == 0
+    assert report["schema_version"] == 1
+    assert report["name"] == name
+    assert report["kind"] == "gate"
+    assert "Rule:" in report["doc"]
+    assert "Not this:" in report["doc"]
+    assert report["signature"].startswith("(")
+    assert "self" not in report["signature"]
+
+
+def main_should_print_a_json_error_when_describe_id_is_unknown(capsys):
+    name = "no-such-check"
+
+    code = main(["describe", name, "--format", "json"])
+    captured = capsys.readouterr()
+    report = json.loads(captured.out)
+
+    assert code == 3
+    assert report == {
+        "schema_version": 1,
+        "error": f"unknown check: {name}",
+    }
+    assert f"unknown check: {name}" in captured.err

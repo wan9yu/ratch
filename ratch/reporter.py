@@ -38,6 +38,20 @@ has entries [] and exit_code 0. Additive fields are allowed; breaking
 changes bump schema_version. JSON mode captures stdout in the main thread
 only: manifest-spawned threads that print after capture ends are out of
 contract (best effort).
+
+Discovery JSON schema v1 (list --format json / describe ID --format json):
+- list: {"schema_version": 1, "ratch_version": "<version>",
+  "entries": [{"name": "<entry point>", "kind": "gate" | "eye" | "meta",
+  "status": "enabled" | "catalog" | "meta"}]} (sorted by name). On a
+  manifest load failure entries still list the catalog (no enabled
+  entries), "manifest_error" carries the message, stderr gets a line and
+  the exit code is 3.
+- describe: {"schema_version": 1, "ratch_version": "<version>",
+  "name": "<id>", "kind": "gate" | "eye" | "meta", "doc": "<docstring>",
+  "signature": "(...)"}; signature is display-only and provisional until
+  1.0.
+- error: {"schema_version": 1, "error": "<message>"} for check/list/
+  describe JSON errors, with a stderr line and exit code 3.
 """
 import json
 
@@ -47,7 +61,21 @@ from ratch.runner import Entry
 
 SCHEMA_VERSION = 1
 
-__all__ = ["SCHEMA_VERSION", "render_json", "render_text", "report_to_dict"]
+__all__ = [
+    "SCHEMA_VERSION",
+    "describe_to_dict",
+    "list_to_dict",
+    "render_describe_json",
+    "render_error_json",
+    "render_json",
+    "render_list_json",
+    "render_text",
+    "report_to_dict",
+]
+
+
+def _dump(document):
+    return json.dumps(document, default=str) + "\n"
 
 
 def _report_entries(report):
@@ -159,7 +187,59 @@ def report_to_dict(report, *, ratch_version=None, schema_version=SCHEMA_VERSION)
     }
 
 
+def _version(ratch_version):
+    return (
+        distribution_version() if ratch_version is None else ratch_version
+    )
+
+
 def render_json(report, *, ratch_version=None):
-    return json.dumps(
-        report_to_dict(report, ratch_version=ratch_version), default=str,
-    ) + "\n"
+    return _dump(report_to_dict(report, ratch_version=ratch_version))
+
+
+def error_to_dict(message):
+    return {"schema_version": SCHEMA_VERSION, "error": message}
+
+
+def render_error_json(message):
+    return _dump(error_to_dict(message))
+
+
+def list_to_dict(entries, *, ratch_version=None, manifest_error=None):
+    document = {
+        "schema_version": SCHEMA_VERSION,
+        "ratch_version": _version(ratch_version),
+        "entries": [
+            {"name": name, "kind": kind, "status": status}
+            for name, kind, status in entries
+        ],
+    }
+    if manifest_error is not None:
+        document["manifest_error"] = manifest_error
+    return document
+
+
+def render_list_json(entries, *, ratch_version=None, manifest_error=None):
+    return _dump(list_to_dict(
+        entries, ratch_version=ratch_version,
+        manifest_error=manifest_error,
+    ))
+
+
+def describe_to_dict(name, kind, doc, signature, *, ratch_version=None):
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "ratch_version": _version(ratch_version),
+        "name": name,
+        "kind": kind,
+        "doc": doc,
+        "signature": signature,
+    }
+
+
+def render_describe_json(
+    name, kind, doc, signature, *, ratch_version=None,
+):
+    return _dump(describe_to_dict(
+        name, kind, doc, signature, ratch_version=ratch_version,
+    ))

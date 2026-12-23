@@ -6,14 +6,19 @@ Only check builds a Workspace and a Runner (and may request nicing).
 import argparse
 import inspect
 import io
-import json
 import os
 import sys
 from contextlib import redirect_stdout
 
 from ratch import distribution_version
 from ratch.registry import discover, load_manifest, resolve_root
-from ratch.reporter import SCHEMA_VERSION, render_json, render_text
+from ratch.reporter import (
+    render_describe_json,
+    render_error_json,
+    render_json,
+    render_list_json,
+    render_text,
+)
 from ratch.runner import Runner
 from ratch.workspace import Workspace
 
@@ -38,9 +43,15 @@ def build_parser():
     check.add_argument("--compact", action="store_true")
     check.add_argument("--format", choices=("text", "json"), default="text")
     check.add_argument("--only", action="append", default=[], metavar="ID")
-    sub.add_parser("list")
+    list_parser = sub.add_parser("list")
+    list_parser.add_argument(
+        "--format", choices=("text", "json"), default="text",
+    )
     describe = sub.add_parser("describe")
     describe.add_argument("id")
+    describe.add_argument(
+        "--format", choices=("text", "json"), default="text",
+    )
     return parser
 
 
@@ -53,32 +64,71 @@ def _load_checks(root):
         return None, message
 
 
-def cmd_list(root):
+def _status(name, cls, enabled):
+    if name in enabled:
+        return "enabled"
+    if getattr(cls, "kind", "gate") == "meta":
+        return "meta"
+    return "catalog"
+
+
+def _signature_text(cls):
+    params = list(inspect.signature(cls.__init__).parameters.values())[1:]
+    return str(inspect.Signature(params))
+
+
+def _list_json(root, catalog):
+    real_stdout = sys.stdout
+    captured = io.StringIO()
+    with redirect_stdout(captured):
+        checks, error = _load_checks(root)
+    enabled = set() if checks is None else {check.id for check in checks}
+    entries = [
+        (
+            name,
+            getattr(catalog[name], "kind", "gate"),
+            _status(name, catalog[name], enabled),
+        )
+        for name in sorted(catalog)
+    ]
+    real_stdout.write(render_list_json(entries, manifest_error=error))
+    return 3 if error is not None else 0
+
+
+def cmd_list(root, fmt="text"):
     catalog = discover()
+    if fmt == "json":
+        return _list_json(root, catalog)
     checks, _error = _load_checks(root)
     if checks is None:
         return 3
     enabled = {check.id for check in checks}
     width = max([24, *(len(name) for name in catalog)]) + 1
     for name in sorted(catalog):
-        if name in enabled:
-            label = "enabled"
-        elif getattr(catalog[name], "kind", "gate") == "meta":
-            label = "meta"
-        else:
-            label = "catalog"
+        label = _status(name, catalog[name], enabled)
         print(f"{name:<{width}}{label}")
     return 0
 
 
-def cmd_describe(check_id):
+def cmd_describe(check_id, fmt="text"):
     cls = discover().get(check_id)
+    if fmt == "json":
+        if cls is None:
+            message = f"unknown check: {check_id}"
+            print(f"ratch: {message}", file=sys.stderr)
+            sys.stdout.write(render_error_json(message))
+            return 3
+        signature = _signature_text(cls)
+        sys.stdout.write(render_describe_json(
+            check_id, getattr(cls, "kind", "gate"),
+            inspect.getdoc(cls) or "", signature,
+        ))
+        return 0
     if cls is None:
         print(check_id, file=sys.stderr)
         return 3
     print(inspect.getdoc(cls) or "")
-    params = list(inspect.signature(cls.__init__).parameters.values())[1:]
-    print(inspect.Signature(params))
+    print(_signature_text(cls))
     return 0
 
 
@@ -142,11 +192,7 @@ def _run_json(args, root, only):
                     error = f"{type(exc).__name__}: {exc}"
                     print(f"ratch: {error}", file=sys.stderr)
     if error is not None or report is None:
-        document = {
-            "schema_version": SCHEMA_VERSION,
-            "error": error or "no report",
-        }
-        real_stdout.write(json.dumps(document, default=str) + "\n")
+        real_stdout.write(render_error_json(error or "no report"))
         return 3
     real_stdout.write(render_json(report))
     return report.exit_code
@@ -157,9 +203,9 @@ def main(argv=None):
 
     root = resolve_root()
     if args.command == "list":
-        return cmd_list(root)
+        return cmd_list(root, args.format)
     if args.command == "describe":
-        return cmd_describe(args.id)
+        return cmd_describe(args.id, args.format)
 
     if args.compact:
         os.environ["RATCH_COMPACT"] = "1"

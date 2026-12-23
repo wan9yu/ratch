@@ -2,7 +2,14 @@
 import datetime
 import json
 
-from ratch.reporter import render_json, render_text, report_to_dict
+from ratch.reporter import (
+    render_describe_json,
+    render_error_json,
+    render_json,
+    render_list_json,
+    render_text,
+    report_to_dict,
+)
 from ratch.result import Finding, MeasuredValue, MState, Result, State
 from ratch.runner import Entry, RunReport
 
@@ -200,3 +207,59 @@ def report_to_dict_should_stringify_a_non_json_measured_value_when_present():
     actual = report_to_dict(report, ratch_version="0.0.0-test")
 
     assert isinstance(actual["entries"][0]["measured"]["value"], str)
+
+
+def render_list_json_should_match_the_discovery_snapshot_when_given_entries():
+    entries = [("b", "meta", "meta"), ("a", "gate", "enabled")]
+
+    actual = json.loads(render_list_json(entries, ratch_version="0.0.0-test"))
+    expected = {
+        "schema_version": 1,
+        "ratch_version": "0.0.0-test",
+        "entries": [
+            {"name": "b", "kind": "meta", "status": "meta"},
+            {"name": "a", "kind": "gate", "status": "enabled"},
+        ],
+    }
+
+    assert actual == expected
+
+
+def render_list_json_should_include_manifest_error_when_given_one():
+    actual = json.loads(render_list_json(
+        [], ratch_version="0.0.0-test", manifest_error="RuntimeError: boom",
+    ))
+
+    expected = {
+        "schema_version": 1,
+        "ratch_version": "0.0.0-test",
+        "entries": [],
+        "manifest_error": "RuntimeError: boom",
+    }
+
+    assert actual == expected
+
+
+def render_describe_json_should_match_the_discovery_snapshot_when_given_fields():
+    actual = json.loads(render_describe_json(
+        "x", "gate", "doc", "(min_surface=1)", ratch_version="0.0.0-test",
+    ))
+
+    expected = {
+        "schema_version": 1,
+        "ratch_version": "0.0.0-test",
+        "name": "x",
+        "kind": "gate",
+        "doc": "doc",
+        "signature": "(min_surface=1)",
+    }
+
+    assert actual == expected
+
+
+def render_error_json_should_match_the_error_snapshot_when_given_a_message():
+    actual = json.loads(render_error_json("boom"))
+
+    expected = {"schema_version": 1, "error": "boom"}
+
+    assert actual == expected
