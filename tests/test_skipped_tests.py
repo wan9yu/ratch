@@ -265,6 +265,9 @@ def no_skipped_tests_should_bite_its_plants_when_checked_against_its_own_fixture
 
 def no_skipped_tests_should_be_discoverable_when_registered_as_an_entry_point():
     catalog = discover()
+    loaded = catalog.get("no-skipped-tests")
 
-    assert catalog.get("no-skipped-tests") is NoSkippedTests
-    assert catalog.get("no-pytest-skip") is None
+    legacy = catalog.get("no-pytest-skip")
+
+    assert loaded is NoSkippedTests
+    assert legacy is None

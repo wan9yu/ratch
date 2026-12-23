@@ -512,3 +512,37 @@ def main_should_print_a_json_error_when_describe_id_is_unknown(capsys):
         "error": f"unknown check: {name}",
     }
     assert f"unknown check: {name}" in captured.err
+
+
+def main_should_populate_line_in_json_when_a_content_finding_has_a_line(tmp_path, monkeypatch, capsys):
+    banned = "cl" + "aude"
+    repo = make_tmp_repo(tmp_path, {
+        "pkg/mod.py": f"x = 1\n# {banned}\n",
+        "ratch_checks.py": _MANIFEST,
+    })
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check", "--format", "json"])
+    report = json.loads(capsys.readouterr().out)
+
+    assert code == 1
+    finding = report["entries"][0]["findings"][0]
+    assert finding["line"] == 2
+
+
+def main_should_keep_line_null_in_json_when_a_finding_is_path_level(tmp_path, monkeypatch, capsys):
+    banned = "cl" + "aude"
+    repo = make_tmp_repo(tmp_path, {
+        f"pkg/{banned}_helper.py": "x = 1\n",
+        "ratch_checks.py": _MANIFEST,
+    })
+    monkeypatch.chdir(repo)
+    monkeypatch.setattr(os, "nice", lambda n: None)
+
+    code = main(["check", "--format", "json"])
+    report = json.loads(capsys.readouterr().out)
+
+    assert code == 1
+    finding = report["entries"][0]["findings"][0]
+    assert finding["line"] is None

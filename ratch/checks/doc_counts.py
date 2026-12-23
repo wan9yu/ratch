@@ -74,7 +74,9 @@ class DocCountsMatchSSot:
             if pin.path not in texts:
                 texts[pin.path] = ws.read(pin.path)
             matched = False
-            for line in texts[pin.path].splitlines():
+            for lineno, line in enumerate(
+                texts[pin.path].splitlines(), start=1,
+            ):
                 hit = pin.pattern.search(line)
                 if hit is None:
                     continue
@@ -82,6 +84,7 @@ class DocCountsMatchSSot:
                 if hit.group(1) != self._ssot(pin.ssot_key):
                     findings.append(
                         Finding(self.id, pin.path, "catalog_n",
+                                line=lineno,
                                 message="catalog_n disagrees with discover()")
                     )
             if not matched:

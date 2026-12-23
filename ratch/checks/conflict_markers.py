@@ -51,12 +51,14 @@ class NoConflictMarkers:
         examined_n = 0
         for path in ws.tracked_files():
             examined_n += 1
-            for line in ws.read(path).splitlines():
+            for lineno, line in enumerate(
+                ws.read(path).splitlines(), start=1,
+            ):
                 stripped = line.lstrip()
                 if stripped.startswith((_START, _END)):
                     anchor = " ".join(line.split())
                     findings.append(
-                        Finding(self.id, path, anchor,
+                        Finding(self.id, path, anchor, line=lineno,
                                 message=f"conflict marker: {anchor}")
                     )
         return Result(

@@ -2,7 +2,7 @@ from ratch.checks.ai_signatures import NoAiSignatures
 from ratch.checks.circular_import import NoCircularImport
 from ratch.checks.first_person import NoFirstPerson
 from ratch.checks.forbidden_literal import NoForbiddenLiteral
-from ratch.checks.plugin_registry import PluginRegistry
+from ratch.checks.plugin_registry import PluginRegistry, _CleanTooth, _local_manifest
 from ratch.result import State
 from ratch.testing import FakeWorkspace, assert_bites
 
@@ -72,9 +72,9 @@ def plugin_registry_should_fail_when_a_plugin_does_not_bite_its_plants():
 
 
 def plugin_registry_should_pass_when_a_plugin_carries_the_full_contract():
-    from ratch.checks.plugin_registry import _CleanTooth
+    ws = _ws({"clean-tooth": _CleanTooth})
 
-    result = PluginRegistry().check(_ws({"clean-tooth": _CleanTooth}))
+    result = PluginRegistry().check(ws)
 
     assert result.state is State.PASS
     assert result.findings == []
@@ -116,3 +116,100 @@ def plugin_registry_should_be_discoverable_when_registered_as_an_entry_point():
 
     expected_plugin = PluginRegistry
     assert actual_plugin is expected_plugin
+
+
+def _local_ws(manifest):
+    return FakeWorkspace(files={
+        "ok.py": "x = 1\n",
+        "ratch_checks.py": manifest,
+    })
+
+
+def plugin_registry_should_fail_when_a_manifest_local_check_omits_a_heading():
+    ws = _local_ws(_local_manifest(
+        headings=("Rule:", "Proven in:", "Not this:"),
+    ))
+
+    result = PluginRegistry().check(ws)
+
+    assert result.state is State.FAIL
+    assert any(
+        f.identity == (
+            "plugin-registry", "local-check", "four-heading docstring",
+        )
+        for f in result.findings
+    )
+
+
+def plugin_registry_should_fail_when_a_manifest_local_check_declares_no_floor():
+    ws = _local_ws(_local_manifest(min_surface=0))
+
+    result = PluginRegistry().check(ws)
+
+    assert result.state is State.FAIL
+    assert any(
+        f.identity == ("plugin-registry", "local-check", "min_surface")
+        for f in result.findings
+    )
+
+
+def plugin_registry_should_fail_when_a_manifest_local_check_exposes_no_plants():
+    ws = _local_ws(_local_manifest(plants=False))
+
+    result = PluginRegistry().check(ws)
+
+    assert result.state is State.FAIL
+    assert any(
+        f.identity == ("plugin-registry", "local-check", "plants")
+        for f in result.findings
+    )
+
+
+def plugin_registry_should_fail_when_a_manifest_local_check_exposes_no_fixture():
+    ws = _local_ws(_local_manifest(fixture=False))
+
+    result = PluginRegistry().check(ws)
+
+    assert result.state is State.FAIL
+    assert any(
+        f.identity == ("plugin-registry", "local-check", "fixture")
+        for f in result.findings
+    )
+
+
+def plugin_registry_should_fail_when_a_manifest_local_check_does_not_bite():
+    ws = _local_ws(_local_manifest(bite=False))
+
+    result = PluginRegistry().check(ws)
+
+    assert result.state is State.FAIL
+    assert any(
+        f.identity == ("plugin-registry", "local-check", "assert_bites")
+        for f in result.findings
+    )
+
+
+def plugin_registry_should_pass_when_a_manifest_local_check_carries_the_contract():
+    ws = _local_ws(_local_manifest())
+
+    result = PluginRegistry().check(ws)
+
+    assert result.state is State.PASS
+    assert result.findings == []
+    assert result.examined_n == 1
+
+
+def plugin_registry_should_skip_configured_catalog_instances_when_the_manifest_uses_them():
+    manifest = (
+        "from ratch.checks.exemption_growth import ExemptionGrowth\n"
+        "CHECKS = [ExemptionGrowth(anchor='v0.2.1')]\n"
+    )
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n", "ratch_checks.py": manifest},
+        plugin_classes={"clean-tooth": _CleanTooth},
+    )
+
+    result = PluginRegistry().check(ws)
+
+    assert result.state is State.PASS
+    assert result.findings == []

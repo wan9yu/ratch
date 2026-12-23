@@ -306,7 +306,7 @@ class BddTestConventions:
                     continue
                 if not verdict:
                     findings.append(
-                        Finding(self.id, path, name,
+                        Finding(self.id, path, name, line=node.lineno,
                                 message=f"bdd name: {name}")
                     )
                     continue
@@ -319,17 +319,17 @@ class BddTestConventions:
                     ok = _shape_ok(self.blank_blocks, node, lines, header_end)
                 if not ok:
                     findings.append(
-                        Finding(self.id, path, name,
+                        Finding(self.id, path, name, line=node.lineno,
                                 message=f"bdd shape: {name}")
                     )
-            for line in lines:
+            for lineno, line in enumerate(lines, start=1):
                 token = line.strip()
                 if not token.startswith("#"):
                     continue
                 label = token[1:].strip().lower()
                 if label in self.forbid_comment_labels:
                     findings.append(
-                        Finding(self.id, path, label,
+                        Finding(self.id, path, label, line=lineno,
                                 message=f"bdd label: {label}")
                     )
         return Result(

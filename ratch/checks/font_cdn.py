@@ -53,11 +53,16 @@ class NoExternalFontCdn:
             if not path.endswith(_WEB):
                 continue
             examined_n += 1
-            text = ws.read(path)
+            lines = ws.read(path).splitlines()
             for cdn in _CDNS:
-                if cdn in text:
+                lineno = next(
+                    (i for i, line in enumerate(lines, start=1)
+                     if cdn in line),
+                    None,
+                )
+                if lineno is not None:
                     findings.append(
-                        Finding(self.id, path, cdn,
+                        Finding(self.id, path, cdn, line=lineno,
                                 message=f"font cdn: {cdn}")
                     )
         return Result(

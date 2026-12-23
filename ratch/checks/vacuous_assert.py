@@ -57,11 +57,13 @@ class NoVacuousAssert:
             if not in_test_scope(path, self.paths, self.exclude_paths):
                 continue
             examined_n += 1
-            for line in ws.read(path).splitlines():
+            for lineno, line in enumerate(
+                ws.read(path).splitlines(), start=1,
+            ):
                 if _RX.search(line):
                     anchor = " ".join(line.split())
                     findings.append(
-                        Finding(self.id, path, anchor,
+                        Finding(self.id, path, anchor, line=lineno,
                                 message=f"vacuous assert: {anchor}")
                     )
         return Result(

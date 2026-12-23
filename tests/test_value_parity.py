@@ -214,3 +214,95 @@ def value_parity_should_aggregate_findings_when_one_of_two_targets_differs():
 
     assert result.examined_n == 2
     assert [f.path for f in result.findings] == ["README.md"]
+
+
+_CARGO_SOURCE = ("Cargo.toml", r'^version = "([^"]+)"')
+_CARGO_TARGET = (
+    "Cargo.lock", r'^name = "argus-redact"\r?\nversion = "([^"]+)"',
+)
+_CARGO_PY_TARGET = (
+    "Cargo.lock",
+    r'^name = "argus-redact-py"\r?\nversion = "([^"]+)"',
+)
+
+
+def value_parity_should_pass_when_a_multiline_target_ignores_unrelated_dependency_versions():
+    ws = FakeWorkspace(files={
+        "Cargo.toml": 'name = "argus-redact"\nversion = "0.8.24"\n',
+        "Cargo.lock": (
+            'name = "argus-redact"\nversion = "0.8.24"\n'
+            'name = "dep"\nversion = "1.0.0"\n'
+        ),
+    })
+
+    result = ValueParity(
+        source=_CARGO_SOURCE, targets=(_CARGO_TARGET,), multiline=True,
+    ).check(ws)
+
+    assert result.state is State.PASS
+
+
+def value_parity_should_fail_when_a_multiline_target_differs():
+    ws = FakeWorkspace(files={
+        "Cargo.toml": 'name = "argus-redact"\nversion = "0.8.24"\n',
+        "Cargo.lock": 'name = "argus-redact"\nversion = "0.8.25"\n',
+    })
+
+    result = ValueParity(
+        source=_CARGO_SOURCE, targets=(_CARGO_TARGET,), multiline=True,
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == (
+        f"mismatch:{_CARGO_TARGET[1]}"
+    )
+    assert result.findings[0].line == 2
+
+
+def value_parity_should_report_distinct_anchors_when_two_multiline_targets_share_a_file():
+    ws = FakeWorkspace(files={
+        "Cargo.toml": 'name = "argus-redact"\nversion = "0.8.24"\n',
+        "Cargo.lock": (
+            'name = "argus-redact"\nversion = "0.8.25"\n'
+            'name = "argus-redact-py"\nversion = "0.8.26"\n'
+        ),
+    })
+
+    result = ValueParity(
+        source=_CARGO_SOURCE,
+        targets=(_CARGO_TARGET, _CARGO_PY_TARGET),
+        multiline=True,
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.anchor for f in result.findings] == [
+        f"mismatch:{_CARGO_TARGET[1]}",
+        f"mismatch:{_CARGO_PY_TARGET[1]}",
+    ]
+
+
+def value_parity_should_fail_when_a_multiline_target_package_is_missing():
+    ws = FakeWorkspace(files={
+        "Cargo.toml": 'name = "argus-redact"\nversion = "0.8.24"\n',
+        "Cargo.lock": 'name = "dep"\nversion = "0.8.24"\n',
+    })
+
+    result = ValueParity(
+        source=_CARGO_SOURCE, targets=(_CARGO_TARGET,), multiline=True,
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == (
+        f"missing:{_CARGO_TARGET[1]}"
+    )
+
+
+def value_parity_should_bite_multiline_plants_when_configured_with_the_sample_shape(tmp_path):
+    target = ("Cargo.lock", r'^name = "pkg"\nversion = "([^"]+)"')
+    check = ValueParity(
+        source=_SOURCE, targets=(target,), multiline=True,
+    )
+
+    assert_bites(check, tmp_path)
+
+    assert check.id

@@ -57,10 +57,12 @@ def _before_operator(rest):
     return rest
 
 
-def _join_continuations(lines):
-    """Yield shell logical lines, joining trailing-backslash continuations."""
+def _join_continuations(lines, first_line=1):
+    """Yield (shell logical line, line number) joining continuations."""
     buffered = ""
-    for raw in lines:
+    buffered_line = first_line
+    for offset, raw in enumerate(lines):
+        lineno = first_line + offset
         line = raw.strip()
         if not line:
             continue
@@ -72,13 +74,16 @@ def _join_continuations(lines):
             continue
         if buffered:
             line = buffered + " " + line
+            lineno = buffered_line
             buffered = ""
         if line.endswith("\\"):
+            if not buffered:
+                buffered_line = lineno
             buffered = line[:-1].rstrip()
             continue
-        yield line
+        yield line, lineno
     if buffered:
-        yield buffered
+        yield buffered, buffered_line
 
 
 class DocCliExamplesValid:
@@ -127,18 +132,23 @@ class DocCliExamplesValid:
         return State.PASS
 
     def _candidates(self, text, lines, tick, prefixes):
-        """Return (rest, from_fence) candidate command strings."""
+        """Return (rest, from_fence, lineno) candidate command strings."""
         candidates = []
         if self.inline:
             for match in tick.finditer(text):
-                candidates.append((match.group(1).strip(), False))
+                lineno = text.count("\n", 0, match.start()) + 1
+                candidates.append((match.group(1).strip(), False, lineno))
         for start, end, lang in fence_spans(lines):
             if lang not in _SHELL_LANGS:
                 continue
-            for line in _join_continuations(lines[start + 1:end]):
+            for line, lineno in _join_continuations(
+                lines[start + 1:end], first_line=start + 2,
+            ):
                 for prefix in prefixes:
                     if line.startswith(prefix):
-                        candidates.append((line[len(prefix):], True))
+                        candidates.append(
+                            (line[len(prefix):], True, lineno)
+                        )
                         break
         return candidates
 
@@ -162,7 +172,7 @@ class DocCliExamplesValid:
             if not match_globs(path, self.paths):
                 continue
             text = ws.read(path)
-            for rest, from_fence in self._candidates(
+            for rest, from_fence, lineno in self._candidates(
                 text, text.splitlines(), tick, prefixes,
             ):
                 rest = rest.strip()
@@ -175,7 +185,7 @@ class DocCliExamplesValid:
                 except ValueError:
                     examined_n += 1
                     findings.append(
-                        Finding(self.id, path, rest,
+                        Finding(self.id, path, rest, line=lineno,
                                 message=f"unquoted: {rest}")
                     )
                     continue
@@ -188,7 +198,7 @@ class DocCliExamplesValid:
                     if exc.code in (0, None):
                         continue
                     findings.append(
-                        Finding(self.id, path, rest,
+                        Finding(self.id, path, rest, line=lineno,
                                 message=f"unknown ratch argv: {rest}")
                     )
         return Result(

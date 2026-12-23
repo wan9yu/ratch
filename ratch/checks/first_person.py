@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import re
 
+from ratch.astscan import docstring_expressions
 from ratch.check import Plant
-from ratch.checks import fence_spans, in_scope
+from ratch.checks import fence_spans, in_scope, sample_path
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -36,7 +37,10 @@ class NoFirstPerson:
         (match_globs); exclude_paths= subtracts; strip_code=True blanks
         fenced code blocks and inline code spans of any backtick run
         length in .md files before scanning (line numbers hold; blockquotes
-        and quoted strings stay).
+        and quoted strings stay). docstrings=True scans only module/class/
+        function docstring source segments in .py files (AST), ignoring
+        code, comments and ordinary strings; paths=None then defaults to
+        ("*.md", "*.py"), otherwise ("*.md",).
 
     Why:
         First-person voice binds shipped prose to one author's standpoint
@@ -63,12 +67,16 @@ class NoFirstPerson:
     tolerates_unparseable = False
 
     def __init__(self, polarity="forbid-all", tokens_en=("I", "we", "our", "us"),
-                 tokens_cjk=("我",), paths=("*.md",), min_surface=1,
-                 exclude_paths=(), strip_code=False):
+                 tokens_cjk=("我",), paths=None, min_surface=1,
+                 exclude_paths=(), strip_code=False, docstrings=False):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.polarity = polarity
-        self.paths = tuple(paths)
+        self.docstrings = docstrings
+        if paths is None:
+            self.paths = ("*.md", "*.py") if docstrings else ("*.md",)
+        else:
+            self.paths = tuple(paths)
         self.exclude_paths = tuple(exclude_paths)
         self.strip_code = strip_code
         self.min_surface = min_surface
@@ -112,6 +120,12 @@ class NoFirstPerson:
             return State.VACUOUS
         return State.PASS
 
+    def _matches(self, line):
+        return bool(
+            (self._en_rx and self._en_rx.search(line))
+            or (self._cjk_rx and self._cjk_rx.search(line))
+        )
+
     def check(self, ws):
         files = [p for p in ws.tracked_files()
                  if in_scope(p, self.paths, self.exclude_paths)]
@@ -120,6 +134,25 @@ class NoFirstPerson:
         for path in files:
             examined_n += 1
             original_lines = ws.read(path).splitlines()
+            if self.docstrings and path.endswith(".py"):
+                tree = ws.ast(path)
+                if tree is None:
+                    continue
+                for expr in docstring_expressions(tree):
+                    start = expr.lineno
+                    end = getattr(expr, "end_lineno", None) or start
+                    for offset, original in enumerate(
+                        original_lines[start - 1:end],
+                    ):
+                        if not self._matches(original):
+                            continue
+                        lineno = start + offset
+                        anchor = " ".join(original.split())
+                        findings.append(
+                            Finding(self.id, path, anchor, line=lineno,
+                                    message=f"first-person: {anchor}")
+                        )
+                continue
             if self.strip_code and path.endswith(".md"):
                 lines = _strip_code(original_lines)
             else:
@@ -127,8 +160,7 @@ class NoFirstPerson:
             for lineno, (line, original) in enumerate(
                 zip(lines, original_lines), start=1,
             ):
-                if (self._en_rx and self._en_rx.search(line)) or \
-                   (self._cjk_rx and self._cjk_rx.search(line)):
+                if self._matches(line):
                     anchor = " ".join(original.split())
                     findings.append(
                         Finding(self.id, path, anchor, line=lineno,
@@ -137,7 +169,7 @@ class NoFirstPerson:
         return Result(
             self.id, self._state(findings, examined_n),
             examined_n=examined_n, skipped_n=ws.skipped_n,
-            unparseable_n=0, findings=findings,
+            unparseable_n=ws.unparseable_n, findings=findings,
         )
 
     def exemptions(self):
@@ -148,7 +180,26 @@ class NoFirstPerson:
 
     def plants(self, ws):
         for glob in self.paths:
-            fname = glob.replace("*", "note")   # e.g. "*.md" -> "note.md"
+            if self.docstrings and glob.endswith(".py"):
+                path = sample_path((glob,), self.exclude_paths, suffix=".py")
+                for token in self.tokens_en:
+                    text = f"Line with {token} here."
+                    source = f'def helper():\n    """{text}"""\n'
+                    yield Plant(
+                        label=f"docstring-en:{token}:{glob}",
+                        planted_ws=FakeWorkspace(files={path: source}),
+                        expected=(self.id, path, f'"""{text}"""'),
+                    )
+                for token in self.tokens_cjk:
+                    text = f"这一行有{token}字。"
+                    source = f'def helper():\n    """{text}"""\n'
+                    yield Plant(
+                        label=f"docstring-cjk:{token}:{glob}",
+                        planted_ws=FakeWorkspace(files={path: source}),
+                        expected=(self.id, path, f'"""{text}"""'),
+                    )
+                continue
+            fname = glob.replace("*", "note")
             for token in self.tokens_en:
                 line = f"Line with {token} here."
                 yield Plant(
@@ -166,6 +217,13 @@ class NoFirstPerson:
 
     def fixture(self, kit):
         for glob in self.paths:
+            if self.docstrings and glob.endswith(".py"):
+                path = sample_path((glob,), self.exclude_paths, suffix=".py")
+                return FakeWorkspace(files={
+                    path: '"""The ratchet turns one way."""\n',
+                })
             fname = glob.replace("*", "note")
-            return FakeWorkspace(files={fname: "The ratchet turns one way.\n"})
+            return FakeWorkspace(files={
+                fname: "The ratchet turns one way.\n",
+            })
         return FakeWorkspace(files={"README.md": "The ratchet turns one way.\n"})

@@ -30,11 +30,13 @@ def _ambient_findings(rule_id, path, tree):
             if node.value.id == "os" and node.attr == "environ":
                 findings.append(
                     Finding(rule_id, path, "os.environ",
+                            line=node.lineno,
                             message="manifest reads os.environ")
                 )
             elif node.value.id == "os" and node.attr == "getenv":
                 findings.append(
                     Finding(rule_id, path, "os.getenv",
+                            line=node.lineno,
                             message="manifest reads os.getenv")
                 )
         if (
@@ -43,7 +45,7 @@ def _ambient_findings(rule_id, path, tree):
             and node.func.id == "open"
         ):
             findings.append(
-                Finding(rule_id, path, "open",
+                Finding(rule_id, path, "open", line=node.lineno,
                         message="manifest calls open")
             )
     return findings

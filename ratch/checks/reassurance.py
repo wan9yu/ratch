@@ -56,11 +56,19 @@ class NoReassuranceWords:
                 continue
             examined_n += 1
             text = ws.read(path)
-            lowered = text.lower()
+            lowered_lines = [
+                line.lower() for line in text.splitlines()
+            ]
             for phrase in self.phrases:
-                if phrase.lower() in lowered:
+                needle = phrase.lower()
+                lineno = next(
+                    (i for i, line in enumerate(lowered_lines, start=1)
+                     if needle in line),
+                    None,
+                )
+                if lineno is not None:
                     findings.append(
-                        Finding(self.id, path, phrase,
+                        Finding(self.id, path, phrase, line=lineno,
                                 message=f"reassurance: {phrase}")
                     )
         return Result(

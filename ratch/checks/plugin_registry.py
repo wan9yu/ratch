@@ -4,10 +4,56 @@ from __future__ import annotations
 import inspect
 
 from ratch.check import Plant
+from ratch.registry import load_manifest_source
 from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace, assert_bites
 
 _HEADINGS = ("Rule:", "Why:", "Proven in:", "Not this:")
+_MANIFEST = "ratch_checks.py"
+
+
+def _local_manifest(*, headings=_HEADINGS, min_surface=None, plants=True,
+                    fixture=True, bite=True):
+    doc = "\n".join(f"        {heading} sample." for heading in headings)
+    lines = [
+        "from ratch.check import Plant",
+        "from ratch.result import Finding, Result, State",
+        "from ratch.testing import FakeWorkspace",
+        "class LocalCheck:",
+        f'    """{doc}"""',
+        "    id = 'local-check'",
+        "    kind = 'gate'",
+    ]
+    if min_surface is not None:
+        lines.append(f"    min_surface = {min_surface}")
+    lines.extend([
+        "    def check(self, ws):",
+        "        if 'BAN' in ws.read('ok.py'):",
+        "            return Result('local-check', State.FAIL, "
+        "examined_n=1, findings=[Finding('local-check', 'ok.py', "
+        "'BAN', message='ban')])",
+        "        return Result('local-check', State.PASS, examined_n=1)",
+    ])
+    if plants:
+        if bite:
+            lines.extend([
+                "    def plants(self, ws):",
+                "        yield Plant('ban', FakeWorkspace("
+                "files={'ok.py': 'BAN\\n'}), "
+                "('local-check', 'ok.py', 'BAN'))",
+            ])
+        else:
+            lines.extend([
+                "    def plants(self, ws):",
+                "        return ()",
+            ])
+    if fixture:
+        lines.extend([
+            "    def fixture(self, kit):",
+            "        return FakeWorkspace(files={'ok.py': 'x = 1\\n'})",
+        ])
+    lines.append("CHECKS = [LocalCheck()]")
+    return "\n".join(lines) + "\n"
 
 
 def _headings_present(doc):
@@ -331,6 +377,70 @@ class PluginRegistry:
                     )
         return findings
 
+    def _inspect_local(self, name, inst):
+        cls = type(inst)
+        findings = []
+        if _headings_present(cls.__doc__) != list(_HEADINGS):
+            findings.append(
+                Finding(self.id, name, "four-heading docstring",
+                        message=f"{name}: four-heading docstring")
+            )
+        floor = getattr(inst, "min_surface", 1)
+        if (
+            not isinstance(floor, int)
+            or isinstance(floor, bool)
+            or floor < 1
+        ):
+            findings.append(
+                Finding(self.id, name, "min_surface",
+                        message=f"{name}: min_surface")
+            )
+        if not callable(getattr(inst, "plants", None)):
+            findings.append(
+                Finding(self.id, name, "plants",
+                        message=f"{name}: plants")
+            )
+        if not callable(getattr(inst, "fixture", None)):
+            findings.append(
+                Finding(self.id, name, "fixture",
+                        message=f"{name}: fixture")
+            )
+        if findings:
+            return findings
+        kind = getattr(inst, "kind", getattr(cls, "kind", "gate"))
+        if kind != "eye":
+            try:
+                assert_bites(inst, None)
+            except Exception:
+                findings.append(
+                    Finding(self.id, name, "assert_bites",
+                            message=f"{name}: assert_bites")
+                )
+        return findings
+
+    @staticmethod
+    def _manifest_locals(ws):
+        tracked = set(ws.tracked_files())
+        if _MANIFEST not in tracked:
+            return [], []
+        try:
+            source = ws.read(_MANIFEST)
+            module = load_manifest_source(
+                source, "ratch_plugin_registry_manifest",
+            )
+        except Exception as exc:
+            return [], [Finding(
+                "plugin-registry", _MANIFEST, "manifest",
+                message=f"manifest load failed: {exc}",
+            )]
+        local = []
+        for inst in getattr(module, "CHECKS", ()):
+            cls = type(inst)
+            if cls.__module__.startswith("ratch.checks"):
+                continue
+            local.append((getattr(inst, "id", cls.__name__), inst))
+        return local, []
+
     def check(self, ws):
         catalog = ws.plugin_classes()
         findings = []
@@ -338,6 +448,11 @@ class PluginRegistry:
         for name in sorted(catalog):
             examined_n += 1
             findings.extend(self._inspect(name, catalog[name]))
+        locals_, manifest_findings = self._manifest_locals(ws)
+        findings.extend(manifest_findings)
+        for name, inst in locals_:
+            examined_n += 1
+            findings.extend(self._inspect_local(name, inst))
         return Result(
             self.id, self._state(findings, examined_n),
             examined_n=examined_n, skipped_n=ws.skipped_n,
@@ -345,6 +460,32 @@ class PluginRegistry:
         )
 
     def plants(self, ws):
+        yield from self._catalog_plants()
+        for label, manifest, anchor in (
+            (
+                "local:heading",
+                _local_manifest(
+                    headings=("Rule:", "Proven in:", "Not this:"),
+                ),
+                "four-heading docstring",
+            ),
+            ("local:min_surface", _local_manifest(min_surface=0),
+             "min_surface"),
+            ("local:plants", _local_manifest(plants=False), "plants"),
+            ("local:fixture", _local_manifest(fixture=False), "fixture"),
+            ("local:assert_bites", _local_manifest(bite=False),
+             "assert_bites"),
+        ):
+            yield Plant(
+                label=label,
+                planted_ws=FakeWorkspace(files={
+                    "ok.py": "x = 1\n",
+                    _MANIFEST: manifest,
+                }),
+                expected=(self.id, "local-check", anchor),
+            )
+
+    def _catalog_plants(self):
         missing_why = FakeWorkspace(
             files={"ok.py": "x = 1\n"},
             plugin_classes={"missing-why": _MissingWhy},
@@ -393,6 +534,6 @@ class PluginRegistry:
 
     def fixture(self, kit):
         return FakeWorkspace(
-            files={"ok.py": "x = 1\n"},
+            files={"ok.py": "x = 1\n", _MANIFEST: _local_manifest()},
             plugin_classes={"clean-tooth": _CleanTooth},
         )

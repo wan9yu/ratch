@@ -26,11 +26,16 @@ class NoForbiddenLiteral:
     """Forbid a fixed set of author-tool literals anywhere they can leak.
 
     Rule:
-        No tracked file content, tracked filename, or committer identity may
+        No tracked file content, tracked filename, or commit identity may
         match any configured forbidden pattern. patterns=() is idle:
         VACUOUS, no scan. A consumer must pass its own set.
         exclude_paths= skips content and filename vectors for those
-        globs; commit identity is still scanned.
+        globs; commit vectors are still scanned. commit="HEAD" (default)
+        scans git config identity plus, in worktree views, the HEAD commit
+        author/committer/subject/body via git log (HEAD view already
+        carries HEAD fields in commit_identity; index view keeps config
+        identity only, so a bad HEAD does not block commit --amend);
+        commit=None disables commit scanning.
 
     Why:
         An author-tool literal in shipped content, a path, or a commit trailer
@@ -52,12 +57,16 @@ class NoForbiddenLiteral:
     kind = "gate"
     tolerates_unparseable = False
 
-    def __init__(self, patterns=(), min_surface=1, exclude_paths=()):
+    def __init__(self, patterns=(), min_surface=1, exclude_paths=(),
+                 commit: str | None = "HEAD"):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
+        if commit not in ("HEAD", None):
+            raise ValueError("commit must be 'HEAD' or None")
         self.patterns = tuple(patterns)
         self.min_surface = min_surface
         self.exclude_paths = tuple(exclude_paths)
+        self.commit = commit
 
     def _state(self, findings, examined_n):
         if findings:
@@ -93,13 +102,40 @@ class NoForbiddenLiteral:
                     findings.append(
                         Finding(self.id, path, path, message=f"filename: {path}")
                     )
-            for field, value in ws.commit_identity().items():
-                if rx.search(str(value)):
-                    anchor = f"{field}:{value}"
-                    findings.append(
-                        Finding(self.id, "<commit>", anchor,
-                                message=f"commit {anchor}")
+            if self.commit is not None:
+                for field, value in ws.commit_identity().items():
+                    if rx.search(str(value)):
+                        anchor = f"{field}:{value}"
+                        findings.append(
+                            Finding(self.id, "<commit>", anchor,
+                                    message=f"commit {anchor}")
+                        )
+                if ws.view == "worktree":
+                    raw = ws.git_log(
+                        fmt="%an%x00%ae%x00%cn%x00%ce%x00%s%x00%B",
+                        extra=["-1"],
                     )
+                    if raw.strip():
+                        parts = raw.rstrip("\n").split("\x00", 5)
+                        if len(parts) == 6:
+                            an, ae, cn, ce, subject, body = parts
+                            fields = {
+                                "author_name": an,
+                                "author_email": ae,
+                                "committer_name": cn,
+                                "committer_email": ce,
+                                "subject": subject,
+                                "body": body,
+                            }
+                            for field, value in fields.items():
+                                if rx.search(str(value)):
+                                    anchor = f"{field}:{value}"
+                                    findings.append(
+                                        Finding(
+                                            self.id, "<commit>", anchor,
+                                            message=f"commit {anchor}",
+                                        )
+                                    )
         examined_n = len(tracked) + 1
         return Result(
             self.id, self._state(findings, examined_n),
@@ -140,6 +176,20 @@ class NoForbiddenLiteral:
                               "subject": "init", "body": ""},
                 ),
                 expected=(self.id, "<commit>", f"email:{email}"),
+            )
+            head_subject = f"add {sample}"
+            yield Plant(
+                label=f"head:{pattern}",
+                planted_ws=FakeWorkspace(
+                    files={"ok.py": "x = 1\n"},
+                    identity={"name": "Dev", "email": "dev@example.test"},
+                    git_log_text=(
+                        "Dev\x00dev@example.test\x00Dev\x00"
+                        f"dev@example.test\x00{head_subject}\x00\n"
+                    ),
+                ),
+                expected=(self.id, "<commit>",
+                          f"subject:{head_subject}"),
             )
 
     def fixture(self, kit):

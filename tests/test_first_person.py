@@ -247,3 +247,76 @@ def no_first_person_should_flag_an_unmatched_backtick_run_when_strip_code_is_tru
 
     assert result.state is State.FAIL
     assert result.findings[0].line == 1
+
+
+def no_first_person_should_fail_when_docstrings_mode_scans_a_python_docstring():
+    ws = FakeWorkspace(files={
+        "pkg/mod.py": (
+            "def helper():\n"
+            "    \"\"\"I explain the rule.\"\"\"\n"
+            "    return 1\n"
+        ),
+    })
+
+    result = NoFirstPerson(docstrings=True).check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].line == 2
+
+
+def no_first_person_should_pass_when_docstrings_mode_ignores_code_strings_and_comments():
+    ws = FakeWorkspace(files={
+        "pkg/mod.py": (
+            "\"\"\"Clean module.\"\"\"\n"
+            "def helper():\n"
+            "    # I comment\n"
+            "    text = 'I string'\n"
+            "    return text\n"
+        ),
+    })
+
+    result = NoFirstPerson(docstrings=True).check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1
+
+
+def no_first_person_should_include_markdown_and_python_when_docstrings_mode_is_enabled():
+    ws = FakeWorkspace(files={
+        "README.md": "I see.\n",
+        "pkg/mod.py": '\"\"\"We do.\"\"\"\n',
+    })
+
+    result = NoFirstPerson(docstrings=True).check(ws)
+
+    assert [f.path for f in result.findings] == ["README.md", "pkg/mod.py"]
+
+
+def no_first_person_should_keep_explicit_paths_when_docstrings_mode_is_enabled():
+    ws = FakeWorkspace(files={
+        "README.md": "Clean prose.\n",
+        "pkg/mod.py": '\"\"\"I am out of scope.\"\"\"\n',
+    })
+
+    result = NoFirstPerson(
+        docstrings=True, paths=("*.md",),
+    ).check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1
+
+
+def no_first_person_should_forward_unparseable_count_when_docstrings_mode_parses_python():
+    ws = FakeWorkspace(files={"pkg/bad.py": "def broken(:\n"})
+
+    result = NoFirstPerson(docstrings=True).check(ws)
+
+    assert result.unparseable_n == 1
+
+
+def no_first_person_should_bite_its_docstring_plants_when_checked_against_its_own_fixture(tmp_path):
+    check = NoFirstPerson(docstrings=True)
+
+    assert_bites(check, tmp_path)
+
+    assert check.id

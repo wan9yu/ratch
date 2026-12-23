@@ -66,11 +66,13 @@ class TodoHasIssueRef:
             if not in_scope(path, self.paths, self.exclude_paths):
                 continue
             examined_n += 1
-            for line in ws.read(path).splitlines():
+            for lineno, line in enumerate(
+                ws.read(path).splitlines(), start=1,
+            ):
                 if _MARK.search(line) and not _REF.search(line):
                     anchor = " ".join(line.split())
                     findings.append(
-                        Finding(self.id, path, anchor,
+                        Finding(self.id, path, anchor, line=lineno,
                                 message=f"debt marker: {anchor}")
                     )
         return Result(

@@ -62,8 +62,9 @@ def _walks_root(tree, depth):
             continue
         _found, climbs = chain
         if climbs is None or climbs >= depth:
-            return True
-    return False
+            lineno = getattr(node, "lineno", None)
+            return lineno if isinstance(lineno, int) else 1
+    return None
 
 
 class RepoRootSSot:
@@ -132,9 +133,10 @@ class RepoRootSSot:
             if tree is None:
                 continue
             depth = path.count("/") + 1
-            if _walks_root(tree, depth):
+            line = _walks_root(tree, depth)
+            if line is not None:
                 findings.append(
-                    Finding(self.id, path, "parent.parent",
+                    Finding(self.id, path, "parent.parent", line=line,
                             message="repo root walked from __file__")
                 )
         return Result(

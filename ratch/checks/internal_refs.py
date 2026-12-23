@@ -77,8 +77,14 @@ class NoInternalRefs:
                     )
                     break
                 if needle in text:
+                    lineno = next(
+                        (i for i, line in enumerate(
+                            text.splitlines(), start=1)
+                         if needle in line),
+                        None,
+                    )
                     findings.append(
-                        Finding(self.id, path, needle,
+                        Finding(self.id, path, needle, line=lineno,
                                 message="needle in content")
                     )
                     break
