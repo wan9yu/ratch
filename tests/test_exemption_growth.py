@@ -445,7 +445,7 @@ def exemption_growth_should_pass_when_a_budget_growth_is_waived():
         files={"ratch_checks.py": new},
         history={"HEAD": {"ratch_checks.py": old}},
         git_log_text=(
-            "Ratch-Exemption-Growth: hook-check budget big.py\n"
+            "Ratch-Exemption-Growth: hook-check budget big.py=1300\n"
         ),
     )
 
@@ -501,3 +501,64 @@ def exemption_growth_should_fail_when_a_loc_cap_budget_is_raised():
 
     assert result.state is State.FAIL
     assert result.findings[0].anchor == "loc-cap:budget:big.py"
+
+
+def exemption_growth_should_fail_when_a_later_raise_exceeds_the_waived_budget_cap():
+    old = _manifest_returning("[('budget', 'big.py', 1200)]")
+    new = _manifest_returning("[('budget', 'big.py', 1400)]")
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+        git_log_text=(
+            "Ratch-Exemption-Growth: hook-check budget big.py=1300\n"
+        ),
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.FAIL
+
+
+def exemption_growth_should_not_waive_anything_when_a_budget_waiver_has_no_cap():
+    old = _manifest_returning("[('budget', 'big.py', 1200)]")
+    new = _manifest_returning("[('budget', 'big.py', 1300)]")
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+        git_log_text=(
+            "Ratch-Exemption-Growth: hook-check budget big.py\n"
+        ),
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.FAIL
+
+
+def exemption_growth_should_serialize_non_string_reserved_extras_when_reading_anchors():
+    old = _manifest_returning("[]")
+    new = (
+        "from datetime import date\n"
+        "class HookCheck:\n"
+        "    id = 'hook-check'\n"
+        "    def exemptions(self):\n"
+        "        return [('exclude_paths', 'docs/**', date(2027, 1, 1))]\n"
+        "CHECKS = [HookCheck()]\n"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+    )
+    waived = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+        git_log_text=(
+            "Ratch-Exemption-Growth: hook-check exclude_paths docs/**\n"
+        ),
+    )
+
+    result = ExemptionGrowth().check(ws)
+    waived_result = ExemptionGrowth().check(waived)
+
+    assert result.state is State.FAIL
+    assert waived_result.state is State.PASS

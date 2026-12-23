@@ -59,7 +59,7 @@ else:
                     f"{owner}: malformed exemption entry: {entry!r}"
                 )
             rows.append([owner, *items])
-    print(json.dumps(rows))
+    print(json.dumps(rows, default=str))
 """
 
 _WITHOUT = (
@@ -139,6 +139,7 @@ def _budgets(records):
 def _waivers(ws, anchor, prefix):
     raw = ws.git_log(fmt="%B", rng=f"{anchor}..HEAD")
     waived = Counter()
+    budget_caps = {}
     for raw_line in raw.splitlines():
         line = raw_line.strip()
         if not line.startswith(prefix):
@@ -149,10 +150,24 @@ def _waivers(ws, anchor, prefix):
             raise ValueError(f"malformed waiver trailer: {line}")
         owner, kind, value = parts
         owner = _ID_ALIASES.get(owner, owner)
+        if kind == BUDGET_KIND:
+            if "=" not in value:
+                continue
+            path, _, cap_text = value.rpartition("=")
+            try:
+                cap = int(cap_text)
+            except ValueError:
+                raise ValueError(
+                    f"malformed waiver trailer: {line}"
+                ) from None
+            if path:
+                key = (owner, kind, path)
+                budget_caps[key] = max(budget_caps.get(key, cap), cap)
+            continue
         if kind not in REGEX_KINDS and len(value.split()) != 1:
             raise ValueError(f"malformed waiver trailer: {line}")
         waived[(owner, kind, value)] += 1
-    return waived
+    return waived, budget_caps
 
 
 class ExemptionGrowth:
@@ -176,9 +191,10 @@ class ExemptionGrowth:
         trailers in anchor..HEAD: path/budget trailers use
         Ratch-Exemption-Growth: <check_id> <kind> <value>; regex kinds
         take the rest of the line as the pattern (spaces allowed, no
-        quoting; patterns cannot have leading/trailing whitespace or
-        newlines). Each trailer waives one occurrence; anyone with commit
-        access may waive (the commit log is the audit trail).
+        quoting); budget waivers use path=cap and cover caps up to that
+        value (a bare path waives nothing). Each trailer waives one
+        occurrence; anyone with commit access may waive (the commit log
+        is the audit trail).
 
     Why:
         An exemption is a hole in a gate; the set must only shrink or
@@ -275,7 +291,9 @@ class ExemptionGrowth:
         except Exception as exc:
             return self._error(f"anchor manifest: {exc}", ws)
         try:
-            waived = _waivers(ws, self.anchor, self.waiver_prefix)
+            waived, budget_caps = _waivers(
+                ws, self.anchor, self.waiver_prefix,
+            )
         except Exception as exc:
             return self._error(str(exc), ws)
         findings = []
@@ -302,7 +320,8 @@ class ExemptionGrowth:
             anchor_cap = anchor_budgets.get(key)
             if anchor_cap is not None and cap <= anchor_cap:
                 continue
-            if waived.get(key, 0) > 0:
+            allowed_cap = budget_caps.get(key)
+            if allowed_cap is not None and cap <= allowed_cap:
                 continue
             detail = (
                 f"new cap {cap}" if anchor_cap is None

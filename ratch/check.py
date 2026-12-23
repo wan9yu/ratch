@@ -12,8 +12,8 @@ Optional members are read with strict defaults via getattr:
 - exemptions(): iterable of (kind, value, *reserved) tuples consumed by
   exemption-liveness and exemption-growth. Path kinds exclude_paths /
   allow_paths / attr_allow_paths carry globs; allow_regex /
-  identity_allow_regex carry patterns (no newlines or leading/trailing
-  whitespace); budget is ("budget", path, cap) with a non-bool int cap;
+  identity_allow_regex carry patterns; budget is ("budget", path, cap)
+  with a non-bool int cap;
   trailing items on other kinds stay reserved for future fields such as
   TTL and are ignored today. Unknown kinds keep legacy glob liveness.
 Catalog registration (plugin-registry) requires catalog plugins to

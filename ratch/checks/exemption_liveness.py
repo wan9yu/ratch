@@ -1,6 +1,4 @@
 """Exemption-liveness meta-check."""
-from collections.abc import Iterable
-
 from ratch.check import Plant
 from ratch.checks import match_globs
 from ratch.exemptions import NON_PATH_KINDS, check_records
@@ -31,12 +29,14 @@ class ExemptionLiveness:
 
     Rule:
         Load the repo-root ratch_checks.py manifest and inspect every
-        check's optional exemptions() hook. Each (kind, glob) entry
+        check's optional exemptions() hook. Each path-kind entry
         (exclude_paths, allow_paths, attr_allow_paths) must match at
-        least one tracked path via match_globs; a glob matching zero
-        tracked paths is FAIL with path = owner id (id#n for duplicate
-        ids in the manifest) and anchor kind:glob. examined_n counts
-        entries verified; zero entries is NOT_APPLICABLE (exit 0).
+        least one tracked path via match_globs; allow_regex,
+        identity_allow_regex and budget entries are skipped and not
+        counted. A glob matching zero tracked paths is FAIL with path =
+        owner id (id#n for duplicate ids in the manifest) and anchor
+        kind:value. examined_n counts path entries verified; zero entries
+        is NOT_APPLICABLE (exit 0).
         A missing manifest is VACUOUS; an unloadable or unparseable
         manifest, or one missing CHECKS, is ERROR. Liveness is path-level
         existence only (no would-be-finding tracking); inclusion scopes

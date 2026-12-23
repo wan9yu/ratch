@@ -187,13 +187,10 @@ def no_forbidden_literal_should_skip_history_when_view_is_index_and_scan_it_when
          f"add {banned}"],
         check=True,
     )
+    check = NoForbiddenLiteral(patterns=_PATTERNS, commit="history")
 
-    index_result = NoForbiddenLiteral(patterns=_PATTERNS).check(
-        Workspace(repo, "index")
-    )
-    head_result = NoForbiddenLiteral(patterns=_PATTERNS).check(
-        Workspace(repo, "HEAD")
-    )
+    index_result = check.check(Workspace(repo, "index"))
+    head_result = check.check(Workspace(repo, "HEAD"))
 
     assert index_result.state is State.PASS
     assert head_result.state is State.FAIL
@@ -309,3 +306,26 @@ def no_forbidden_literal_should_skip_history_when_history_mode_is_used_in_index_
     ).check(ws)
 
     assert result.state is State.PASS
+
+
+def no_forbidden_literal_should_scan_config_identity_in_index_view_when_history_mode_is_on():
+    banned = "cl" + "aude"
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n"},
+        view="index",
+        identity={"name": "Dev", "email": banned + "@example.test"},
+    )
+
+    result = NoForbiddenLiteral(
+        patterns=_PATTERNS, commit="history",
+    ).check(ws)
+
+    assert result.state is State.FAIL
+
+
+def no_forbidden_literal_should_bite_history_plants_when_configured_for_history(tmp_path):
+    check = NoForbiddenLiteral(patterns=_PATTERNS, commit="history")
+
+    assert_bites(check, tmp_path)
+
+    assert check.id

@@ -88,12 +88,6 @@ def _record(owner, entry):
         raise ValueError(
             f"{owner}: malformed exemption entry: {entry!r}"
         )
-    if kind in REGEX_KINDS:
-        if value != value.strip() or "\n" in value or "\r" in value:
-            raise ValueError(
-                f"{owner}: malformed exemption entry: {kind} pattern "
-                "cannot contain newlines or leading/trailing whitespace"
-            )
     if kind == BUDGET_KIND:
         if len(extra) != 1:
             raise ValueError(

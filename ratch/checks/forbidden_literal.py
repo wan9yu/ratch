@@ -89,6 +89,8 @@ class NoForbiddenLiteral:
 
     def _scan_fields(self, fields, compiled, findings, prefix=""):
         for field, value in fields.items():
+            if field == "body" and isinstance(value, str):
+                value = value.rstrip("\n")
             for pattern, rx in compiled:
                 if rx.search(str(value)):
                     anchor = f"{prefix}{field}:{value}"
@@ -131,57 +133,52 @@ class NoForbiddenLiteral:
             if ws.view != "index":
                 measured = anchor_measure(ws, self.rng)
                 if ws.is_shallow():
-                    return Result(
-                        self.id, State.FAIL,
-                        examined_n=len(tracked),
-                        skipped_n=ws.skipped_n,
-                        findings=[Finding(
-                            self.id, "<git>", "shallow",
-                            message="shallow clone; history is incomplete; "
-                                    "use fetch-depth: 0",
-                        )],
-                        measured=measured,
-                    )
-                error = anchor_error(ws, self.rng)
-                if error:
-                    return Result(
-                        self.id, State.ERROR, examined_n=0,
-                        skipped_n=ws.skipped_n, findings=[],
-                        diagnostic=error,
-                    )
-                range_spec = f"{self.rng}..HEAD" if self.rng else None
-                try:
-                    raw = ws.git_log(
-                        fmt="%H%x00%an%x00%ae%x00%cn%x00%ce%x00%s%x00%b%x00",
-                        rng=range_spec,
-                    )
-                except RuntimeError as exc:
-                    return Result(
-                        self.id, State.ERROR, examined_n=0,
-                        skipped_n=ws.skipped_n, findings=[],
-                        diagnostic=str(exc),
-                    )
-                fields = raw.split("\x00")
-                for i in range(0, len(fields) - 6, 7):
-                    sha = fields[i].strip()
-                    if not sha:
-                        continue
-                    an, ae, cn, ce, subject, body = fields[i + 1:i + 7]
-                    self._scan_fields(
-                        {
-                            "author_name": an,
-                            "author_email": ae,
-                            "committer_name": cn,
-                            "committer_email": ce,
-                            "subject": subject,
-                            "body": body,
-                        },
-                        compiled, findings, prefix=f"{sha[:9]}:",
-                    )
-                if ws.view == "worktree":
-                    self._scan_fields(
-                        dict(ws.commit_identity()), compiled, findings,
-                    )
+                    findings.append(Finding(
+                        self.id, "<git>", "shallow",
+                        message="shallow clone; history is incomplete; "
+                                "use fetch-depth: 0",
+                    ))
+                else:
+                    error = anchor_error(ws, self.rng)
+                    if error:
+                        return Result(
+                            self.id, State.ERROR, examined_n=0,
+                            skipped_n=ws.skipped_n, findings=[],
+                            diagnostic=error,
+                        )
+                    range_spec = f"{self.rng}..HEAD" if self.rng else None
+                    try:
+                        raw = ws.git_log(
+                            fmt="%H%x00%an%x00%ae%x00%cn%x00%ce%x00%s%x00%b%x00",
+                            rng=range_spec,
+                        )
+                    except RuntimeError as exc:
+                        return Result(
+                            self.id, State.ERROR, examined_n=0,
+                            skipped_n=ws.skipped_n, findings=[],
+                            diagnostic=str(exc),
+                        )
+                    fields = raw.split("\x00")
+                    for i in range(0, len(fields) - 6, 7):
+                        sha = fields[i].strip()
+                        if not sha:
+                            continue
+                        an, ae, cn, ce, subject, body = fields[i + 1:i + 7]
+                        self._scan_fields(
+                            {
+                                "author_name": an,
+                                "author_email": ae,
+                                "committer_name": cn,
+                                "committer_email": ce,
+                                "subject": subject,
+                                "body": body,
+                            },
+                            compiled, findings, prefix=f"{sha[:9]}:",
+                        )
+            if ws.view != "HEAD":
+                self._scan_fields(
+                    dict(ws.commit_identity()), compiled, findings,
+                )
         elif self.commit == "HEAD":
             self._scan_fields(
                 dict(ws.commit_identity()), compiled, findings,
@@ -228,45 +225,62 @@ class NoForbiddenLiteral:
     def plants(self, ws):
         for pattern in self.patterns:
             sample = _sample_for(pattern)
-
             content_path = "planted/content.py"
             yield Plant(
                 label=f"content:{pattern}",
                 planted_ws=FakeWorkspace(files={content_path: sample + "\n"}),
                 expected=(self.id, content_path, sample),
             )
-
             fname = f"planted/{sample}_helper.py"
             yield Plant(
                 label=f"filename:{pattern}",
                 planted_ws=FakeWorkspace(files={fname: "x = 1\n"}),
                 expected=(self.id, fname, fname),
             )
-
-            email = sample + "@example.test"
-            yield Plant(
-                label=f"commit:{pattern}",
-                planted_ws=FakeWorkspace(
-                    files={"ok.py": "x = 1\n"},
-                    identity={"name": "Dev", "email": email,
-                              "subject": "init", "body": ""},
-                ),
-                expected=(self.id, "<commit>", f"email:{email}"),
-            )
-            head_subject = f"add {sample}"
-            yield Plant(
-                label=f"head:{pattern}",
-                planted_ws=FakeWorkspace(
-                    files={"ok.py": "x = 1\n"},
-                    identity={"name": "Dev", "email": "dev@example.test"},
-                    git_log_text=(
-                        "Dev\x00dev@example.test\x00Dev\x00"
-                        f"dev@example.test\x00{head_subject}\x00\n"
+            if self.commit == "history":
+                sha = "0f1e2d3c4b5a6978"
+                subject = f"add {sample}"
+                yield Plant(
+                    label=f"history:{pattern}",
+                    planted_ws=FakeWorkspace(
+                        files={"ok.py": "x = 1\n"},
+                        identity={"name": "Dev",
+                                  "email": "dev@example.test"},
+                        git_log_text=(
+                            f"{sha}\x00Dev\x00dev@example.test\x00"
+                            "Dev\x00dev@example.test\x00"
+                            f"{subject}\x00\x00\n"
+                        ),
                     ),
-                ),
-                expected=(self.id, "<commit>",
-                          f"subject:{head_subject}"),
-            )
+                    expected=(self.id, "<commit>",
+                              f"{sha[:9]}:subject:{subject}"),
+                )
+            elif self.commit == "HEAD":
+                email = sample + "@example.test"
+                yield Plant(
+                    label=f"commit:{pattern}",
+                    planted_ws=FakeWorkspace(
+                        files={"ok.py": "x = 1\n"},
+                        identity={"name": "Dev", "email": email,
+                                  "subject": "init", "body": ""},
+                    ),
+                    expected=(self.id, "<commit>", f"email:{email}"),
+                )
+                head_subject = f"add {sample}"
+                yield Plant(
+                    label=f"head:{pattern}",
+                    planted_ws=FakeWorkspace(
+                        files={"ok.py": "x = 1\n"},
+                        identity={"name": "Dev",
+                                  "email": "dev@example.test"},
+                        git_log_text=(
+                            "Dev\x00dev@example.test\x00Dev\x00"
+                            f"dev@example.test\x00{head_subject}\x00\n"
+                        ),
+                    ),
+                    expected=(self.id, "<commit>",
+                              f"subject:{head_subject}"),
+                )
 
     def fixture(self, kit):
         return FakeWorkspace(

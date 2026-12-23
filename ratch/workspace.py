@@ -291,7 +291,7 @@ class Workspace:
 
     def commit_identity(self):
         if self.view == "HEAD":
-            fmt = "%an%x00%ae%x00%cn%x00%ce%x00%s%x00%B"
+            fmt = "%an%x00%ae%x00%cn%x00%ce%x00%s%x00%b"
             proc = self._run_git(["show", "-s", "--format=" + fmt, "HEAD"])
             if proc.returncode != 0:
                 raise RuntimeError(proc.stderr.strip() or "git show failed")

@@ -779,3 +779,14 @@ def injected_clock_should_fail_when_budgets_are_configured_without_an_armed_seam
     assert result.state is State.FAIL
     assert result.measured is not None
     assert "unarmed" in str(result.measured.value)
+
+
+def injected_clock_should_expose_budget_entries_when_budgets_are_configured():
+    budgets = {"bravo.py": 2, "alpha.py": 3}
+
+    check = InjectedClock(budgets=budgets)
+
+    assert list(check.exemptions()) == [
+        ("budget", "alpha.py", 3),
+        ("budget", "bravo.py", 2),
+    ]
