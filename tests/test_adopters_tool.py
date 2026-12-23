@@ -160,6 +160,7 @@ def adopters_tool_should_reject_invalid_registries_when_validation_runs():
             good, dict(good, repo="owner/other"),
         ]},
     ]
+
     errors = []
     for data in cases:
         try:

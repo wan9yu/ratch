@@ -250,7 +250,7 @@ def check_pin(markdown, pyproject_path):
     version = tomllib.loads(
         pathlib.Path(pyproject_path).read_text(encoding="utf-8")
     )["project"]["version"]
-    needle = f"ratch=={version}"
+    needle = f"pip install ratch=={version}"
     if needle not in markdown:
         return f"CI snippet pin must contain {needle}"
     return None
