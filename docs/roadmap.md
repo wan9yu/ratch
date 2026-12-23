@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
 Status: agreed direction (after 0.2.0)
-Baseline: ratch 0.2.2 — 641 tests, 28 catalog entry points (25 enabled),
+Baseline: ratch 0.2.2 — 643 tests, 28 catalog entry points (25 enabled),
 Python >= 3.12, gates green.
 
 ## North star
