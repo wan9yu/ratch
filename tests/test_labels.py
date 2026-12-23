@@ -33,16 +33,18 @@ def labels_should_keep_labelled_siblings_stable_when_an_unlabeled_sibling_exists
     assert labels == ["docs-check", "no-forbidden-literal"]
 
 
-def labels_should_number_duplicate_unlabeled_instances():
-    labels = resolve_labels([
+def labels_should_number_duplicate_instances_when_labels_are_absent():
+    checks = [
         NoForbiddenLiteral(patterns=("aa",)),
         NoForbiddenLiteral(patterns=("bb",)),
-    ])
+    ]
+
+    labels = resolve_labels(checks)
 
     assert labels == ["no-forbidden-literal#1", "no-forbidden-literal#2"]
 
 
-def labels_should_reject_empty_duplicate_and_colliding_explicit_labels():
+def labels_should_reject_invalid_explicit_labels_when_resolved():
     from ratch.checks.first_person import NoFirstPerson
 
     empty = NoForbiddenLiteral(patterns=("aa",))

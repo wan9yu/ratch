@@ -57,7 +57,7 @@ def diff_should_exit_one_when_a_new_finding_appears(tmp_path, capsys):
     }]
 
 
-def diff_should_aggregate_duplicate_identities_before_comparing_counts(tmp_path, capsys):
+def diff_should_aggregate_findings_when_duplicate_identities_exist(tmp_path, capsys):
     old = _write(tmp_path, "old.json", _report([
         _entry("gate", "FAIL", findings=[_finding(anchor="t")]),
     ]))
@@ -74,7 +74,7 @@ def diff_should_aggregate_duplicate_identities_before_comparing_counts(tmp_path,
     assert report["new"][0]["count_delta"] == 1
 
 
-def diff_should_not_treat_eye_changes_as_regressions(tmp_path, capsys):
+def diff_should_ignore_eye_changes_when_deciding_regressions(tmp_path, capsys):
     old = _write(tmp_path, "old.json", _report([
         _entry("gate", "PASS"),
         _entry("eye-check", "PASS", kind="eye"),
@@ -94,7 +94,7 @@ def diff_should_not_treat_eye_changes_as_regressions(tmp_path, capsys):
     }]
 
 
-def diff_should_not_treat_pass_to_not_applicable_as_a_regression(tmp_path, capsys):
+def diff_should_list_pass_to_not_applicable_when_not_a_regression(tmp_path, capsys):
     old = _write(tmp_path, "old.json", _report([_entry("gate", "PASS")]))
     new = _write(tmp_path, "new.json", _report([
         _entry("gate", "NOT_APPLICABLE"),
@@ -170,13 +170,15 @@ def diff_should_error_when_a_report_is_malformed(tmp_path, capsys):
     assert "new.json" in captured.err
 
 
-def diff_should_error_when_a_state_is_warn_or_unknown(tmp_path, capsys):
+def diff_should_error_when_state_is_unsupported(tmp_path, capsys):
     old = _write(tmp_path, "old.json", _report([_entry("gate", "PASS")]))
-    new = _write(tmp_path, "new.json", _report([_entry("gate", "WARN")]))
 
-    code = main(["diff", str(old), str(new)])
+    codes = []
+    for state in ("WARN", "BOGUS"):
+        new = _write(tmp_path, "new.json", _report([_entry("gate", state)]))
+        codes.append(main(["diff", str(old), str(new)]))
 
-    assert code == 3
+    assert codes == [3, 3]
 
 
 def diff_should_error_when_schema_version_is_unsupported(tmp_path, capsys):
@@ -189,7 +191,9 @@ def diff_should_error_when_schema_version_is_unsupported(tmp_path, capsys):
 
 
 def diff_should_error_with_exit_three_when_usage_is_invalid(capsys):
+    args = ["diff", "only-one.json"]
+
     with pytest.raises(SystemExit) as raised:
-        main(["diff", "only-one.json"])
+        main(args)
 
     assert raised.value.code == 3
