@@ -39,9 +39,9 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 
 **出处** — 提交身份不再是某个人：
 
-- `no-forbidden-literal` — 你传入的字面量；worktree/HEAD 视图下扫 HEAD commit 的 author/committer/subject/body（`commit=None` 关闭 commit 扫描）；空 `patterns=` 为 VACUOUS；`exclude_paths=` 跳过内容和文件名
+- `no-forbidden-literal` — 你传入的字面量；worktree/HEAD 视图下扫 HEAD commit 的 author/committer/subject/body（默认 `commit="HEAD"`；`commit="history"` 扫 rng..HEAD，anchor 形如 `<sha>:<field>:<value>`，index 视图跳过，浅克隆 FAIL，`rng=` 只能配 history；`commit=None` 关闭所有 commit 向量）；空 `patterns=` 为 VACUOUS；`exclude_paths=` 跳过内容和文件名
 - `no-first-person` — 记录散文去掉第一人称；`paths=` / `exclude_paths=`；`strip_code=` 在 .md 中挖掉围栏与任意长度反引号行内代码；`docstrings=True` 只扫 Python docstring（默认路径变为 `*.md` + `*.py`）；CJK 自称按子串匹配
-- `no-ai-signatures` — 归属拖车；`sources=` 可加 tags/files；`rng=` 把扫描锚定到某个 commit SHA；`allow=` 按行放行；`fail_stale=` 要求每个 allow 正则至少压住一条命中行；浅克隆 FAIL（需 `fetch-depth: 0`）
+- `no-ai-signatures` — 归属拖车；`sources=` 可加 tags/files；`rng=` 把扫描锚定到某个 commit SHA；`allow=` 按命中行放行；`identity_allow=` 对 author/committer 的 name/email 身份行做 fullmatch（仅 name 条目不会压住 email 命中且算 stale；消息正文命中仍需 `allow=`）；`fail_stale=` 要求每个 allow/identity_allow 正则至少压住一条命中行；浅克隆 FAIL（需 `fetch-depth: 0`）；`allow=`/`identity_allow=` 作为 allow_regex/identity_allow_regex 暴露给 exemption-growth
 
 **树里会留下的残渣：**
 
@@ -53,7 +53,7 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 - `bdd-test-conventions` — 测试名读成一句话；正文恰好两个空行，分成 given / when / then 三段；扫 `Test*` 类方法，跳过 fixture、xunit 生命周期 hook 与 `conftest.py`；`prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`；`grouped_over=` 阈值模式（需 `blank_blocks=0`）
 - `no-circular-import` — 只有一种 import 顺序能装上的包
 - `no-reassurance-words` — 让读者停止核对的安抚腔
-- `loc-cap` — Python 模块超过 1000 行；`budgets=` 为指定文件设上限，stale 或 missing 都 FAIL
+- `loc-cap` — Python 模块超过 1000 行；`budgets=` 为指定文件设上限，stale 或 missing 都 FAIL，预算条目由 exemption-growth 棘轮约束（新增/上调需 waiver）
 - `no-external-font-cdn` — 已交付 HTML/CSS/JS 去拉远程字体；没有网页文件则为不适用
 
 **约定也必须套在约定上：**
@@ -63,12 +63,12 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 - `no-internal-refs` — 你传入的针；空 `needles=` 为 VACUOUS；`paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README 的 `catalog_n` 等于 `discover()`（meta）
 - `value-parity` — 单个 source 正则捕获钉住多个目标文件的捕获；不一致或目标缺失 FAIL，source 损坏为 ERROR；`multiline=True` 用 `re.MULTILINE` 整文件匹配目标（anchor 含 pattern，line 取自捕获位置）
-- `exemption-liveness` — 路径 glob 排除（exclude_paths / allow_paths / attr_allow_paths）必须匹配某个 tracked 路径；零条目为 NOT_APPLICABLE（meta）
-- `exemption-growth` — 当前 manifest 豁免与锚点 commit 对比；未豁免的净增长 FAIL；commit trailer `Ratch-Exemption-Growth: <check_id> <kind> <glob>` 逐条豁免；默认 anchor HEAD，shallow/缺失/非祖先锚点 ERROR，anchor=None VACUOUS（meta）
+- `exemption-liveness` — 路径 glob 排除（exclude_paths / allow_paths / attr_allow_paths）必须匹配某个 tracked 路径；allow_regex、identity_allow_regex 与 budget 条目跳过且不计入；零路径条目为 NOT_APPLICABLE（meta）
+- `exemption-growth` — 当前 manifest 豁免与锚点 commit 对比；路径/regex（allow_regex 与 identity_allow_regex，`track_allow_regex=True` 为默认）按多重集棘轮；`budget` 条目按方向比较（新增或上调 cap FAIL，下调/移除通过；同一路径冲突 cap ERROR）；未豁免增长 FAIL；commit trailer `Ratch-Exemption-Growth: <check_id> <kind> <value>` 逐条豁免（regex 类取该行剩余部分作 pattern，允许空格，不加引号）；默认 anchor HEAD，shallow/缺失/非祖先锚点 ERROR，anchor=None VACUOUS（meta）
 - `docs-equal-fresh-render` — 生成区等于现场渲染（meta）
 - `tests-repo-root-ssot` — 测试共用一个 ROOT，不自己 walk 到仓库根的 `__file__` 链（深度感知 AST；嵌套 fixture 相对路径放行）；`paths=` / `exclude_paths=`；`ssot=` 是唯一豁免
 - `injected-clock` — 接缝之外的 `time` / `asyncio` / `datetime` 读取，调用与裸引用都算；`strftime` 和无参转换按参数个数判定，字面零 sleep 是让出执行而非读取；`extra_time_attrs=` / `extra_dt_attrs=`；
-  `clock_path` / `clock_paths=` 按完整路径或目录后缀豁免，`clock_paths=` 只要有文件即启用，无需 Clock 类型，`require_armed=` 让缺失的接缝变成 VACUOUS，`budgets=` 钉住单个文件的 clock 读取数；未武装时显示 `unarmed: no Clock seam`
+  `clock_path` / `clock_paths=` 按完整路径或目录后缀豁免，`clock_paths=` 只要有文件即启用，无需 Clock 类型，`require_armed=` 让缺失的接缝变成 VACUOUS（默认未武装为 NOT_APPLICABLE 且 examined_n=0），`budgets=` 钉住单个文件的 clock 读取数并由 exemption-growth 棘轮约束（配了 budgets 但无接缝则 FAIL）；未武装时显示 `unarmed: no Clock seam`
 - `confined-import` — 列出的 import 只许在 `allow_paths=`；`attr_allow_paths=` 豁免 attr 扫描（默认继承 allow_paths；传 `()` 保持生效）；`paths=` 选择文件，`match="call"` 解析规范点号名（别名/from-import/builtins.open；按出现位置、带行号）且 `match="reference"` 捕获规范名的任意读取；空 `names=`/`attrs=` 为 VACUOUS
 - `doc-cli-examples-valid` — 文档里 shell 围栏与行内反引号中的 ratch 命令能被 argparse 解析；按提取命令计数，零命令为 VACUOUS；`inline=` 开关行内抓取；用法纲要放 `text` 或裸围栏（不解析）
 - `no-autoclose-keywords-in-commits` — 提交说明不会误关 issue；`rng=` 锚定扫描；浅克隆 FAIL（需 `fetch-depth: 0`）

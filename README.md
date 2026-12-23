@@ -49,9 +49,9 @@ and CI install, run pytest, then `ratch check --compact`.
 
 **Provenance** — commit identity is no longer a person:
 
-- `no-forbidden-literal` — configured tokens in content, paths, or commit identity; HEAD commit author/committer/subject/body is scanned in worktree/HEAD views (`commit=None` disables commit scanning); empty `patterns=` is VACUOUS; `exclude_paths=` skips content and filename
+- `no-forbidden-literal` — configured tokens in content, paths, or commit identity; HEAD commit author/committer/subject/body is scanned in worktree/HEAD views (`commit="HEAD"` default; `commit="history"` scans rng..HEAD with `<sha>:<field>:<value>` anchors, skipped in index view, shallow FAIL, `rng=` requires history; `commit=None` disables every commit vector); empty `patterns=` is VACUOUS; `exclude_paths=` skips content and filename
 - `no-first-person` — record prose without first-person voice; `paths=` / `exclude_paths=`; `strip_code=` blanks fenced and inline code of any backtick run length in .md; `docstrings=True` scans only Python docstrings (default paths then `*.md` + `*.py`); CJK self-reference is a substring match
-- `no-ai-signatures` — attribution trailers; `sources=` can add tags and files; `rng=` anchors the scan to a commit SHA; `allow=` drops allowed hit lines; `fail_stale=` requires each allow regex to suppress a hit line; a shallow clone FAILs (use `fetch-depth: 0`)
+- `no-ai-signatures` — attribution trailers; `sources=` can add tags and files; `rng=` anchors the scan to a commit SHA; `allow=` drops allowed hit lines; `identity_allow=` fullmatches author/committer name/email identity lines (name-only entries do not suppress email hits and count as stale; message-body hits still need `allow=`); `fail_stale=` requires each allow/identity_allow regex to suppress a hit line; a shallow clone FAILs (use `fetch-depth: 0`); `allow=`/`identity_allow=` are exposed as allow_regex/identity_allow_regex to exemption-growth
 
 **Debris agents leave in the tree:**
 
@@ -63,7 +63,7 @@ and CI install, run pytest, then `ratch check --compact`.
 - `bdd-test-conventions` — test names that read as a sentence; exactly two blank lines split a body into given / when / then; scans `Test*` class methods; skips fixtures, xunit lifecycle hooks and `conftest.py`; `prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`; `grouped_over=` threshold mode (needs `blank_blocks=0`)
 - `no-circular-import` — a package that only imports in one order
 - `no-reassurance-words` — prose that tells the reader to stop checking
-- `loc-cap` — Python modules over 1000 lines; `budgets=` grandfathers a named file, and a stale or missing budget FAILs
+- `loc-cap` — Python modules over 1000 lines; `budgets=` grandfathers a named file, a stale or missing budget FAILs, and budget entries are ratcheted by exemption-growth (new/raised caps need a waiver)
 - `no-external-font-cdn` — shipped HTML/CSS/JS fetching remote webfonts; no web files is not-applicable
 
 **The agreement must apply to the agreement:**
@@ -73,12 +73,12 @@ and CI install, run pytest, then `ratch check --compact`.
 - `no-internal-refs` — configured needles in tracked files; empty `needles=` is VACUOUS; `paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README `catalog_n` equals `discover()` (meta)
 - `value-parity` — one source regex capture pinned to target captures across tracked files; a mismatch or missing target FAILs, a broken source is ERROR; `multiline=True` matches targets with `re.MULTILINE` (anchors include the pattern, line from capture)
-- `exemption-liveness` — path-glob exclusions (exclude_paths / allow_paths / attr_allow_paths) must match a tracked path; zero entries is NOT_APPLICABLE (meta)
-- `exemption-growth` — manifest exemptions compared with an anchor commit; unwaived net growth FAILs; commit trailers `Ratch-Exemption-Growth: <check_id> <kind> <glob>` waive occurrences; anchor HEAD by default, shallow/missing/non-ancestor anchor ERROR, anchor=None VACUOUS (meta)
+- `exemption-liveness` — path-glob exclusions (exclude_paths / allow_paths / attr_allow_paths) must match a tracked path; allow_regex, identity_allow_regex and budget entries are skipped and not counted; zero path entries is NOT_APPLICABLE (meta)
+- `exemption-growth` — manifest exemptions compared with an anchor commit; path/regex entries (allow_regex and identity_allow_regex when `track_allow_regex=True`, the default) are multiset-ratcheted; `budget` entries are directional (new or raised cap FAILs, lowered/removed passes; conflicting caps ERROR); unwaived growth FAILs; commit trailers `Ratch-Exemption-Growth: <check_id> <kind> <value>` waive occurrences (regex kinds take the rest of the line as the pattern, spaces allowed, no quoting); anchor HEAD by default, shallow/missing/non-ancestor anchor ERROR, anchor=None VACUOUS (meta)
 - `docs-equal-fresh-render` — the generated region matches a live render (meta)
 - `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` chains climbing to the repo root (depth-aware AST; nested fixture walks pass); `paths=` / `exclude_paths=`; `ssot=` is the single exemption
 - `injected-clock` — raw `time` / `asyncio` / `datetime` reads outside the seam, called or captured; `strftime` and the argument-free conversions are arity gated, a literal-zero sleep yields instead of reading; `extra_time_attrs=` / `extra_dt_attrs=`;
-  `clock_path` / `clock_paths=` exempt by exact path or directory suffix, `clock_paths=` arms on an existing file without a Clock type, `require_armed=` turns an absent seam VACUOUS, `budgets=` pins a file's clock reads; an unarmed run shows `unarmed: no Clock seam`
+  `clock_path` / `clock_paths=` exempt by exact path or directory suffix, `clock_paths=` arms on an existing file without a Clock type, `require_armed=` turns an absent seam VACUOUS (default unarmed is NOT_APPLICABLE with examined_n=0), `budgets=` pins a file's clock reads and is ratcheted by exemption-growth (configured budgets without an armed seam FAIL); an unarmed run shows `unarmed: no Clock seam`
 - `confined-import` — listed imports stay in `allow_paths=`; `attr_allow_paths=` exempts attr scans (defaults to allow_paths; pass `()` to keep them active); `paths=` selects files; `match="call"` resolves canonical dotted names (aliases/from-imports/`builtins.open`, one finding per occurrence with line) and `match="reference"` catches any load of canonical names; empty `names=`/`attrs=` is VACUOUS
 - `doc-cli-examples-valid` — documented ratch commands in shell fences and inline spans parse; extracted command count is examined, zero commands is VACUOUS; `inline=` toggles inline spans; usage synopses belong in `text` or bare fences (not parsed)
 - `no-autoclose-keywords-in-commits` — commit messages that would auto-close issues; `rng=` anchors the scan; a shallow clone FAILs (use `fetch-depth: 0`)

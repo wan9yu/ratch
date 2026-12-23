@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.2.4
+
+### Added
+
+- `Exemption` records (`ratch/exemptions.py`) with `collect_exemption_records`
+  / `parse_record` preserving trailing kind extras; `collect_exemptions`
+  keeps its 3-tuple shape.
+- `NoAiSignatures`: `identity_allow=` regexes fullmatched against
+  author/committer name/email lines; `allow=` stays per hit line (docs now say
+  name-only entries are stale; message-body hits need `allow=`); `allow=`
+  and `identity_allow=` exposed as `allow_regex` / `identity_allow_regex`.
+- `LocCap` and `InjectedClock` expose `("budget", path, cap)` exemptions.
+- `ExemptionGrowth`: `track_allow_regex=True` default (opt-out False) tracks
+  allow_regex/identity_allow_regex as multiset growth; budget entries are
+  directional (new/raised cap FAILs, lowered/removed passes, conflicting
+  caps ERROR); kind-aware waiver grammar (path/budget three tokens; regex
+  rest-of-line pattern, spaces allowed, no quoting; malformed trailers ERROR;
+  old check ids normalized in waivers); anchor script reads hooks directly
+  and transports raw rows (old vendored anchors compatible).
+- `ExemptionLiveness` shares the record parser, skips allow_regex/
+  identity_allow_regex/budget kinds and does not count them in examined_n.
+- `InjectedClock`: unarmed default returns NOT_APPLICABLE with examined_n=0
+  and measured ABSENT note; require_armed=True remains VACUOUS; configured
+  budgets without an armed seam FAIL; Runner checks unparseable_n before
+  honoring NOT_APPLICABLE.
+- `NoForbiddenLiteral`: `commit="HEAD"|"history"|None` plus `rng=` (history
+  only); history scans rng..HEAD or all commits with `<sha>:<field>:<value>`
+  anchors, skips index view, dedupes HEAD view, shallow FAIL, anchor_error/
+  anchor_measure; HEAD body uses `%b`.
+- Frozen 0.2.2 consumer-shaped manifest compatibility test (old imports,
+  kwargs, legacy NoPytestSkip, exemption records) and real-git pinned-anchor
+  old-ID waiver growth test.
+
+### Fixed
+
+- 0.2.3 audit: waiver trailers normalize `no-pytest-skip` to
+  `no-skipped-tests`; astscan collects class-body imports, stops bare
+  global/nonlocal hiding imports, walks lambda defaults, scopes comprehension
+  targets; docstring mode splits CR/LF only (form feeds keep line numbers);
+  `commit=None` disables every commit vector and does not count a commit
+  surface; PluginRegistry keeps the assert_bites exception message; README
+  wording fixed.
+
+### Breaking / can-newly-FAIL
+
+- `exemption-growth` now ratchets allow_regex/identity_allow_regex by default
+  and budget caps (new/raised loc-cap or injected-clock budgets); existing
+  unchanged exemptions have zero delta.
+- `InjectedClock` unarmed default state PASS -> NOT_APPLICABLE (exit 0
+  unchanged; JSON state change) and examined_n becomes 0 when unarmed.
+- `NoAiSignatures(identity_allow=...)` new opt-in; `allow=` semantics
+  unchanged and documented; identity_allow requires the log source.
+- `NoForbiddenLiteral(commit="history", rng=...)` new opt-in; `commit=None`
+  now disables config identity too (docs clarified).
+- `NoForbiddenLiteral` HEAD commit body uses `%b` (body only, not subject
+  repeated in body).
+- `ExemptionGrowth` waiver parser for regex kinds takes the rest of the line;
+  older ratch versions will ERROR on spaced regex trailers.
+
 ## 0.2.3
 
 ### Added

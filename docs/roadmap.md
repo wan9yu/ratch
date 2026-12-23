@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.2.3)
-Baseline: ratch 0.2.3 — 692 tests, 28 catalog entry points (25 enabled),
+Status: agreed direction (after 0.2.4)
+Baseline: ratch 0.2.4 — 732 tests, 28 catalog entry points (25 enabled),
 Python >= 3.12, gates green.
 
 0.2.x is the forward development line: additive features, soundness
@@ -96,21 +96,25 @@ HEAD-commit scanning in worktree/HEAD views with `commit=None`; ValueParity
 `multiline=True`; PluginRegistry validates manifest-local checks by
 default. All breaking changes are labelled in CHANGELOG.
 
-### 0.2.4 — Exemption & Liveness (next)
+### 0.2.4 — Exemption & Liveness (shipped)
 
-- Exemption TTL and structured exemption kinds (path glob / allow regex /
-  loc-cap budget growth), kind-aware liveness and growth, waiver grammar.
+Kind-aware exemption records: `allow_regex` / `identity_allow_regex` and
+directional `budget` entries (LocCap and InjectedClock), shared parser,
+liveness skips non-path kinds, growth ratchets regexes (default on) and
+budgets, kind-aware waiver grammar (rest-of-line regex patterns); NoAiSignatures
+`identity_allow=` plus docs clarification; InjectedClock unarmed NOT_APPLICABLE
+and runner unparseable ordering; NoForbiddenLiteral `commit="history"` with
+optional `rng=`; frozen 0.2.2 consumer manifest + real-git old-ID waiver
+compatibility tests. Breaking changes labelled in CHANGELOG.
+
+### 0.2.5 — Expiry, Self-test & Workflow
+
+- Exemption TTL / structured expiry field and a TTL meta check.
 - Counterfactual self-test / teeth decay: prove configured instances and
-  plants still bite on today's library code; InjectedClock honest
-  NOT_APPLICABLE and examined_n honesty; anchor re-anchor/waiver design;
-  NoForbiddenLiteral full-history `rng=`.
-
-### 0.2.5 — Report & Workflow
-
+  plants still bite on today's library code; anchor re-anchor/waiver design.
 - First-class report diff (planned `diff` subcommand) after hardening state/
-  schema semantics; stable
-  instance labels; discovery JSON polish; external consumer recipes
-  (argus-redact / tremor CI).
+  schema semantics; stable instance labels; discovery JSON polish; external
+  consumer recipes (argus-redact / tremor CI).
 
 ### 0.3.0 — deliberate redesign (reserved)
 
@@ -145,7 +149,7 @@ default. All breaking changes are labelled in CHANGELOG.
 - Stale-budget helper fold and opportunistic `_state` migration.
 - Inclusion-scope liveness, exemption TTL, counterfactual self-test/teeth
   decay, new-code/diff mode in core, collected-vs-executed tool in core.
-  (TTL and teeth decay are scheduled for 0.2.4, not 0.3.0.)
+  (TTL and teeth decay are scheduled for 0.2.5, not 0.3.0.)
 
 ## Discipline (躾)
 
