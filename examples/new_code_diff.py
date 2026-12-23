@@ -11,6 +11,8 @@ import sys
 
 
 def _identities(report):
+    if not isinstance(report, dict):
+        raise ValueError("report is not an object")
     entries = report.get("entries")
     if not isinstance(entries, list):
         raise ValueError("report has no entries list")

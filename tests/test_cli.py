@@ -437,6 +437,7 @@ def main_should_print_a_json_catalog_when_list_format_json_is_requested(tmp_path
         "kind": "meta",
         "status": "meta",
     }
+    assert entries["commit-heatmap"]["kind"] == "eye"
 
 
 def main_should_emit_catalog_entries_and_manifest_error_when_list_json_manifest_fails(tmp_path, monkeypatch, capsys):
