@@ -116,7 +116,7 @@ def confined_import_should_fail_when_attrs_are_banned_inside_allow_paths():
 
     assert result.state is State.FAIL
     assert result.examined_n == 1
-    assert [f.anchor for f in result.findings] == ["getenv"]
+    assert [f.anchor for f in result.findings] == ["os.getenv"]
 
 
 def confined_import_should_inherit_allow_paths_for_attrs_when_attr_allow_paths_is_none():
@@ -152,3 +152,111 @@ def confined_import_should_bite_its_attr_plants_when_only_attrs_are_configured(t
     assert_bites(check, tmp_path)
 
     assert check.id
+
+
+def confined_import_should_fail_when_an_aliased_module_calls_a_dotted_attr():
+    ws = FakeWorkspace(files={
+        "app.py": "import os as o\no.path.realpath('x')\n",
+    })
+
+    result = ConfinedImport(attrs=("os.path.realpath",)).check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == "os.path.realpath"
+    assert result.findings[0].line == 2
+
+
+def confined_import_should_fail_when_os_path_import_calls_os_getenv():
+    ws = FakeWorkspace(files={
+        "app.py": "import os.path\nos.getenv('X')\n",
+    })
+
+    result = ConfinedImport(attrs=("os.getenv",)).check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == "os.getenv"
+
+
+def confined_import_should_fail_when_builtin_open_is_called():
+    ws = FakeWorkspace(files={"app.py": "open('x')\n"})
+
+    result = ConfinedImport(attrs=("builtins.open",)).check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == "builtins.open"
+
+
+def confined_import_should_pass_when_open_is_shadowed_by_a_local_binding():
+    ws = FakeWorkspace(files={
+        "app.py": "open = lambda *a: None\nopen('x')\n",
+    })
+
+    result = ConfinedImport(attrs=("builtins.open",)).check(ws)
+
+    assert result.state is State.PASS
+
+
+def confined_import_should_fail_when_a_reference_reads_a_banned_attribute():
+    ws = FakeWorkspace(files={
+        "app.py": "import os\nvalue = os.environ['X']\n",
+    })
+
+    result = ConfinedImport(
+        attrs=("os.environ",), match="reference",
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == "os.environ"
+    assert result.findings[0].line == 2
+
+
+def confined_import_should_fail_when_a_reference_passes_a_banned_callable():
+    ws = FakeWorkspace(files={
+        "app.py": "import os\nhandler = os.path.exists\n",
+    })
+
+    result = ConfinedImport(
+        attrs=("os.path.exists",), match="reference",
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == "os.path.exists"
+
+
+def confined_import_should_pass_when_a_call_is_outside_the_configured_paths():
+    ws = FakeWorkspace(files={
+        "src/pure/run.py": "import os\nos.getenv('X')\n",
+        "app.py": "import os\nos.getenv('X')\n",
+    })
+
+    result = ConfinedImport(
+        attrs=("os.getenv",), paths=("src/pure/**",),
+    ).check(ws)
+
+    assert result.state is State.FAIL
+    assert [f.path for f in result.findings] == ["src/pure/run.py"]
+    assert result.examined_n == 1
+
+
+def confined_import_should_select_nothing_when_paths_is_empty():
+    ws = FakeWorkspace(files={"app.py": "import asyncio\n"})
+
+    result = ConfinedImport(names=("asyncio",), paths=()).check(ws)
+
+    assert result.state is State.VACUOUS
+    assert result.examined_n == 0
+
+
+def confined_import_should_count_only_actively_scanned_files_when_allow_paths_exempts_imports():
+    ws = FakeWorkspace(files={
+        "pkg/pure/run.py": "import os\nos.getenv('X')\n",
+        "clean.py": "x = 1\n",
+    })
+
+    result = ConfinedImport(
+        names=("os",), attrs=("os.getenv",),
+        allow_paths=("pkg/pure/**",), attr_allow_paths=(),
+    ).check(ws)
+
+    assert result.findings[0].anchor == "os.getenv"
+    assert result.examined_n == 2

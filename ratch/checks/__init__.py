@@ -8,6 +8,7 @@ __all__ = [
     "match_globs",
     "in_scope",
     "in_test_scope",
+    "sample_path",
     "compile_pin",
     "fence_spans",
     "anchor_error",
@@ -106,6 +107,37 @@ def fence_spans(lines):
                 continue
         i += 1
     return spans
+
+
+def sample_path(paths, excludes=(), suffix=None):
+    """Return a plausible in-scope path for plants, following config."""
+    if paths is None:
+        patterns = (None,)
+    else:
+        patterns = tuple(paths)
+    for pattern in patterns or (None,):
+        if pattern is None:
+            candidates = ["tests/t.py", "sample.py", "app.py"]
+        else:
+            candidate = pattern
+            while "*" in candidate or "?" in candidate:
+                candidate = (
+                    candidate.replace("**", "sample")
+                    .replace("*", "sample")
+                    .replace("?", "s")
+                )
+            if not candidate or candidate.endswith("/"):
+                candidate += "sample.py"
+            candidates = [candidate]
+        for candidate in candidates:
+            if suffix and not candidate.endswith(suffix):
+                candidate += suffix
+            if pattern is not None and not match_globs(candidate, (pattern,)):
+                continue
+            if match_globs(candidate, excludes):
+                continue
+            return candidate
+    return "tests/t.py"
 
 
 def match_globs(path, globs):

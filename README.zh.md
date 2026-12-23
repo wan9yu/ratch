@@ -47,7 +47,7 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 
 - `no-conflict-markers` — 没结束的合并标记
 - `no-vacuous-assert` — 占位的 `assert True` / `assert False`；`paths=` / `exclude_paths=`
-- `no-pytest-skip` — skip 掉却显示绿灯的测试；`paths=` / `exclude_paths=` 收窄
+- `no-skipped-tests` — 不变量测试里的 skip 会把闸变成静默通过；pytest（skip/marks/importorskip、别名）与 unittest（@skip/@skipIf/@skipUnless、self.skipTest、SkipTest）由 `frameworks=` 选择；`paths=` / `exclude_paths=`
 - `no-hash-named-test` — 文件名带一段随后没人认得的十六进制；`paths=` / `exclude_paths=`
 - `todo-has-issue-ref` — 没有 issue 引用的欠债标记；连字符遮蔽数字不算标记；`paths=` / `exclude_paths=`
 - `bdd-test-conventions` — 测试名读成一句话；正文恰好两个空行，分成 given / when / then 三段；扫 `Test*` 类方法，跳过 fixture、xunit 生命周期 hook 与 `conftest.py`；`prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`；`grouped_over=` 阈值模式（需 `blank_blocks=0`）

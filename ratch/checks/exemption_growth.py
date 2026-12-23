@@ -11,6 +11,16 @@ from ratch.registry import load_manifest_source
 from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
+_ID_ALIASES = {"no-pytest-skip": "no-skipped-tests"}
+
+
+def _normalize(entries):
+    return [
+        (_ID_ALIASES.get(owner, owner), kind, glob)
+        for owner, kind, glob in entries
+    ]
+
+
 _ANCHOR_SCRIPT = """
 import json
 import pathlib
@@ -178,13 +188,15 @@ class ExemptionGrowth:
                 source, "ratch_exemption_growth_current",
             )
             current_checks = list(getattr(module, "CHECKS", ()))
-            current_entries = collect_exemptions(current_checks)
+            current_entries = _normalize(
+                collect_exemptions(current_checks)
+            )
         except Exception as exc:
             return self._error(f"current manifest: {exc}", ws)
         try:
-            anchor_entries = _manifest_exemptions_at(
+            anchor_entries = _normalize(_manifest_exemptions_at(
                 ws, self.anchor, self.manifest,
-            )
+            ))
         except Exception as exc:
             return self._error(f"anchor manifest: {exc}", ws)
         try:

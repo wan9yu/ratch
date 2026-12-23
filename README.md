@@ -57,7 +57,7 @@ and CI install, run pytest, then `ratch check --compact`.
 
 - `no-conflict-markers` — unfinished merge markers
 - `no-vacuous-assert` — `assert True` / `assert False` placeholders; `paths=` / `exclude_paths=`
-- `no-pytest-skip` — skipped tests that read green; `paths=` / `exclude_paths=` for invariants vs e2e
+- `no-skipped-tests` — skip constructs in invariant tests turn a gate into a silent pass; pytest (skip/marks/importorskip, aliases) and unittest (@skip/@skipIf/@skipUnless, self.skipTest, SkipTest) via `frameworks=`; `paths=` / `exclude_paths=`
 - `no-hash-named-test` — test files named with a forgotten hex suffix; `paths=` / `exclude_paths=`
 - `todo-has-issue-ref` — debt markers without an issue citation; masked hyphenated numbers are not markers; `paths=` / `exclude_paths=`
 - `bdd-test-conventions` — test names that read as a sentence; exactly two blank lines split a body into given / when / then; scans `Test*` class methods; skips fixtures, xunit lifecycle hooks and `conftest.py`; `prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`; `grouped_over=` threshold mode (needs `blank_blocks=0`)

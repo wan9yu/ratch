@@ -26,9 +26,9 @@ NoVacuousAssert = importlib.import_module(
 BddTestConventions = importlib.import_module(
     "ratch.checks.bdd_conventions"
 ).BddTestConventions
-NoPytestSkip = importlib.import_module(
-    "ratch.checks.pytest_skip"
-).NoPytestSkip
+NoSkippedTests = importlib.import_module(
+    "ratch.checks.skipped_tests"
+).NoSkippedTests
 NoHashNamedTest = importlib.import_module(
     "ratch.checks.hash_named_test"
 ).NoHashNamedTest
@@ -90,7 +90,7 @@ CHECKS = [
     NoConflictMarkers(),
     NoVacuousAssert(),
     BddTestConventions(),
-    NoPytestSkip(),
+    NoSkippedTests(),
     NoHashNamedTest(),
     TodoHasIssueRef(),
     DocCountsMatchSSot(),

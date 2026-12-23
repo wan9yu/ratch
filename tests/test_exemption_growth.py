@@ -265,3 +265,22 @@ def exemption_growth_should_be_discoverable_when_registered_as_an_entry_point():
     loaded = catalog.get("exemption-growth")
 
     assert loaded is ExemptionGrowth
+
+
+def exemption_growth_should_treat_a_renamed_skip_check_as_the_same_exemption_when_manifests_match():
+    old = (
+        "from ratch.checks.pytest_skip import NoPytestSkip\n"
+        "CHECKS = [NoPytestSkip(exclude_paths=('tests/**',))]\n"
+    )
+    new = (
+        "from ratch.checks.skipped_tests import NoSkippedTests\n"
+        "CHECKS = [NoSkippedTests(exclude_paths=('tests/**',))]\n"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.PASS

@@ -29,7 +29,7 @@ def load_manifest_should_return_all_twenty_five_teeth_when_read_from_the_ratch_r
         "no-conflict-markers",
         "no-vacuous-assert",
         "bdd-test-conventions",
-        "no-pytest-skip",
+        "no-skipped-tests",
         "no-hash-named-test",
         "todo-has-issue-ref",
         "doc-counts-match-ssot",
