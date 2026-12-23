@@ -22,10 +22,12 @@ python -m ratch check --compact
 python -m ratch check --format json
 python -m ratch --version
 python -m ratch list
+python -m ratch list --format json
 python -m ratch describe no-forbidden-literal
+python -m ratch describe no-forbidden-literal --format json
 ```
 
-闸失败则非零退出；空 `patterns=` / `needles=` 为 VACUOUS（退出 2），逼你配针。眼睛只打印，不改退出码。`ratch check --format json` 输出一份版本化 JSON 报告；`--only ID` 只跑指定检查；`ratch --version` 打印已安装版本。`ratch list` 标 enabled / catalog / meta。Check 契约、Workspace 接口、SemVer 策略、信任边界与空 run 行为写在 `ratch/check.py`；方向见 `docs/roadmap.md`，0.2.0 计划见 `docs/0.2.0-plan.md`。
+闸失败则非零退出；空 `patterns=` / `needles=` 为 VACUOUS（退出 2），逼你配针。眼睛只打印，不改退出码。`ratch check --format json` 输出一份版本化 JSON 报告；`--only ID` 只跑指定检查；`ratch --version` 打印已安装版本。`ratch list` 标 enabled / catalog / meta。`ratch list --format json` 与 `ratch describe ID --format json` 输出 schema_version 1 的发现文档；list JSON 在 manifest 加载失败时仍列出 catalog 条目并带 `manifest_error`，退出 3。`examples/new_code_diff.py` 按 finding 身份 `(label, rule_id, path, anchor)` 比较两份 JSON 报告，忽略仅展示的 line/count/message。写本地检查可从 `examples/custom_check.py` 起步：必需成员为 id、check(ws)、plants(ws)、fixture(kit)；kind、min_surface、tolerates_unparseable 用严格 getattr 默认值；`verdict()` 生成状态；`exemptions()` 返回 `(kind, glob, *reserved)` 条目；`ratch.testing` 的 `assert_bites()` 重验 plants 与干净 fixture；实例放进 manifest 的 CHECKS 列表。Check 契约、Workspace 接口、SemVer 策略、信任边界与空 run 行为写在 `ratch/check.py`；方向见 `docs/roadmap.md`，0.2.0 计划见 `docs/0.2.0-plan.md`。
 
 pytest 里跑同一份 manifest：把 `--ratch` 加进 `addopts`；插件从 pytest
 rootdir 向上找到仓库根再解析 `ratch_checks.py`。`--ratch` 没有 manifest

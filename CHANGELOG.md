@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.2.2
+
+### Added
+
+- `ratch list --format json`: schema_version 1 discovery document with
+  `ratch_version` and entries sorted by name (`name`, `kind`, `status` =
+  enabled/catalog/meta). On a manifest load failure the document still
+  lists catalog entries (no enabled entries), carries `manifest_error`,
+  keeps the stderr line, and exits 3.
+- `ratch describe ID --format json`: schema_version 1 document with
+  `ratch_version`, `name`, `kind`, `doc` and `signature` (display-only,
+  provisional until 1.0). Unknown ids emit `{"schema_version": 1,
+  "error": "unknown check: ..."}` on stdout plus a stderr line and exit 3.
+- `examples/new_code_diff.py` (tested): compares two JSON reports by
+  finding identity (label, rule_id, path, anchor), ignoring display-only
+  line/count/message; prints `NEW` lines and exits 1 on growth, 2 on
+  malformed input.
+- README plugin-author recipe (minimal Protocol, strict defaults,
+  `verdict()`, `exemptions()`, `assert_bites()`) and discovery JSON usage.
+
+### Fixed
+
+- Shared JSON error renderer for check/list/describe; list JSON is
+  decoupled from manifest health (entries are still emitted) and captures
+  manifest stdout so exactly one JSON document is written; text list and
+  describe output unchanged.
+
 ## 0.2.1
 
 ### Added

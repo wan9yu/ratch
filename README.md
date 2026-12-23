@@ -20,10 +20,21 @@ non-zero; a gate with empty needles is VACUOUS (exit 2) until you pass
 prints one versioned JSON report; `--only ID` runs selected checks;
 `ratch --version` prints the installed version. `ratch list` labels
 enabled, catalog, or meta; `ratch describe no-forbidden-literal` prints
-the docstring. They do not run checks. The Check contract, Workspace
-surface, SemVer policy, trust boundary and empty-run behavior are
-documented in `ratch/check.py`; see `docs/roadmap.md` for the direction
-and `docs/0.2.0-plan.md` for the 0.2.0 plan.
+the docstring. They do not run checks. `ratch list --format json` and
+`ratch describe ID --format json` emit schema_version 1 discovery
+documents; a manifest load failure in list JSON still lists catalog
+entries with `manifest_error` and exits 3. `examples/new_code_diff.py`
+diffs two JSON reports by finding identity (label, rule_id, path,
+anchor), ignoring display-only line/count/message. To write a local
+check, start from `examples/custom_check.py`: the required members are
+id, check(ws), plants(ws) and fixture(kit); kind, min_surface and
+tolerates_unparseable use strict getattr defaults; `verdict()` builds
+states; `exemptions()` returns `(kind, glob, *reserved)` entries;
+`assert_bites()` from `ratch.testing` re-proves the plants and clean
+fixture; register instances in a manifest CHECKS list. The Check
+contract, Workspace surface, SemVer policy, trust boundary and empty-run
+behavior are documented in `ratch/check.py`; see `docs/roadmap.md` for
+the direction and `docs/0.2.0-plan.md` for the 0.2.0 plan.
 
 To run the same manifest from pytest, add `--ratch` to `addopts`; the
 plugin resolves `ratch_checks.py` from the pytest rootdir and walks up

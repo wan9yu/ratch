@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
 Status: agreed direction (after 0.2.0)
-Baseline: ratch 0.2.1 — 628 tests, 28 catalog entry points (25 enabled),
+Baseline: ratch 0.2.2 — 641 tests, 28 catalog entry points (25 enabled),
 Python >= 3.12, gates green.
 
 ## North star
@@ -67,6 +67,16 @@ baseline store, with no baseline file.
   on the 0.2.1 tag, dogfooding the check against its own manifest.
 - Follow-on mechanisms unlocked by the same seam: baseline-bump
   provenance and gate-removal waivers.
+
+### 0.2.2 — consumable contract (shipped)
+
+Discovery JSON (`ratch list --format json` and `ratch describe ID
+--format json`) with a shared schema_version 1 error document; list JSON
+is decoupled from manifest health (catalog entries plus manifest_error,
+exit 3); a tested `examples/new_code_diff.py` identity diff; and a README
+plugin-author recipe. No new checks. A 0.2.3 patch is conditional on
+adopter feedback (date grammar experiments); TTL enforcement, teeth
+decay and defaults tightening stay in 0.3.
 
 ### 0.3 — expiring passes and today's fire drill
 
