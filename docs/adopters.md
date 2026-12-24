@@ -65,7 +65,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install ratch==0.2.6
+      - run: pip install ratch==0.2.7
       - run: python -m ratch check --compact
 ```
 
