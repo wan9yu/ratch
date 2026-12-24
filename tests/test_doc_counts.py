@@ -1,3 +1,4 @@
+import pathlib
 import importlib
 
 from ratch.registry import discover
@@ -68,3 +69,16 @@ def doc_counts_should_be_discoverable_when_registered_as_an_entry_point():
     loaded = catalog.get("doc-counts-match-ssot")
 
     assert loaded is DocCountsMatchSSot
+
+
+
+def doc_counts_match_ssot_should_bite_custom_pins_when_pattern_matches_discover_n(tmp_path):
+    from ratch.checks.doc_counts import Pin
+    from ratch.testing import assert_bites
+    check = DocCountsMatchSSot(
+        pins=(Pin("docs/counts.md", r"^total=(\d+)$", "discover_n"),),
+    )
+
+    assert_bites(check, tmp_path)
+
+    assert check.id

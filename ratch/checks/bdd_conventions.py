@@ -6,7 +6,7 @@ import io
 import tokenize
 
 from ratch.check import Plant
-from ratch.checks import in_test_scope, path_scopes
+from ratch.checks import in_test_scope, path_scopes, sample_path
 from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
@@ -340,60 +340,100 @@ class BddTestConventions:
     def scopes(self):
         return path_scopes(self.paths)
 
+    def _self_test_path(self):
+        return sample_path(self.paths, self.exclude_paths, suffix=".py")
+
+    def _base_name(self, base):
+        return f"{self.prefix}{base}" if self.prefix else base
+
+    def _shape_body(self, blocks):
+        lines = []
+        for index in range(max(1, blocks)):
+            if index:
+                lines.append("")
+            lines.append(f"    a{index} = {index}")
+        return "\n".join(lines)
+
     def plants(self, ws):
+        path = self._self_test_path()
+        prefix_bad = f"{self.prefix}foo" if self.prefix else "test_foo"
         yield Plant(
             label="test-prefix",
             planted_ws=FakeWorkspace(
-                files={"tests/t.py": "def test_foo():\n    pass\n"}
+                files={path: f"def {prefix_bad}():\n    pass\n"}
             ),
-            expected=(self.id, "tests/t.py", "test_foo"),
+            expected=(self.id, path, prefix_bad),
         )
+        or_name = self._base_name("foo_should_pass_or_fail_when_x")
         yield Plant(
             label="or-segment",
             planted_ws=FakeWorkspace(
-                files={"tests/t.py": "def foo_should_pass_or_fail_when_x():\n    pass\n"}
+                files={path: f"def {or_name}():\n    pass\n"}
             ),
-            expected=(self.id, "tests/t.py", "foo_should_pass_or_fail_when_x"),
+            expected=(self.id, path, or_name),
         )
-        body = "\n".join(f"    a{i} = {i}" for i in range(6))
-        yield Plant(
-            label="dense-body",
-            planted_ws=FakeWorkspace(
-                files={"tests/t.py": f"def foo_should_bar_when_baz():\n{body}\n"}
-            ),
-            expected=(self.id, "tests/t.py", "foo_should_bar_when_baz"),
-        )
-        loose = (
-            "    x = 1\n\n    y = 2\n\n    assert x\n\n    assert y\n"
-        )
-        yield Plant(
-            label="loose-body",
-            planted_ws=FakeWorkspace(
-                files={
-                    "tests/t.py":
-                        f"def foo_should_bar_when_baz():\n{loose}"
-                }
-            ),
-            expected=(self.id, "tests/t.py", "foo_should_bar_when_baz"),
-        )
-        wide = "    x = 1\n\n\n    y = 2\n\n    assert x\n"
-        yield Plant(
-            label="wide-gap",
-            planted_ws=FakeWorkspace(
-                files={
-                    "tests/t.py":
-                        f"def foo_should_bar_when_baz():\n{wide}"
-                }
-            ),
-            expected=(self.id, "tests/t.py", "foo_should_bar_when_baz"),
-        )
+        shape_name = self._base_name("foo_should_bar_when_baz")
+        if self.grouped_over is not None:
+            lines_min, statements_min = self.grouped_over
+            count = max(lines_min, statements_min, 1)
+            dense = "\n".join(f"    a{i} = {i}" for i in range(count))
+            yield Plant(
+                label="ungrouped-body",
+                planted_ws=FakeWorkspace(
+                    files={path: f"def {shape_name}():\n{dense}\n"}
+                ),
+                expected=(self.id, path, shape_name),
+            )
+        elif self.blank_blocks:
+            if self.blank_blocks >= 2:
+                dense = "\n".join(
+                    f"    a{i} = {i}"
+                    for i in range(max(2, self.blank_blocks + 1))
+                )
+                yield Plant(
+                    label="dense-body",
+                    planted_ws=FakeWorkspace(
+                        files={path: f"def {shape_name}():\n{dense}\n"}
+                    ),
+                    expected=(self.id, path, shape_name),
+                )
+            too_many = self._shape_body(self.blank_blocks + 1)
+            yield Plant(
+                label="too-many-blocks",
+                planted_ws=FakeWorkspace(
+                    files={path: f"def {shape_name}():\n{too_many}\n"}
+                ),
+                expected=(self.id, path, shape_name),
+            )
+        if self.forbid_comment_labels:
+            label = str(next(iter(sorted(self.forbid_comment_labels)))).strip().lower()
+            yield Plant(
+                label="forbidden-label",
+                planted_ws=FakeWorkspace(files={
+                    path: (
+                        f"def {shape_name}():\n"
+                        "    x = 1\n\n"
+                        f"    # {label}\n"
+                    ),
+                }),
+                expected=(self.id, path, label),
+            )
 
     def fixture(self, kit):
-        return FakeWorkspace(
-            files={"tests/t.py": (
-                "def foo_should_bar_when_baz():\n"
-                "    x = 1\n\n"
-                "    y = 2\n\n"
-                "    assert x\n"
-            )}
-        )
+        path = self._self_test_path()
+        shape_name = self._base_name("foo_should_bar_when_baz")
+        if self.grouped_over is not None:
+            lines_min, statements_min = self.grouped_over
+            count = max(lines_min, statements_min, 1)
+            one = "\n".join(f"    a{i} = {i}" for i in range(count))
+            body = f"{one}\n\n{one}"
+        elif self.blank_blocks:
+            body = self._shape_body(self.blank_blocks)
+        else:
+            body = "    a0 = 0"
+        line = f"def {shape_name}():\n{body}\n"
+        if self.forbid_comment_labels:
+            for label in self.forbid_comment_labels:
+                if f"# {str(label).strip().lower()}" in line.lower():
+                    raise ValueError("cannot synthesize fixture with banned label")
+        return FakeWorkspace(files={path: line})

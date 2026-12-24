@@ -1,3 +1,4 @@
+import pathlib
 
 import subprocess
 
@@ -454,3 +455,12 @@ def no_ai_signatures_should_raise_when_identity_allow_is_used_without_the_log_so
         )
 
     assert "identity_allow" in str(raised.value)
+
+
+def no_ai_signatures_should_bite_allow_fail_stale_when_log_source_is_configured(tmp_path):
+    from ratch.testing import assert_bites
+    check = NoAiSignatures(allow=(r"Co-Authored-By:",), fail_stale=True)
+
+    assert_bites(check, tmp_path)
+
+    assert check.id

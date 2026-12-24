@@ -1,4 +1,6 @@
 """doc-counts-match-ssot check."""
+import re
+
 from ratch.check import Plant
 from ratch.checks import compile_pin
 from ratch.registry import discover
@@ -90,13 +92,65 @@ class DocCountsMatchSSot:
             examined_n=len(texts), skipped_n=ws.skipped_n, findings=findings,
         )
 
+    def _pin_line(self, pin, value):
+        if pin.ssot_key != "discover_n":
+            raise ValueError(f"unsupported ssot_key {pin.ssot_key}")
+        source = pin.pattern.pattern
+        candidates = []
+        if source.startswith("^"):
+            source_parts = source[1:]
+        else:
+            source_parts = source
+        if source_parts.endswith("$"):
+            source_parts = source_parts[:-1]
+        groups = list(re.finditer(r"\((?:\\.|[^()])+\)", source_parts))
+        if groups:
+            first = groups[0]
+            candidate = (
+                source_parts[:first.start()] + value
+                + source_parts[first.end():]
+            )
+            candidates.append(candidate)
+        if value.isdigit():
+            candidates.extend([
+                f"catalog_n={value}", f"count={value}", f"N={value}",
+                value,
+            ])
+        for candidate in candidates:
+            hit = pin.pattern.search(candidate)
+            if hit is not None and hit.lastindex and hit.group(1) == value:
+                return candidate
+        raise ValueError(
+            f"cannot synthesize a line matching pin {source!r} "
+            f"with group(1) == {value!r}"
+        )
+
+    def _self_test_files(self, wrong):
+        if not self.pins:
+            raise ValueError("doc-counts pins must not be empty")
+        files = {}
+        for pin in self.pins:
+            value = self._ssot(pin.ssot_key)
+            if wrong:
+                try:
+                    value = str(int(value) + 1)
+                except ValueError:
+                    value = value + "x"
+            line = self._pin_line(pin, value)
+            files.setdefault(pin.path, []).append(line)
+        result = {}
+        for path, lines in files.items():
+            result[path] = "\n".join(lines) + "\n"
+        return result
+
     def plants(self, ws):
-        wrong = f"catalog_n={len(discover()) + 1}\n"
+        files = self._self_test_files(wrong=True)
+        first_path = next(iter(files))
         yield Plant(
             label="wrong-catalog-n",
-            planted_ws=FakeWorkspace(files={"README.md": wrong}),
-            expected=(self.id, "README.md", "catalog_n"),
+            planted_ws=FakeWorkspace(files=files),
+            expected=(self.id, first_path, "catalog_n"),
         )
 
     def fixture(self, kit):
-        return FakeWorkspace(files={"README.md": render_checks_region()})
+        return FakeWorkspace(files=self._self_test_files(wrong=False))

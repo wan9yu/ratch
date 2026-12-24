@@ -17,6 +17,10 @@ Optional members are read with strict defaults via getattr:
   assert_bites; a "sample" declaration emits a visible self_test finding
   instead of a silent skip. Default PluginRegistry(configured=False) skips
   shipped-class manifest instances (0.2.6 behavior).
+- ExemptionGrowth re-anchor audit: anchor manifests recording an older
+  ExemptionGrowth anchor require a `Ratch-Reanchor: <old> -> <new>` commit
+  trailer in anchor..HEAD (missing FAIL anchor reanchor, malformed ERROR;
+  anchor=None/first adoption needs none; read-only, no writer/auto-renewal).
 - exemptions(): iterable of (kind, value, *reserved) tuples consumed by
   exemption-liveness and exemption-growth. Path kinds exclude_paths /
   allow_paths / attr_allow_paths carry globs; allow_regex /

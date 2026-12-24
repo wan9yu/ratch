@@ -324,110 +324,80 @@ class PluginRegistry:
         self.min_surface = min_surface
         self.configured = configured
 
-    def _inspect(self, name, cls):
+    def _inspect_contract(self, name, cls, inst, floor, *,
+                          idle_escape, check_self_test):
         findings = []
+        target = inst if inst is not None else cls
         if _headings_present(cls.__doc__) != list(_HEADINGS):
-            findings.append(
-                Finding(self.id, name, "four-heading docstring",
-                        message=f"{name}: four-heading docstring")
-            )
-        floor = _min_surface_of(cls)
-        if not isinstance(floor, int) or floor < 1:
-            findings.append(
-                Finding(self.id, name, "min_surface",
-                        message=f"{name}: min_surface")
-            )
-        if not callable(getattr(cls, "plants", None)):
-            findings.append(
-                Finding(self.id, name, "plants",
-                        message=f"{name}: plants")
-            )
-        if not callable(getattr(cls, "fixture", None)):
-            findings.append(
-                Finding(self.id, name, "fixture",
-                        message=f"{name}: fixture")
-            )
-        if findings:
-            return findings
-        try:
-            inst = _instantiate(cls)
-        except Exception:
-            findings.append(
-                Finding(self.id, name, "construct",
-                        message=f"{name}: construct")
-            )
-            return findings
-        if inst is None:
-            findings.append(
-                Finding(self.id, name, "construct",
-                        message=f"{name}: unconstructable")
-            )
-            return findings
-        if getattr(cls, "kind", "gate") != "eye":
-            try:
-                assert_bites(inst, None)
-            except Exception:
-                if not _idle_constructor(inst):
-                    findings.append(
-                        Finding(self.id, name, "assert_bites",
-                                message=f"{name}: assert_bites")
-                    )
-        return findings
-
-    def _inspect_local(self, name, inst):
-        cls = type(inst)
-        findings = []
-        if _headings_present(cls.__doc__) != list(_HEADINGS):
-            findings.append(
-                Finding(self.id, name, "four-heading docstring",
-                        message=f"{name}: four-heading docstring")
-            )
-        floor = getattr(inst, "min_surface", 1)
+            findings.append(Finding(
+                self.id, name, "four-heading docstring",
+                message=f"{name}: four-heading docstring"))
         if (
             not isinstance(floor, int)
             or isinstance(floor, bool)
             or floor < 1
         ):
-            findings.append(
-                Finding(self.id, name, "min_surface",
-                        message=f"{name}: min_surface")
-            )
-        if not callable(getattr(inst, "plants", None)):
-            findings.append(
-                Finding(self.id, name, "plants",
-                        message=f"{name}: plants")
-            )
-        if not callable(getattr(inst, "fixture", None)):
-            findings.append(
-                Finding(self.id, name, "fixture",
-                        message=f"{name}: fixture")
-            )
+            findings.append(Finding(
+                self.id, name, "min_surface",
+                message=f"{name}: min_surface"))
+        if not callable(getattr(target, "plants", None)):
+            findings.append(Finding(
+                self.id, name, "plants", message=f"{name}: plants"))
+        if not callable(getattr(target, "fixture", None)):
+            findings.append(Finding(
+                self.id, name, "fixture", message=f"{name}: fixture"))
         if findings:
             return findings
-        if self.configured:
+        if inst is None:
+            try:
+                inst = _instantiate(cls)
+            except Exception:
+                findings.append(Finding(
+                    self.id, name, "construct",
+                    message=f"{name}: construct"))
+                return findings
+            if inst is None:
+                findings.append(Finding(
+                    self.id, name, "construct",
+                    message=f"{name}: unconstructable"))
+                return findings
+        if check_self_test:
             self_test = getattr(
-                inst, "self_test", getattr(cls, "self_test", "config"),
-            )
+                inst, "self_test", getattr(cls, "self_test", "config"))
             if self_test == "sample":
                 reason = getattr(
                     inst, "self_test_reason",
-                    getattr(cls, "self_test_reason", "sample-only plants"),
-                )
-                findings.append(
-                    Finding(self.id, name, "self_test",
-                            message=f"{name}: self_test sample: {reason}")
-                )
+                    getattr(cls, "self_test_reason", "sample-only plants"))
+                findings.append(Finding(
+                    self.id, name, "self_test",
+                    message=f"{name}: self_test sample: {reason}"))
                 return findings
         kind = getattr(inst, "kind", getattr(cls, "kind", "gate"))
         if kind != "eye":
             try:
                 assert_bites(inst, None)
             except Exception as exc:
-                findings.append(
-                    Finding(self.id, name, "assert_bites",
-                            message=f"{name}: assert_bites: {exc}")
-                )
+                if idle_escape and _idle_constructor(inst):
+                    return findings
+                if idle_escape:
+                    findings.append(Finding(
+                        self.id, name, "assert_bites",
+                        message=f"{name}: assert_bites"))
+                else:
+                    findings.append(Finding(
+                        self.id, name, "assert_bites",
+                        message=f"{name}: assert_bites: {exc}"))
         return findings
+
+    def _inspect(self, name, cls):
+        return self._inspect_contract(
+            name, cls, None, _min_surface_of(cls),
+            idle_escape=True, check_self_test=False)
+
+    def _inspect_local(self, name, inst):
+        return self._inspect_contract(
+            name, type(inst), inst, getattr(inst, "min_surface", 1),
+            idle_escape=False, check_self_test=self.configured)
 
     def _manifest_entries(self, ws):
         tracked = set(ws.tracked_files())

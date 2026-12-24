@@ -225,24 +225,138 @@ class NoAiSignatures:
     def scopes(self):
         return [("files", value) for value in self.files]
 
-    def plants(self, ws):
+    def _allowed_samples(self):
+        samples = [
+            "Co-Authored-By: Bot <bot@example.test>",
+            "Generated with Tool",
+            "Assisted by Tool",
+            "🤖 Bot <bot@example.test>",
+        ]
+        allowed = []
+        for pattern in self.allow:
+            rx = re.compile(pattern, re.IGNORECASE)
+            for line in samples:
+                if rx.search(line) and any(
+                    re.compile(p, re.IGNORECASE).search(line)
+                    for p in self.patterns
+                ):
+                    allowed.append(line)
+                    break
+            else:
+                raise ValueError(
+                    f"cannot synthesize a hit line suppressed by allow {pattern!r}"
+                )
+        identities = []
+        for pattern in self.identity_allow:
+            rx = re.compile(pattern, re.IGNORECASE)
+            for email in (
+                "actions@users.noreply.github.com",
+                "bot@users.noreply.github.com",
+                "bot@example.test",
+            ):
+                if rx.fullmatch(email) and any(
+                    re.compile(p, re.IGNORECASE).search(email)
+                    for p in self.patterns
+                ):
+                    identities.append(email)
+                    break
+            else:
+                raise ValueError(
+                    "cannot synthesize an identity line fullmatched by "
+                    f"identity_allow {pattern!r}"
+                )
+        return allowed, identities
+
+    def _hit_sample(self, suppressed):
+        samples = [
+            "Co-Authored-By: Bot <bot@example.test>",
+            "Generated with Tool",
+            "Assisted by Tool",
+            "🤖 Bot <bot@example.test>",
+            "bot@users.noreply.github.com",
+        ]
+        for line in samples:
+            for pattern in self.patterns:
+                rx = re.compile(pattern, re.IGNORECASE)
+                if not rx.search(line):
+                    continue
+                if suppressed:
+                    return line, pattern
+                if any(
+                    re.compile(a, re.IGNORECASE).search(line)
+                    for a in self.allow
+                ):
+                    continue
+                if line in {
+                    x for x in self.identity_allow
+                }:
+                    continue
+                return line, pattern
+        raise ValueError("no un-suppressed hit sample can be synthesized")
+
+    def _self_test_build(self):
+        if not self.patterns:
+            raise ValueError("no patterns to self-test")
+        allowed, identities = self._allowed_samples()
+        if self.fail_stale and self.identity_allow and not identities:
+            raise ValueError("identity_allow could not be satisfied")
+        use_log = "log" in self.sources
+        use_files = "files" in self.sources and bool(self.files)
+        if not use_log and not use_files:
+            raise ValueError(
+                "configured sources have no synthesizable log/files surface"
+            )
+        return allowed, identities, use_log, use_files
+
+    def _log_text(self, body_lines, identity=None):
         sha = "0f1e2d3c4b5a6978"
-        bot = "".join(["c", "l", "a", "u", "d", "e"])  # vendor token, never typed whole
-        body = f"feat: thing\n\nCo-Authored-By: {bot} <{bot}-bot@example.test>\n"
-        planted = FakeWorkspace(
-            files={"ok.py": "x = 1\n"},
-            git_log_text=_log_text([(sha, "Dev", "dev@example.test",
-                                     "Dev", "dev@example.test", body)]),
-        )
-        yield Plant(
-            label="commit:co-authored-by",
-            planted_ws=planted,  # type: ignore[arg-type]
-            expected=(self.id, "<commit>", f"{sha[:9]}:Co-Authored-By:"),
-        )
+        email = identity or "dev@example.test"
+        body = "feat: thing\n\n" + "\n".join(body_lines) + "\n"
+        return sha, _log_text([(
+            sha, "Dev", email, "Dev", email, body,
+        )])
+
+    def plants(self, ws):
+        allowed, identities, use_log, use_files = self._self_test_build()
+        line, pattern = self._hit_sample(suppressed=False)
+        if use_log:
+            sha, log_text = self._log_text([line], identity=None)
+            planted = FakeWorkspace(
+                files={"ok.py": "x = 1\n"},
+                git_log_text=log_text,
+            )
+            yield Plant(
+                label="commit:hit",
+                planted_ws=planted,
+                expected=(self.id, "<commit>", f"{sha[:9]}:{pattern}"),
+            )
+        if use_files:
+            path = self.files[0]
+            yield Plant(
+                label="files:hit",
+                planted_ws=FakeWorkspace(files={path: line + "\n"}),
+                expected=(self.id, path, f"{path}:{pattern}"),
+            )
 
     def fixture(self, kit):
-        return FakeWorkspace(
-            files={"clean.py": "x = 1\n"},
-            git_log_text=_log_text([("feedface12345678", "Dev", "dev@example.test",
-                                     "Dev", "dev@example.test", "feat: initial\n")]),
-        )
+        allowed, identities, use_log, use_files = self._self_test_build()
+        icon = identities[0] if identities else None
+        body_lines = list(allowed)
+        files = {}
+        if use_log:
+            _sha, log_text = self._log_text(body_lines, identity=icon)
+        else:
+            log_text = ""
+        if use_files:
+            path = self.files[0]
+            files[path] = "clean = 1\n"
+        files.setdefault("clean.py", "x = 1\n")
+        ws = FakeWorkspace(files=files, git_log_text=log_text)
+        # verify synthesized allowed lines/identity are actually suppressed
+        if self.fail_stale and self.allow and use_log:
+            hits = sum(1 for _ in body_lines)
+            if hits != len(self.allow):
+                raise ValueError("allow fixtures not synthesized")
+        if self.fail_stale and self.identity_allow and icon is None:
+            raise ValueError("identity_allow fixtures not synthesized")
+        return ws

@@ -735,3 +735,15 @@ def bdd_test_conventions_should_pass_when_a_body_is_docstring_only_with_grouped_
     ).check(ws)
 
     assert result.state is State.PASS
+
+
+def bdd_test_conventions_should_bite_configurations_when_prefix_paths_and_labels_are_non_default(tmp_path):
+    from ratch.testing import assert_bites
+    check = BddTestConventions(
+        prefix="check_", paths=("pkg/tests/**",),
+        blank_blocks=0, forbid_comment_labels=("slow",),
+    )
+
+    assert_bites(check, tmp_path)
+
+    assert check.id

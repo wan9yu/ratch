@@ -562,3 +562,81 @@ def exemption_growth_should_serialize_non_string_reserved_extras_when_reading_an
 
     assert result.state is State.FAIL
     assert waived_result.state is State.PASS
+
+
+def exemption_growth_should_require_a_reanchor_trailer_when_the_anchor_manifest_records_an_older_anchor():
+    anchor_manifest = (
+        "from ratch.checks.exemption_growth import ExemptionGrowth\n"
+        "CHECKS = [ExemptionGrowth(anchor='v-old')]\n"
+    )
+    current_manifest = (
+        "from ratch.checks.exemption_growth import ExemptionGrowth\n"
+        "CHECKS = [ExemptionGrowth(anchor='v-new')]\n"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": current_manifest},
+        history={"v-new": {"ratch_checks.py": anchor_manifest}},
+    )
+
+    result = ExemptionGrowth(anchor="v-new").check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == "reanchor"
+    assert "Ratch-Reanchor: v-old -> v-new" in result.findings[0].message
+
+
+def exemption_growth_should_pass_when_a_matching_reanchor_trailer_is_present():
+    anchor_manifest = (
+        "from ratch.checks.exemption_growth import ExemptionGrowth\n"
+        "CHECKS = [ExemptionGrowth(anchor='v-old')]\n"
+    )
+    current_manifest = (
+        "from ratch.checks.exemption_growth import ExemptionGrowth\n"
+        "CHECKS = [ExemptionGrowth(anchor='v-new')]\n"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": current_manifest},
+        history={"v-new": {"ratch_checks.py": anchor_manifest}},
+        git_log_text="Ratch-Reanchor: v-old -> v-new\n",
+    )
+
+    result = ExemptionGrowth(anchor="v-new").check(ws)
+
+    assert result.state is State.PASS
+
+
+def exemption_growth_should_error_when_a_reanchor_trailer_is_malformed():
+    anchor_manifest = "CHECKS = []\n"
+    current_manifest = (
+        "from ratch.checks.exemption_growth import ExemptionGrowth\n"
+        "CHECKS = [ExemptionGrowth(anchor='v-new')]\n"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": current_manifest},
+        history={"v-new": {"ratch_checks.py": anchor_manifest}},
+        git_log_text="Ratch-Reanchor: missing-arrow\n",
+    )
+
+    result = ExemptionGrowth(anchor="v-new").check(ws)
+
+    assert result.state is State.ERROR
+    assert "malformed reanchor" in result.diagnostic
+
+
+def exemption_growth_should_not_require_a_trailer_when_anchor_none_was_recorded():
+    anchor_manifest = (
+        "from ratch.checks.exemption_growth import ExemptionGrowth\n"
+        "CHECKS = [ExemptionGrowth(anchor=None)]\n"
+    )
+    current_manifest = (
+        "from ratch.checks.exemption_growth import ExemptionGrowth\n"
+        "CHECKS = [ExemptionGrowth(anchor='v-new')]\n"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": current_manifest},
+        history={"v-new": {"ratch_checks.py": anchor_manifest}},
+    )
+
+    result = ExemptionGrowth(anchor="v-new").check(ws)
+
+    assert result.state is State.PASS
