@@ -18,8 +18,8 @@ non-eye entry becoming eye, or a vanished non-eye entry. Eye entries are
 listed in eyes and never counted as regressions. PASS<->NOT_APPLICABLE is
 listed in state_changes but is not a regression. Base findings are not
 listed as resolved when the head entry is missing, ERROR, or became eye.
-WARN and unknown states are errors. LocCap/InjectedClock anchors embed
-counts, so shrinking an over-cap file reads as a new identity.
+WARN and unknown states are errors. LocCap/InjectedClock use stable
+anchors (over-cap/over-budget) with count, so shrinking counts resolve.
 """
 import json
 
