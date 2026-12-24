@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.2.7)
-Baseline: ratch 0.2.7, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.2.8)
+Baseline: ratch 0.2.8, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
 
 0.2.x is the forward development line: additive features, soundness
 fixes, labelled breaking cleanups and continuous refactoring are allowed
@@ -31,7 +31,7 @@ quality"). The differentiator is proof-of-liveness:
 | Breadth-first rule catalogs | Ruff, ESLint, golangci-lint, Semgrep | Borrow plugin discipline and preview/stability ideas; refuse the rule-breadth race; keep a small catalog of general mechanisms plus bring-your-own checks |
 | Architecture fitness functions | ArchUnit, import-linter, dependency-cruiser, Nx | Borrow the "rules in code" trust model and dependency contracts; express domain architecture as local manifest checks rather than a competing engine |
 | Baselines and new-code gates | Sonar Clean as You Code, RuboCop todo, ESLint bulk suppressions, Betterer, tsc-ratchet, ArchUnit FreezingArchRule | Refuse auto-written baseline files and auto-lowering budgets; keep strict whole-tree gates and make exemptions expire; git history is the only baseline store (0.2.1) |
-| Stale-suppression liveness | Pylint useless-suppression, ESLint reportUnusedDisableDirectives, mypy warn_unused_ignores, Ruff RUF100, RuboCop unused todo entries, Import Linter unmatched ignores | Aligned on liveness + growth ratchet (0.2.1–0.2.4); TTL/expiry planned for 0.2.5 |
+| Stale-suppression liveness | Pylint useless-suppression, ESLint reportUnusedDisableDirectives, mypy warn_unused_ignores, Ruff RUF100, RuboCop unused todo entries, Import Linter unmatched ignores | Aligned on liveness + growth ratchet + expiry (0.2.1–0.2.5); inclusion-scope liveness (0.2.8) |
 | Output formats | Ruff/golangci-lint multi-format, SARIF, reviewdog | Ship one versioned JSON schema and a reference consumer; converters stay external |
 | Trust model | YAML/TOML config vs ArchUnit rules in test code | Manifest and plugins are code; document the trust boundary (never run untrusted pull requests with secrets) |
 
@@ -89,7 +89,22 @@ budgets, injected-clock paths/clock_paths/budgets, exemption-growth
 anchor/manifest, doc-cli paths/prog, forbidden-literal excludes/patterns,
 internal-refs needles/paths, first-person/docstring paths, hash-named/todo/
 vacuous/ssot scopes; ratch dogfoods `PluginRegistry(configured=True)` over all
-25 enabled checks. 0.2.8 carries liveness/diff leftovers; external consumer
+25 enabled checks.
+
+### 0.2.8 — Liveness & Identity (shipped)
+
+Opt-in inclusion-scope liveness: `ExemptionLiveness(check_scopes=False)`
+keeps default parity; `check_scopes=True` validates declared `paths=` /
+`files=` selectors via optional `scopes()` hooks (paths globs, files exact
+tracked paths; stale FAIL anchor `scope:<kind>:<value>`; malformed hook
+ERROR; examined_n includes validated scopes). Stable count anchors:
+LocCap `over-cap` count=lines, InjectedClock `over-budget` count=hits so
+the `diff` subcommand resolves shrinking violations and flags growing counts (one-time
+identity break vs <=0.2.7 stored reports). Refactors: `_state` folded to
+`verdict()`, shared budget finding helpers, MANIFEST_NAME/DATE_RX homes,
+deprecated `examples/new_code_diff.py` pointer, roadmap drift fixes.
+0.2.9 carries re-anchor mechanism, config-aware plant inventory tail, and
+PluginRegistry `_inspect`/`_inspect_local` unification; external consumer
 tool stays a parallel separate-repo track.
 
 ### 0.3.0 — deliberate redesign (reserved)
@@ -122,13 +137,11 @@ tool stays a parallel separate-repo track.
 
 ## Deferred (not refused)
 
-- PathScope class, `CONTRACT.md`, a schema file, and opportunistic
-  `_state` migration.
-- Inclusion-scope liveness and stale-budget helper fold.
-- Re-anchor mechanism (contract documented in 0.2.5).
-- Inclusion-scope liveness, diff count-anchor normalization and stale-budget
-  helper fold (planned for 0.2.8); external report-consumer tool remains a
-  separate-repo parallel track.
+- PathScope class, `CONTRACT.md`, and a schema file.
+- Re-anchor mechanism (contract documented in 0.2.5), config-aware plant
+  inventory tail, and PluginRegistry `_inspect`/`_inspect_local` unification
+  (planned for 0.2.9).
+- External report-consumer tool remains a separate-repo parallel track.
 
 ## Discipline (躾)
 

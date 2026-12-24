@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.2.8
+
+### Added
+
+- Inclusion-scope liveness: `ExemptionLiveness(check_scopes=False)` opt-in;
+  `check_scopes=True` validates `paths=`/`files=` selectors declared by the
+  optional `scopes()` hook (paths match globs; files match exact tracked
+  paths; stale selectors FAIL anchor `scope:<kind>:<value>`; malformed hooks
+  ERROR; examined_n counts validated scopes; live scopes count as examined).
+  Shipped path/file-scoped checks implement scopes(); NoFirstPerson returns
+  scopes only when paths was explicit (default paths not flagged in
+  Python-only repos); NoPytestSkip legacy paths covered; NoAiSignatures
+  files covered.
+- Stable count anchors: LocCap over-cap findings use anchor `over-cap` with
+  count=lines; InjectedClock over-budget findings use anchor `over-budget`
+  with count=hits; ratch diff now resolves shrinking violations (negative
+  count_delta) and flags growth as NEW (positive count_delta) without
+  identity heuristics.
+- `examples/new_code_diff.py` deprecated (docstring pointer to built-in
+  `diff` subcommand; kept one release; removal 0.3.0).
+
+### Changed / Refactored (behavior-preserving)
+
+- Folded 24 duplicate `_state` helpers into `verdict()` (font_cdn keeps its
+  not_applicable=True state helper).
+- Shared budget missing/stale finding helpers in `ratch/checks/__init__.py`
+  used by LocCap and InjectedClock (anchors/messages preserved).
+- Single homes for constants: `MANIFEST_NAME` in ratch/registry.py and
+  `DATE_RX` in ratch/exemptions.py.
+- Roadmap drift fixes (stale TTL table row, duplicate deferred entries);
+  0.2.8 shipped, 0.2.9 next, 0.3.0 reserved.
+
+### Breaking / can-newly-FAIL
+
+- `ExemptionLiveness(check_scopes=True)` can newly FAIL stale paths=/files=
+  selectors; default False unchanged.
+- LocCap/InjectedClock anchor identity changed from numeric count strings to
+  `over-cap`/`over-budget`: stored reports from <=0.2.7 show one-time
+  NEW/resolved noise when diffed across versions; count now carries the
+  numeric cardinality.
+- Refactors are behavior-preserving; catalog 28 / enabled 25 unchanged;
+  JSON/report schema unchanged.
+
 ## 0.2.7
 
 ### Added

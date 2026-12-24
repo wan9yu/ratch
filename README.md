@@ -86,7 +86,7 @@ claim "gates proven".
 - `bdd-test-conventions` — test names that read as a sentence; exactly two blank lines split a body into given / when / then; scans `Test*` class methods; skips fixtures, xunit lifecycle hooks and `conftest.py`; `prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`; `grouped_over=` threshold mode (needs `blank_blocks=0`)
 - `no-circular-import` — a package that only imports in one order
 - `no-reassurance-words` — prose that tells the reader to stop checking
-- `loc-cap` — Python modules over 1000 lines; `budgets=` grandfathers a named file, a stale or missing budget FAILs, and budget entries are ratcheted by exemption-growth (new/raised caps need a waiver)
+- `loc-cap` — Python modules over 1000 lines; `budgets=` grandfathers a named file, a stale or missing budget FAILs, and budget entries are ratcheted by exemption-growth (new/raised caps need a waiver); over-cap findings use stable anchor `over-cap` with count = lines
 - `no-external-font-cdn` — shipped HTML/CSS/JS fetching remote webfonts; no web files is not-applicable
 
 **The agreement must apply to the agreement:**
@@ -96,7 +96,7 @@ claim "gates proven".
 - `no-internal-refs` — configured needles in tracked files; empty `needles=` is VACUOUS; `paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README `catalog_n` equals `discover()` (meta)
 - `value-parity` — one source regex capture pinned to target captures across tracked files; a mismatch or missing target FAILs, a broken source is ERROR; `multiline=True` matches targets with `re.MULTILINE` (anchors include the pattern, line from capture)
-- `exemption-liveness` — path-glob exclusions (exclude_paths / allow_paths / attr_allow_paths) must match a tracked path; allow_regex, identity_allow_regex and budget entries are skipped and not counted; dated entries (`until(...)`) expire (expired FAIL, malformed ERROR, nearest expiry measured); zero path entries is NOT_APPLICABLE (meta)
+- `exemption-liveness` — path-glob exclusions (exclude_paths / allow_paths / attr_allow_paths) must match a tracked path; allow_regex, identity_allow_regex and budget entries are skipped and not counted; dated entries (`until(...)`) expire (expired FAIL, malformed ERROR, nearest expiry measured); `check_scopes=True` also validates declared `paths=`/`files=` selectors via `scopes()` (paths globs, files exact); zero entries is NOT_APPLICABLE (meta)
 - `exemption-growth` — path exclusions, allow/identity regexes and budgets grow only with a waiver trailer; budgets are directional (new or raised cap FAILs, lowered/removed passes); anchor HEAD by default, shallow/missing/non-ancestor anchor ERROR, anchor=None VACUOUS (meta)
 - `docs-equal-fresh-render` — the generated region matches a live render (meta)
 - `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` chains climbing to the repo root (depth-aware AST; nested fixture walks pass); `paths=` / `exclude_paths=`; `ssot=` is the single exemption
@@ -117,7 +117,7 @@ claim "gates proven".
 - Waivers: `Ratch-Exemption-Growth: <check_id> <kind> <value>`; regex kinds take the rest of the line (spaces allowed, no quoting); budget uses `path=cap` and waives caps up to that value.
 - Dated exemptions: wrap a path glob or budget cap with `until(value, "YYYY-MM-DD")`; expiry is enforced only when `exemption-liveness` is enabled and is outside growth keys.
 - Stable labels: `labelled(check, "name")` sets a globally unique report label; explicit empty/duplicate/colliding labels fail manifest load (exit 3).
-- Report diff in CI: keep the previous JSON report as an artifact and run `ratch diff old.json new.json`; exit 1 means a new/higher-count finding, worse non-eye state, or vanished non-eye entry.
+- Report diff in CI: keep the previous JSON report as an artifact and run `ratch diff old.json new.json`; exit 1 means a new/higher-count finding, worse non-eye state, or vanished non-eye entry. LocCap/InjectedClock use stable anchors (`over-cap`, `over-budget`) with counts, so shrinking reports resolve instead of appearing new.
 
 **Eyes** — evidence, never a failed run:
 

@@ -74,7 +74,7 @@ argus-redact、tremor；外部采用方：暂无。运行 gate 的项目可使�
 - `bdd-test-conventions` — 测试名读成一句话；正文恰好两个空行，分成 given / when / then 三段；扫 `Test*` 类方法，跳过 fixture、xunit 生命周期 hook 与 `conftest.py`；`prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`；`grouped_over=` 阈值模式（需 `blank_blocks=0`）
 - `no-circular-import` — 只有一种 import 顺序能装上的包
 - `no-reassurance-words` — 让读者停止核对的安抚腔
-- `loc-cap` — Python 模块超过 1000 行；`budgets=` 为指定文件设上限，stale 或 missing 都 FAIL，预算条目由 exemption-growth 棘轮约束（新增/上调需 waiver）
+- `loc-cap` — Python 模块超过 1000 行；`budgets=` 为指定文件设上限，stale 或 missing 都 FAIL，预算条目由 exemption-growth 棘轮约束（新增/上调需 waiver）；超限 finding 使用稳定 anchor `over-cap`，count 为行数
 - `no-external-font-cdn` — 已交付 HTML/CSS/JS 去拉远程字体；没有网页文件则为不适用
 
 **约定也必须套在约定上：**
@@ -84,7 +84,7 @@ argus-redact、tremor；外部采用方：暂无。运行 gate 的项目可使�
 - `no-internal-refs` — 你传入的针；空 `needles=` 为 VACUOUS；`paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README 的 `catalog_n` 等于 `discover()`（meta）
 - `value-parity` — 单个 source 正则捕获钉住多个目标文件的捕获；不一致或目标缺失 FAIL，source 损坏为 ERROR；`multiline=True` 用 `re.MULTILINE` 整文件匹配目标（anchor 含 pattern，line 取自捕获位置）
-- `exemption-liveness` — 路径 glob 排除（exclude_paths / allow_paths / attr_allow_paths）必须匹配某个 tracked 路径；allow_regex、identity_allow_regex 与 budget 条目跳过且不计入；带 `until(...)` 日期的条目会过期（过期 FAIL、格式错 ERROR、measured 报告最近到期日）；零路径条目为 NOT_APPLICABLE（meta）
+- `exemption-liveness` — 路径 glob 排除（exclude_paths / allow_paths / attr_allow_paths）必须匹配某个 tracked 路径；allow_regex、identity_allow_regex 与 budget 条目跳过且不计入；带 `until(...)` 日期的条目会过期（过期 FAIL、格式错 ERROR、measured 报告最近到期日）；`check_scopes=True` 还会通过 `scopes()` 校验声明的 `paths=`/`files=` 选择器（paths 按 glob，files 按精确路径）；零条目为 NOT_APPLICABLE（meta）
 - `exemption-growth` — 路径排除、allow/identity 正则与预算只在有 waiver trailer 时增长；预算按方向比较（新增或上调 cap FAIL，下调/移除通过）；默认 anchor HEAD，shallow/缺失/非祖先锚点 ERROR，anchor=None VACUOUS（meta）
 - `docs-equal-fresh-render` — 生成区等于现场渲染（meta）
 - `tests-repo-root-ssot` — 测试共用一个 ROOT，不自己 walk 到仓库根的 `__file__` 链（深度感知 AST；嵌套 fixture 相对路径放行）；`paths=` / `exclude_paths=`；`ssot=` 是唯一豁免
@@ -105,7 +105,7 @@ argus-redact、tremor；外部采用方：暂无。运行 gate 的项目可使�
 - Waiver：`Ratch-Exemption-Growth: <check_id> <kind> <value>`；regex 类取该行剩余部分（允许空格，不加引号）；budget 用 `path=cap`，只豁免到该上限。
 - 有期限的豁免：用 `until(value, "YYYY-MM-DD")` 包住路径 glob 或预算 cap；只有启用 `exemption-liveness` 才执行，且不计入 growth 键。
 - 稳定标签：`labelled(check, "name")` 设置全局唯一的报告标签；显式空/重复/冲突标签会使 manifest 加载失败（退出 3）。
-- CI 里的报告 diff：把上一份 JSON 报告存成 artifact，再跑 `ratch diff old.json new.json`；退出 1 表示新增/计数上升、非眼睛状态变差或非眼睛条目消失。
+- CI 里的报告 diff：把上一份 JSON 报告存成 artifact，再跑 `ratch diff old.json new.json`；退出 1 表示新增/计数上升、非眼睛状态变差或非眼睛条目消失。LocCap/InjectedClock 使用稳定 anchor（`over-cap`、`over-budget`）加 count，缩小后的报告会显示为 resolved 而不是 new。
 
 **眼睛** — 证据，从不让一次运行失败：
 
