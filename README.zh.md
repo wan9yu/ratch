@@ -79,7 +79,7 @@ argus-redact、tremor；外部采用方：暂无。运行 gate 的项目可使�
 
 **约定也必须套在约定上：**
 
-- `plugin-registry` — 每个 catalog 插件与 manifest 本地 check 都必须有植物、夹具、四段标题且证明会咬（meta）
+- `plugin-registry` — 每个 catalog 插件与 manifest 本地 check 都必须有植物、夹具、四段标题且证明会咬；`configured=True` 额外证明配置后的内置 manifest 实例（`self_test="sample"` 输出可见 finding）（meta）
 - `manifest-purity` — `ratch_checks.py` 可导入且可重复
 - `no-internal-refs` — 你传入的针；空 `needles=` 为 VACUOUS；`paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README 的 `catalog_n` 等于 `discover()`（meta）

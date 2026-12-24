@@ -91,7 +91,7 @@ claim "gates proven".
 
 **The agreement must apply to the agreement:**
 
-- `plugin-registry` — every catalog plugin and manifest-local check has plants, fixture, headings and a proven bite (meta)
+- `plugin-registry` — every catalog plugin and manifest-local check has plants, fixture, headings and a proven bite; `configured=True` additionally proves configured manifest instances of shipped checks (`self_test="sample"` emits a visible finding) (meta)
 - `manifest-purity` — `ratch_checks.py` is importable and repeatable
 - `no-internal-refs` — configured needles in tracked files; empty `needles=` is VACUOUS; `paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README `catalog_n` equals `discover()` (meta)

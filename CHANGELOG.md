@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.2.7
+
+### Added
+
+- `PluginRegistry(configured=False)` opt-in: `configured=True` runs the local
+  contract checks and `assert_bites(instance, None)` on configured manifest
+  instances of shipped classes as well as manifest-local checks; skips
+  PluginRegistry itself by type; eyes stay exempt; owner names use
+  `resolve_labels`; examined_n counts catalog plus checked manifest entries.
+- `self_test = "sample"` + `self_test_reason` declaration: under
+  `configured=True` a sample-limited class (initial: ValueParity arbitrary
+  regexes) emits a visible FAIL finding at anchor `self_test` instead of a
+  silent skip; default `configured=False` behavior is unchanged.
+- `sample_path` is strict: empty `paths=()` or all-excluded scope raises
+  ValueError instead of falling back to an out-of-scope `tests/t.py`.
+- Config-aware plants/fixtures for path-scoped checks (first-person,
+  forbidden-literal, internal-refs, todo-has-issue-ref, vacuous-assert,
+  hash-named-test, tests-repo-root-ssot, doc-cli, docstring/skipped-tests,
+  confined-import), loc-cap max_lines/paths/budgets, injected-clock
+  clock_paths/paths/budgets, exemption-growth anchor/manifest, and
+  mode-aware forbidden-literal commit history plants.
+- ratch dogfoods `PluginRegistry(configured=True)` over all 25 enabled manifest
+  checks (configured self-test adds ~0.18s locally); decay/configured tests
+  include a configured instance that cannot prove bites and a sample-limited
+  declaration.
+
+### Breaking / can-newly-FAIL
+
+- `PluginRegistry(configured=True)` can newly FAIL configured manifest
+  instances of shipped checks; default False is unchanged.
+- `sample_path` failure surfaces as assert_bites failure for empty/blocked
+  scopes instead of silently using an out-of-scope sample; normal check
+  output contracts unchanged.
+- No catalog/entry-point changes (28 catalog / 25 enabled); JSON/report schema
+  unchanged.
+
 ## 0.2.6
 
 ### Added

@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.2.6)
-Baseline: ratch 0.2.6, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.2.7)
+Baseline: ratch 0.2.7, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
 
 0.2.x is the forward development line: additive features, soundness
 fixes, labelled breaking cleanups and continuous refactoring are allowed
@@ -76,6 +76,22 @@ and ratch-side workflows: path-filtered validation (installs pytest, never
 executes manifests) plus weekly live verification that opens/closes a tracking
 issue. No telemetry, no adopter workflow requirement, no auto-commit bots.
 
+### 0.2.7 — Teeth Today (shipped)
+
+Configured self-test / teeth decay: `PluginRegistry(configured=False)` stays
+the default; `configured=True` proves configured manifest instances (including
+shipped classes) via assert_bites, skips PluginRegistry itself, keeps eyes
+exempt and uses resolved labels; `self_test = "sample"` + reason turns
+unprovable configs (ValueParity arbitrary regexes) into a visible self_test
+finding; `sample_path` is strict (empty/blocked scope errors instead of silent
+fallback); config-aware plants/fixtures for path-scoped checks, loc-cap
+budgets, injected-clock paths/clock_paths/budgets, exemption-growth
+anchor/manifest, doc-cli paths/prog, forbidden-literal excludes/patterns,
+internal-refs needles/paths, first-person/docstring paths, hash-named/todo/
+vacuous/ssot scopes; ratch dogfoods `PluginRegistry(configured=True)` over all
+25 enabled checks. 0.2.8 carries liveness/diff leftovers; external consumer
+tool stays a parallel separate-repo track.
+
 ### 0.3.0 — deliberate redesign (reserved)
 
 - Remove compatibility aliases (e.g. legacy `NoPytestSkip` module/id),
@@ -109,8 +125,10 @@ issue. No telemetry, no adopter workflow requirement, no auto-commit bots.
 - PathScope class, `CONTRACT.md`, a schema file, and opportunistic
   `_state` migration.
 - Inclusion-scope liveness and stale-budget helper fold.
-- Configured self-test/teeth decay and re-anchor mechanism (deferred;
-  re-anchor contract documented in 0.2.5).
+- Re-anchor mechanism (contract documented in 0.2.5).
+- Inclusion-scope liveness, diff count-anchor normalization and stale-budget
+  helper fold (planned for 0.2.8); external report-consumer tool remains a
+  separate-repo parallel track.
 
 ## Discipline (躾)
 

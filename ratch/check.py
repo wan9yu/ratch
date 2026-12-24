@@ -12,6 +12,11 @@ Optional members are read with strict defaults via getattr:
 - label: optional stable report label (labelled(check, label) helper);
   explicit labels must be nonempty and globally unique, otherwise the
   manifest fails to load (exit 3); unlabeled checks use id / id#n
+- self_test: "config" (default) or "sample" (with self_test_reason).
+  PluginRegistry(configured=True) proves configured manifest instances via
+  assert_bites; a "sample" declaration emits a visible self_test finding
+  instead of a silent skip. Default PluginRegistry(configured=False) skips
+  shipped-class manifest instances (0.2.6 behavior).
 - exemptions(): iterable of (kind, value, *reserved) tuples consumed by
   exemption-liveness and exemption-growth. Path kinds exclude_paths /
   allow_paths / attr_allow_paths carry globs; allow_regex /
