@@ -1,6 +1,6 @@
 """no-reassurance-words check."""
 from ratch.check import Plant
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 # Assembled so the guard file never contains the banned tokens.
@@ -41,13 +41,6 @@ class NoReassuranceWords:
         self.min_surface = min_surface
         self.phrases = _WORDS if phrases is None else tuple(phrases)
 
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
-
     def check(self, ws):
         findings = []
         examined_n = 0
@@ -72,7 +65,7 @@ class NoReassuranceWords:
                                 message=f"reassurance: {phrase}")
                     )
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n, findings=findings,
         )
 

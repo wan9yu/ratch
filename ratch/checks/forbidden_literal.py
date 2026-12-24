@@ -5,7 +5,7 @@ import re
 
 from ratch.check import Plant
 from ratch.checks import anchor_error, anchor_measure, match_globs, sample_path
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 
@@ -79,13 +79,6 @@ class NoForbiddenLiteral:
         self.exclude_paths = tuple(exclude_paths)
         self.commit = commit
         self.rng = rng
-
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
 
     def _scan_fields(self, fields, compiled, findings, prefix=""):
         for field, value in fields.items():
@@ -211,7 +204,7 @@ class NoForbiddenLiteral:
                 commit_surface = 1
         examined_n = len(tracked) + commit_surface
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=0, findings=findings, measured=measured,
         )

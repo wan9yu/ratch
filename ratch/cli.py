@@ -12,7 +12,9 @@ from contextlib import redirect_stdout
 
 from ratch import distribution_version
 from ratch.diff import diff_files, render_diff_json, render_diff_text
-from ratch.registry import discover, load_manifest, resolve_root
+from ratch.registry import (
+    MANIFEST_NAME, discover, load_manifest, resolve_root,
+)
 from ratch.reporter import (
     render_describe_json,
     render_error_json,
@@ -156,7 +158,7 @@ def cmd_diff(old_path, new_path, fmt="text"):
 
 
 def _print_empty(root):
-    manifest = root / "ratch_checks.py"
+    manifest = root / MANIFEST_NAME
     if manifest.is_file():
         print(f"0 checks enabled: {manifest} defines no checks",
               file=sys.stderr)

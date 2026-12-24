@@ -74,7 +74,8 @@ def loc_cap_should_fail_when_a_file_exceeds_its_budget():
     result = LocCap(max_lines=2, budgets={"a.py": 3}).check(ws)
 
     assert result.state is State.FAIL
-    assert [f.anchor for f in result.findings] == ["4"]
+    assert [f.anchor for f in result.findings] == ["over-cap"]
+    assert result.findings[0].count == 4
 
 
 def loc_cap_should_fail_when_a_budget_is_stale_because_the_file_is_under_max_lines():
@@ -110,7 +111,8 @@ def loc_cap_should_count_the_last_line_when_the_file_has_no_trailing_newline():
     result = LocCap(max_lines=1000).check(ws)
 
     assert result.state is State.FAIL
-    assert [f.anchor for f in result.findings] == ["1001"]
+    assert [f.anchor for f in result.findings] == ["over-cap"]
+    assert result.findings[0].count == 1001
 
 
 def loc_cap_should_pass_when_an_unterminated_file_stays_at_the_cap():

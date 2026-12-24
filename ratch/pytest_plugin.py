@@ -6,7 +6,7 @@ import importlib
 
 import pytest
 
-from ratch.registry import load_manifest, resolve_root
+from ratch.registry import MANIFEST_NAME, load_manifest, resolve_root
 from ratch.reporter import render_text
 from ratch.runner import Runner
 from ratch.workspace import Workspace
@@ -56,7 +56,7 @@ def pytest_collection_modifyitems(session, config, items):
     if not config.getoption("--ratch"):
         return
     root = resolve_root(config.rootpath)
-    if not (root / "ratch_checks.py").is_file():
+    if not (root / MANIFEST_NAME).is_file():
         raise pytest.UsageError(
             f"--ratch needs ratch_checks.py at {root}",
         )

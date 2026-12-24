@@ -711,7 +711,8 @@ def injected_clock_should_fail_when_a_file_exceeds_its_budget():
     result = InjectedClock(budgets={"app.py": 2}).check(ws)
 
     assert result.state is State.FAIL
-    assert [f.anchor for f in result.findings] == ["3"]
+    assert [f.anchor for f in result.findings] == ["over-budget"]
+    assert result.findings[0].count == 3
 
 
 def injected_clock_should_fail_when_a_budget_is_stale_because_the_file_has_no_reads():

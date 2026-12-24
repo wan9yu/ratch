@@ -3,8 +3,8 @@ import ast
 
 from ratch.astscan import AstScan
 from ratch.check import Plant
-from ratch.checks import match_globs, sample_path
-from ratch.result import Finding, Result, State
+from ratch.checks import match_globs, sample_path, path_scopes
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 
@@ -98,13 +98,6 @@ class ConfinedImport:
         self.paths = None if paths is None else tuple(paths)
         self.match = match
 
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
-
     def check(self, ws):
         if not self.names and not self.attrs:
             return Result(
@@ -141,7 +134,7 @@ class ConfinedImport:
                             message=f"confined import: {anchor}")
                 )
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=ws.unparseable_n, findings=findings,
         )
@@ -154,6 +147,9 @@ class ConfinedImport:
                 for glob in self.attr_allow_paths
             )
         return entries
+
+    def scopes(self):
+        return path_scopes(self.paths)
 
     def plants(self, ws):
         if self.names:

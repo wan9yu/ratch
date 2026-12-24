@@ -2,7 +2,7 @@
 from ratch.check import Plant
 from ratch.checks import compile_pin
 from ratch.registry import discover
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 
@@ -52,13 +52,6 @@ class DocCountsMatchSSot:
         self.min_surface = min_surface
         self.pins = _DEFAULT_PINS if pins is None else pins
 
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
-
     def _ssot(self, key):
         if key == "discover_n":
             return str(len(discover()))
@@ -93,7 +86,7 @@ class DocCountsMatchSSot:
                             message="catalog_n line missing")
                 )
         return Result(
-            self.id, self._state(findings, len(texts)),
+            self.id, verdict(findings, len(texts), self.min_surface),
             examined_n=len(texts), skipped_n=ws.skipped_n, findings=findings,
         )
 

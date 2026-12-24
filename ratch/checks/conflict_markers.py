@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from ratch.check import Plant
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 _START = "<" * 7
@@ -39,13 +39,6 @@ class NoConflictMarkers:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
 
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
-
     def check(self, ws):
         findings = []
         examined_n = 0
@@ -62,7 +55,7 @@ class NoConflictMarkers:
                                 message=f"conflict marker: {anchor}")
                     )
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n, findings=findings,
         )
 

@@ -6,8 +6,8 @@ import io
 import tokenize
 
 from ratch.check import Plant
-from ratch.checks import in_test_scope
-from ratch.result import Finding, Result, State
+from ratch.checks import in_test_scope, path_scopes
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 
@@ -274,13 +274,6 @@ class BddTestConventions:
             label.lower() for label in forbid_comment_labels
         )
 
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
-
     def check(self, ws):
         findings = []
         examined_n = 0
@@ -301,10 +294,10 @@ class BddTestConventions:
                     continue
                 if _fixture_decorated(node):
                     continue
-                verdict = _is_bdd_name(name, self.prefix, self.require_when)
-                if verdict is None:
+                name_verdict = _is_bdd_name(name, self.prefix, self.require_when)
+                if name_verdict is None:
                     continue
-                if not verdict:
+                if not name_verdict:
                     findings.append(
                         Finding(self.id, path, name, line=node.lineno,
                                 message=f"bdd name: {name}")
@@ -333,7 +326,7 @@ class BddTestConventions:
                                 message=f"bdd label: {label}")
                     )
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=ws.unparseable_n, findings=findings,
         )
@@ -343,6 +336,9 @@ class BddTestConventions:
             ("exclude_paths", glob) for glob in self.exclude_paths
         ]
 
+
+    def scopes(self):
+        return path_scopes(self.paths)
 
     def plants(self, ws):
         yield Plant(

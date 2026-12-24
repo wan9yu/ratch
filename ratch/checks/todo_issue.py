@@ -4,8 +4,8 @@ from __future__ import annotations
 import re
 
 from ratch.check import Plant
-from ratch.checks import in_scope, sample_path
-from ratch.result import Finding, Result, State
+from ratch.checks import in_scope, sample_path, path_scopes
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 _MARKERS = ("TO" + "DO", "FIX" + "ME", "XX" + "X", "HA" + "CK")
@@ -52,13 +52,6 @@ class TodoHasIssueRef:
         self.paths = None if paths is None else tuple(paths)
         self.exclude_paths = tuple(exclude_paths)
 
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
-
     def check(self, ws):
         findings = []
         examined_n = 0
@@ -76,7 +69,7 @@ class TodoHasIssueRef:
                                 message=f"debt marker: {anchor}")
                     )
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n, findings=findings,
         )
 
@@ -85,6 +78,9 @@ class TodoHasIssueRef:
             ("exclude_paths", glob) for glob in self.exclude_paths
         ]
 
+
+    def scopes(self):
+        return path_scopes(self.paths)
 
     def plants(self, ws):
         path = sample_path(self.paths, self.exclude_paths, suffix=".py")

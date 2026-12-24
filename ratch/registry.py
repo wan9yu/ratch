@@ -12,6 +12,8 @@ import tempfile
 
 from ratch.result import resolve_labels
 
+MANIFEST_NAME = "ratch_checks.py"
+
 __all__ = ["discover", "load_manifest", "load_manifest_source", "resolve_root"]
 
 
@@ -28,7 +30,7 @@ def load_manifest(repo_root):
     its root. Absent that file, nothing runs: a silent default gate
     would scan product names in consumer READMEs.
     """
-    manifest = pathlib.Path(repo_root) / "ratch_checks.py"
+    manifest = pathlib.Path(repo_root) / MANIFEST_NAME
     if not manifest.is_file():
         return []
     spec = importlib.util.spec_from_file_location("ratch_checks", manifest)
@@ -44,7 +46,7 @@ def load_manifest(repo_root):
 def load_manifest_source(source, name="ratch_checks"):
     """Load a manifest module from source text (view-correct)."""
     root = pathlib.Path(tempfile.mkdtemp(prefix="ratch-manifest-"))
-    path = root / "ratch_checks.py"
+    path = root / MANIFEST_NAME
     path.write_text(source)
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
@@ -62,7 +64,7 @@ def resolve_root(start=None):
     root = root.resolve()
     for candidate in (root, *root.parents):
         if (
-            (candidate / "ratch_checks.py").is_file()
+            (candidate / MANIFEST_NAME).is_file()
             or (candidate / ".git").exists()
         ):
             return candidate

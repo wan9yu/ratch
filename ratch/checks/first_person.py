@@ -5,8 +5,8 @@ import re
 
 from ratch.astscan import docstring_expressions
 from ratch.check import Plant
-from ratch.checks import fence_spans, in_scope, sample_path
-from ratch.result import Finding, Result, State
+from ratch.checks import fence_spans, in_scope, sample_path, path_scopes
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 
@@ -73,6 +73,7 @@ class NoFirstPerson:
             raise ValueError("min_surface must be >= 1")
         self.polarity = polarity
         self.docstrings = docstrings
+        self._paths_explicit = paths is not None
         if paths is None:
             self.paths = ("*.md", "*.py") if docstrings else ("*.md",)
         else:
@@ -112,13 +113,6 @@ class NoFirstPerson:
             else:
                 parts.append(re.escape(t))
         return re.compile("|".join(parts))
-
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
 
     def _matches(self, line):
         return bool(
@@ -169,7 +163,7 @@ class NoFirstPerson:
                                 message=f"first-person: {anchor}")
                     )
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=ws.unparseable_n, findings=findings,
         )
@@ -201,6 +195,11 @@ class NoFirstPerson:
                 f"no in-scope sample for paths={self.paths!r} "
                 f"excludes={self.exclude_paths!r}"
             )
+
+    def scopes(self):
+        if not self._paths_explicit:
+            return []
+        return path_scopes(self.paths)
 
     def plants(self, ws):
         for kind, glob, path in self._in_scope_samples():

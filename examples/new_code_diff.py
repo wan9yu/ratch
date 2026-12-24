@@ -1,4 +1,6 @@
-"""Show findings in a head JSON report that are absent from a base report.
+"""Deprecated minimal example: prefer the built-in ``ratch diff`` command.
+
+Show findings in a head JSON report that are absent from a base report.
 
 Usage: python examples/new_code_diff.py base.json head.json
 

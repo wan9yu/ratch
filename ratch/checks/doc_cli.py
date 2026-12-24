@@ -4,9 +4,9 @@ import re
 import shlex
 
 from ratch.check import Plant
-from ratch.checks import fence_spans, match_globs, sample_path
+from ratch.checks import fence_spans, match_globs, sample_path, path_scopes
 from ratch.cli import build_parser
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 
@@ -124,13 +124,6 @@ class DocCliExamplesValid:
         self.paths = None if paths is None else tuple(paths)
         self.inline = inline
 
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
-
     def _candidates(self, text, lines, tick, prefixes):
         """Return (rest, from_fence, lineno) candidate command strings."""
         candidates = []
@@ -202,9 +195,12 @@ class DocCliExamplesValid:
                                 message=f"unknown ratch argv: {rest}")
                     )
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n, findings=findings,
         )
+
+    def scopes(self):
+        return path_scopes(self.paths)
 
     def plants(self, ws):
         path = sample_path(self.paths, (), suffix=".md")

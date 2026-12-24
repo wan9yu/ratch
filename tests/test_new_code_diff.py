@@ -115,3 +115,14 @@ def new_code_diff_should_exit_two_when_a_report_file_is_missing(tmp_path, capsys
 
     assert code == 2
     assert "missing.json" in err
+
+
+def new_code_diff_should_point_to_ratch_diff_when_the_docstring_is_read():
+    from tests.repo_root import ROOT
+
+    source = (ROOT / "examples" / "new_code_diff.py").read_text(
+        encoding="utf-8",
+    )
+
+    assert "Deprecated" in source
+    assert "ratch diff" in source

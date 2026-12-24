@@ -6,11 +6,11 @@ import pathlib
 import re
 
 from ratch.check import Plant
+from ratch.registry import MANIFEST_NAME
 from ratch.registry import load_manifest_source
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
-_MANIFEST = "ratch_checks.py"
 _ADDR = re.compile(r"0x[0-9a-fA-F]+")
 
 _CLEAN = (
@@ -84,42 +84,35 @@ class ManifestPurity:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
 
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
-
     @staticmethod
     def _missing_hint(ws):
         root = getattr(ws, "repo_root", None)
-        if root is not None and (pathlib.Path(root) / _MANIFEST).is_file():
+        if root is not None and (pathlib.Path(root) / MANIFEST_NAME).is_file():
             return "ratch_checks.py is not tracked; git add ratch_checks.py"
         return "ratch_checks.py is absent; create it at the repo root"
 
     def check(self, ws):
-        if _MANIFEST not in ws.tracked_files():
+        if MANIFEST_NAME not in ws.tracked_files():
             return Result(
-                self.id, self._state([], 0),
+                self.id, verdict([], 0, self.min_surface),
                 examined_n=0, skipped_n=ws.skipped_n, findings=[],
                 diagnostic=self._missing_hint(ws),
             )
-        tree = ws.ast(_MANIFEST)
+        tree = ws.ast(MANIFEST_NAME)
         if tree is None:
             return Result(
                 self.id, State.ERROR, examined_n=0,
                 skipped_n=ws.skipped_n, unparseable_n=ws.unparseable_n,
                 findings=[],
-                diagnostic=f"unparseable: {_MANIFEST}",
+                diagnostic=f"unparseable: {MANIFEST_NAME}",
             )
-        findings = _ambient_findings(self.id, _MANIFEST, tree)
+        findings = _ambient_findings(self.id, MANIFEST_NAME, tree)
         if findings:
             return Result(
                 self.id, State.FAIL, examined_n=1,
                 skipped_n=ws.skipped_n, findings=findings,
             )
-        source = ws.read(_MANIFEST)
+        source = ws.read(MANIFEST_NAME)
         try:
             first = load_manifest_source(source, "ratch_checks_purity_a")
             second = load_manifest_source(source, "ratch_checks_purity_b")
@@ -133,14 +126,14 @@ class ManifestPurity:
             return Result(
                 self.id, State.FAIL, examined_n=1,
                 skipped_n=ws.skipped_n,
-                findings=[Finding(self.id, _MANIFEST, "CHECKS",
+                findings=[Finding(self.id, MANIFEST_NAME, "CHECKS",
                                   message="manifest missing CHECKS")],
             )
         if _fingerprint(first.CHECKS) != _fingerprint(second.CHECKS):
             return Result(
                 self.id, State.FAIL, examined_n=1,
                 skipped_n=ws.skipped_n,
-                findings=[Finding(self.id, _MANIFEST, "repr(CHECKS)",
+                findings=[Finding(self.id, MANIFEST_NAME, "repr(CHECKS)",
                                   message="CHECKS fingerprint disagrees")],
             )
         return Result(
@@ -157,8 +150,8 @@ class ManifestPurity:
         )
         yield Plant(
             label="os.environ",
-            planted_ws=FakeWorkspace(files={_MANIFEST: environ}),
-            expected=(self.id, _MANIFEST, "os.environ"),
+            planted_ws=FakeWorkspace(files={MANIFEST_NAME: environ}),
+            expected=(self.id, MANIFEST_NAME, "os.environ"),
         )
         opened = (
             "from ratch.checks.forbidden_literal import NoForbiddenLiteral\n"
@@ -167,8 +160,8 @@ class ManifestPurity:
         )
         yield Plant(
             label="open",
-            planted_ws=FakeWorkspace(files={_MANIFEST: opened}),
-            expected=(self.id, _MANIFEST, "open"),
+            planted_ws=FakeWorkspace(files={MANIFEST_NAME: opened}),
+            expected=(self.id, MANIFEST_NAME, "open"),
         )
         varying = (
             "import uuid\n"
@@ -176,9 +169,9 @@ class ManifestPurity:
         )
         yield Plant(
             label="repr(CHECKS)",
-            planted_ws=FakeWorkspace(files={_MANIFEST: varying}),
-            expected=(self.id, _MANIFEST, "repr(CHECKS)"),
+            planted_ws=FakeWorkspace(files={MANIFEST_NAME: varying}),
+            expected=(self.id, MANIFEST_NAME, "repr(CHECKS)"),
         )
 
     def fixture(self, kit):
-        return FakeWorkspace(files={_MANIFEST: _CLEAN})
+        return FakeWorkspace(files={MANIFEST_NAME: _CLEAN})

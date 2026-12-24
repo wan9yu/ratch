@@ -28,6 +28,13 @@ Optional members are read with strict defaults via getattr:
   nearest expiry; expiry is enforced only when exemption-liveness is
   enabled and is excluded from exemption-growth keys. Unknown kinds keep
   legacy glob liveness.
+- scopes(): optional hook for inclusion selectors: iterable of (kind,
+  value) pairs, kind in {"paths","files"}, value nonempty string; paths
+  values match tracked paths as globs, files values match exact tracked
+  paths. Read only by ExemptionLiveness(check_scopes=True); stale selectors
+  FAIL with anchor scope:<kind>:<value>; default check_scopes=False ignores
+  them. Shipped path/file-scoped checks return their configured nonempty
+  selectors (NoFirstPerson only when paths was explicit).
 Catalog registration (plugin-registry) requires catalog plugins to
 declare an explicit min_surface >= 1, while manifest-local checks default
 min_surface to 1. plugin-registry also validates manifest-local checks

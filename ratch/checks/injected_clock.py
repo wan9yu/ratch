@@ -2,8 +2,11 @@
 import ast
 
 from ratch.check import Plant
-from ratch.checks import match_globs, sample_path
-from ratch.result import Finding, MeasuredValue, MState, Result, State
+from ratch.checks import (
+    budget_missing_finding, budget_stale_finding, match_globs, path_scopes,
+    sample_path,
+)
+from ratch.result import Finding, MeasuredValue, MState, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 _DEFAULT_ATTRS = {
@@ -291,13 +294,6 @@ class InjectedClock:
             module: frozenset(names) for module, names in attrs.items()
         }
 
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
-
     def _clock_ok(self, path):
         entries = (
             (self.clock_path,) if self.clock_paths is None
@@ -318,13 +314,13 @@ class InjectedClock:
             ]
         if len(hits) > budget:
             return [Finding(
-                self.id, path, str(len(hits)),
+                self.id, path, "over-budget", count=len(hits),
                 message=f"{len(hits)} clock reads > budget {budget}",
             )]
         if len(hits) < budget:
-            return [Finding(
-                self.id, path, "stale",
-                message=f"{len(hits)} clock reads < budget {budget}; lower it",
+            return [budget_stale_finding(
+                self.id, path,
+                f"{len(hits)} clock reads < budget {budget}; lower it",
             )]
         return []
 
@@ -386,12 +382,9 @@ class InjectedClock:
             findings.extend(self._file_findings(path, hits))
         for path in self.budgets:
             if path not in seen:
-                findings.append(
-                    Finding(self.id, path, "missing",
-                            message="budget for an unexamined path")
-                )
+                findings.append(budget_missing_finding(self.id, path))
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=ws.unparseable_n, findings=findings,
         )
@@ -424,6 +417,9 @@ class InjectedClock:
         files = {seam: "class Clock:\n    pass\n"}
         files.update(self._budget_files())
         return seam, files
+
+    def scopes(self):
+        return path_scopes(self.paths)
 
     def plants(self, ws):
         seam, files = self._base_files()

@@ -2,7 +2,7 @@
 import fnmatch
 import re
 
-from ratch.result import MeasuredValue, MState
+from ratch.result import Finding, MeasuredValue, MState
 
 __all__ = [
     "match_globs",
@@ -179,3 +179,21 @@ def compile_pin(path, pattern):
     if rx.groups != 1:
         raise ValueError("pin pattern must have exactly one capture group")
     return (path, rx)
+
+
+def path_scopes(paths):
+    """Return scopes() entries for a configured paths selector tuple."""
+    if paths is None:
+        return []
+    return [("paths", value) for value in paths]
+
+
+def budget_missing_finding(check_id, path):
+    return Finding(
+        check_id, path, "missing",
+        message="budget for an unexamined path",
+    )
+
+
+def budget_stale_finding(check_id, path, message):
+    return Finding(check_id, path, "stale", message=message)

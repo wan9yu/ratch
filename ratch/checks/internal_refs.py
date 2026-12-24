@@ -1,7 +1,7 @@
 """no-internal-refs check."""
 from ratch.check import Plant
-from ratch.checks import in_scope, sample_path
-from ratch.result import Finding, Result, State
+from ratch.checks import in_scope, sample_path, path_scopes
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 # Assembled so this module does not contain the forbidden path prefix.
@@ -47,13 +47,6 @@ class NoInternalRefs:
         self.paths = None if paths is None else tuple(paths)
         self.exclude_paths = tuple(exclude_paths)
 
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
-
     def check(self, ws):
         if not self.needles:
             return Result(
@@ -89,7 +82,7 @@ class NoInternalRefs:
                     )
                     break
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n, findings=findings,
         )
 
@@ -98,6 +91,9 @@ class NoInternalRefs:
             ("exclude_paths", glob) for glob in self.exclude_paths
         ]
 
+
+    def scopes(self):
+        return path_scopes(self.paths)
 
     def plants(self, ws):
         for needle in self.needles:

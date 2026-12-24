@@ -1,19 +1,16 @@
 """Exemption-liveness meta-check."""
 import datetime
-import re
+from collections.abc import Iterable
 
 from ratch.check import Plant
 from ratch.checks import match_globs
-from ratch.exemptions import NON_PATH_KINDS, check_records
-from ratch.registry import load_manifest_source
+from ratch.exemptions import DATE_RX, NON_PATH_KINDS, check_records
+from ratch.registry import MANIFEST_NAME, load_manifest_source
 from ratch.result import (
     Finding, MeasuredValue, MState, Result, State, resolve_labels,
+    verdict,
 )
 from ratch.testing import FakeWorkspace
-
-_DATE_RX = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-
-_MANIFEST = "ratch_checks.py"
 
 
 def _manifest_exclude(glob):
@@ -29,6 +26,37 @@ def _manifest_allow_paths(glob):
         "CHECKS = [ConfinedImport(names=('os',), "
         f"allow_paths=({glob!r},))]\n"
     )
+
+
+def _scope_records(owner, check):
+    hook = getattr(check, "scopes", None)
+    if hook is None:
+        return []
+    if not callable(hook):
+        raise ValueError(f"{owner}: scopes must be callable")
+    raw = hook()
+    if isinstance(raw, (str, bytes)) or not isinstance(raw, Iterable):
+        raise ValueError(
+            f"{owner}: scopes() must return (kind, value) pairs"
+        )
+    entries = []
+    for entry in raw:
+        try:
+            kind, value = entry
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"{owner}: malformed scope entry: {entry!r}"
+            ) from None
+        if kind not in ("paths", "files"):
+            raise ValueError(
+                f"{owner}: malformed scope entry: {entry!r}"
+            )
+        if not isinstance(value, str) or not value:
+            raise ValueError(
+                f"{owner}: malformed scope entry: {entry!r}"
+            )
+        entries.append((kind, value))
+    return entries
 
 
 class ExemptionLiveness:
@@ -65,35 +93,31 @@ class ExemptionLiveness:
 
     Not this:
         Not a check of regex allow= entries (NoAiSignatures fail_stale
-        covers those). Not a scan of paths= or files= selectors. Not a
-        would-be-finding proof for excluded files.
+        covers those). With check_scopes=True, configured paths=/files=
+        selectors are validated via optional scopes() hooks (paths match
+        globs; files match exact tracked paths); default False does not
+        scan selectors. Not a would-be-finding proof for excluded files.
     """
 
     id = "exemption-liveness"
     kind = "meta"
     tolerates_unparseable = False
 
-    def __init__(self, min_surface=1):
+    def __init__(self, min_surface=1, check_scopes=False):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
-
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
+        self.check_scopes = check_scopes
 
     def check(self, ws):
         tracked = list(ws.tracked_files())
-        if _MANIFEST not in tracked:
+        if MANIFEST_NAME not in tracked:
             return Result(
-                self.id, self._state([], 0),
+                self.id, verdict([], 0, self.min_surface),
                 examined_n=0, skipped_n=ws.skipped_n, findings=[],
                 diagnostic="ratch_checks.py is absent; no exemptions",
             )
-        source = ws.read(_MANIFEST)
+        source = ws.read(MANIFEST_NAME)
         try:
             module = load_manifest_source(
                 source, "ratch_exemption_liveness",
@@ -136,7 +160,7 @@ class ExemptionLiveness:
             for record in records:
                 if record.expires is not None:
                     try:
-                        if not _DATE_RX.fullmatch(record.expires):
+                        if not DATE_RX.fullmatch(record.expires):
                             raise ValueError(record.expires)
                         expires_date = datetime.date.fromisoformat(
                             record.expires
@@ -181,6 +205,31 @@ class ExemptionLiveness:
                         ),
                     )
                 )
+            if self.check_scopes:
+                try:
+                    scope_entries = _scope_records(owner, check)
+                except ValueError as exc:
+                    return Result(
+                        self.id, State.ERROR, examined_n=0,
+                        skipped_n=ws.skipped_n, findings=[],
+                        diagnostic=str(exc),
+                    )
+                for kind, value in scope_entries:
+                    examined_n += 1
+                    if kind == "paths":
+                        matched = any(
+                            match_globs(path, (value,)) for path in tracked
+                        )
+                    else:
+                        matched = value in tracked
+                    if not matched:
+                        findings.append(
+                            Finding(
+                                self.id, owner,
+                                f"scope:{kind}:{value}",
+                                message=f"stale scope: {kind}={value}",
+                            )
+                        )
         measured = None
         if expiry_dates:
             nearest = min(expiry_dates)
@@ -204,7 +253,7 @@ class ExemptionLiveness:
                 diagnostic="no exemption globs configured",
             )
         return Result(
-            self.id, self._state([], examined_n),
+            self.id, verdict([], examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n, findings=[],
             measured=measured,
         )
@@ -233,7 +282,7 @@ class ExemptionLiveness:
         yield Plant(
             label="stale-exclude",
             planted_ws=FakeWorkspace(files={
-                _MANIFEST: _manifest_exclude("missing/**"),
+                MANIFEST_NAME: _manifest_exclude("missing/**"),
                 "README.md": "The ratchet turns one way.\n",
             }),
             expected=(
@@ -243,7 +292,7 @@ class ExemptionLiveness:
         yield Plant(
             label="stale-allow",
             planted_ws=FakeWorkspace(files={
-                _MANIFEST: _manifest_allow_paths("missing/**"),
+                MANIFEST_NAME: _manifest_allow_paths("missing/**"),
                 "app.py": "x = 1\n",
             }),
             expected=(
@@ -253,7 +302,7 @@ class ExemptionLiveness:
 
     def fixture(self, kit):
         return FakeWorkspace(files={
-            _MANIFEST: _manifest_exclude("docs/**"),
+            MANIFEST_NAME: _manifest_exclude("docs/**"),
             "README.md": "The ratchet turns one way.\n",
             "docs/a.md": "The ratchet turns one way.\n",
         })

@@ -230,9 +230,6 @@ class ExemptionGrowth:
         self.waiver_prefix = waiver_prefix
         self.track_allow_regex = track_allow_regex
 
-    def _state(self, findings, examined_n):
-        return verdict(findings, examined_n, self.min_surface)
-
     def _error(self, message, ws):
         return Result(
             self.id, State.ERROR, examined_n=0,
@@ -340,7 +337,7 @@ class ExemptionGrowth:
             )
         examined_n = len(current_checks)
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=0, findings=findings,
         )

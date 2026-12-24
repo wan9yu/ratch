@@ -1,7 +1,10 @@
 """loc-cap check."""
 from ratch.check import Plant
-from ratch.checks import match_globs, sample_path
-from ratch.result import Finding, Result, State
+from ratch.checks import (
+    budget_missing_finding, budget_stale_finding, match_globs, path_scopes,
+    sample_path,
+)
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 
@@ -52,13 +55,6 @@ class LocCap:
                 raise ValueError("budgets must be ints >= max_lines")
             self.budgets[str(path)] = cap
 
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
-
     def check(self, ws):
         findings = []
         examined_n = 0
@@ -77,22 +73,20 @@ class LocCap:
             cap = self.budgets.get(path, self.max_lines)
             if n > cap:
                 findings.append(
-                    Finding(self.id, path, str(n),
+                    Finding(self.id, path, "over-cap", count=n,
                             message=f"loc {n} > {cap}")
                 )
         for path in self.budgets:
             if path not in counts:
-                findings.append(
-                    Finding(self.id, path, "missing",
-                            message="budget for an unexamined path")
-                )
+                findings.append(budget_missing_finding(self.id, path))
             elif counts[path] <= self.max_lines:
                 findings.append(
-                    Finding(self.id, path, "stale",
-                            message="stale budget: loc <= max_lines")
+                    budget_stale_finding(
+                        self.id, path, "stale budget: loc <= max_lines",
+                    )
                 )
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n, findings=findings,
         )
 
@@ -102,6 +96,9 @@ class LocCap:
             for path, cap in sorted(self.budgets.items())
         ]
 
+    def scopes(self):
+        return path_scopes(self.paths)
+
     def plants(self, ws):
         excludes = tuple(self.budgets)
         path = sample_path(self.paths, excludes, suffix=".py")
@@ -109,7 +106,7 @@ class LocCap:
         yield Plant(
             label="over-cap",
             planted_ws=FakeWorkspace(files={path: blob}),
-            expected=(self.id, path, str(self.max_lines + 1)),
+            expected=(self.id, path, "over-cap"),
         )
 
     def fixture(self, kit):

@@ -9,6 +9,7 @@ __all__ = [
     "NON_PATH_KINDS",
     "PATH_KINDS",
     "REGEX_KINDS",
+    "DATE_RX",
     "Exemption",
     "check_records",
     "collect_exemption_records",
@@ -17,11 +18,11 @@ __all__ = [
     "until",
 ]
 
-_DATE_RX = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+DATE_RX = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def _validate_expiry(expires):
-    if not isinstance(expires, str) or not _DATE_RX.fullmatch(expires):
+    if not isinstance(expires, str) or not DATE_RX.fullmatch(expires):
         raise ValueError(f"expiry must be YYYY-MM-DD: {expires!r}")
     try:
         datetime.date.fromisoformat(expires)

@@ -1,7 +1,7 @@
 """docs-equal-fresh-render check."""
 from ratch.check import Plant
 from ratch.checks.doc_counts import render_checks_region
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 _START = "<!-- ratch:generated:checks -->"
@@ -45,17 +45,10 @@ class DocsEqualFreshRender:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
 
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
-
     def check(self, ws):
         if _README not in ws.tracked_files():
             return Result(
-                self.id, self._state([], 0),
+                self.id, verdict([], 0, self.min_surface),
                 examined_n=0, skipped_n=ws.skipped_n, findings=[],
             )
         body = _region(ws.read(_README))
@@ -67,7 +60,7 @@ class DocsEqualFreshRender:
                         message="generated region stale")
             )
         return Result(
-            self.id, self._state(findings, 1),
+            self.id, verdict(findings, 1, self.min_surface),
             examined_n=1, skipped_n=ws.skipped_n, findings=findings,
         )
 

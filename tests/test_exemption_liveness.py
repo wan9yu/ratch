@@ -504,3 +504,86 @@ def exemption_liveness_should_pass_when_expiry_is_added_to_an_existing_exemption
     result = ExemptionGrowth().check(ws)
 
     assert result.state is State.PASS
+
+
+def _scopes_manifest(body):
+    return (
+        "class HookCheck:\n"
+        "    id = 'hook-check'\n"
+        "    def scopes(self):\n"
+        f"        {body}\n"
+        "CHECKS = [HookCheck()]\n"
+    )
+
+
+def exemption_liveness_should_ignore_stale_scopes_when_check_scopes_is_off():
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": _scopes_manifest("return [('paths', 'nope/**')]"),
+        "README.md": "x\n",
+    })
+
+    default_result = ExemptionLiveness().check(ws)
+    strict_result = ExemptionLiveness(check_scopes=True).check(ws)
+
+    assert default_result.state is State.NOT_APPLICABLE
+    assert strict_result.state is State.FAIL
+    assert strict_result.findings[0].anchor == "scope:paths:nope/**"
+    assert strict_result.examined_n == 1
+
+
+def exemption_liveness_should_match_files_as_exact_paths_when_check_scopes_is_on():
+    glob_ws = FakeWorkspace(files={
+        "ratch_checks.py": _scopes_manifest("return [('files', '*.md')]"),
+        "docs/a.md": "x\n",
+    })
+    exact_ws = FakeWorkspace(files={
+        "ratch_checks.py": _scopes_manifest("return [('files', 'docs/a.md')]"),
+        "docs/a.md": "x\n",
+    })
+
+    glob_result = ExemptionLiveness(check_scopes=True).check(glob_ws)
+    exact_result = ExemptionLiveness(check_scopes=True).check(exact_ws)
+
+    assert glob_result.state is State.FAIL
+    assert glob_result.findings[0].anchor == "scope:files:*.md"
+    assert exact_result.state is State.PASS
+    assert exact_result.examined_n == 1
+
+
+def exemption_liveness_should_pass_when_a_scope_path_glob_matches_tracked_files():
+    ws = FakeWorkspace(files={
+        "ratch_checks.py": _scopes_manifest("return [('paths', 'docs/**')]"),
+        "docs/a.md": "x\n",
+    })
+
+    result = ExemptionLiveness(check_scopes=True).check(ws)
+
+    assert result.state is State.PASS
+    assert result.examined_n == 1
+
+
+def exemption_liveness_should_error_when_a_scopes_hook_is_malformed():
+    cases = ["return None", "return 'docs/**'", "return [('paths',)]",
+             "return [('bogus', 'docs/**')]"]
+
+    errors = []
+    for body in cases:
+        ws = FakeWorkspace(files={
+            "ratch_checks.py": _scopes_manifest(body),
+            "README.md": "x\n",
+        })
+        result = ExemptionLiveness(check_scopes=True).check(ws)
+        if result.state is State.ERROR:
+            errors.append(result.diagnostic)
+
+    assert len(errors) == len(cases)
+
+
+def exemption_liveness_should_scope_only_explicit_paths_when_first_person_defaults_apply():
+    from ratch.checks.first_person import NoFirstPerson
+
+    default_scopes = NoFirstPerson().scopes()
+    explicit_scopes = NoFirstPerson(paths=("docs/**",)).scopes()
+
+    assert default_scopes == []
+    assert explicit_scopes == [("paths", "docs/**")]

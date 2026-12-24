@@ -5,7 +5,7 @@ import re
 
 from ratch.check import Plant
 from ratch.checks import anchor_error, anchor_measure
-from ratch.result import Finding, Result, State
+from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 
@@ -89,13 +89,6 @@ class NoAiSignatures:
         self._identity = tuple(
             re.compile(p, re.IGNORECASE) for p in self.identity_allow
         )
-
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
 
     def _is_shallow(self, ws):
         return ws.is_shallow()
@@ -214,7 +207,7 @@ class NoAiSignatures:
                                 message=f"stale identity_allow: {pattern}")
                     )
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=0, findings=findings,
             measured=anchor_measure(
@@ -228,6 +221,9 @@ class NoAiSignatures:
             ("identity_allow_regex", p) for p in self.identity_allow
         )
         return entries
+
+    def scopes(self):
+        return [("files", value) for value in self.files]
 
     def plants(self, ws):
         sha = "0f1e2d3c4b5a6978"

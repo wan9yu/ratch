@@ -197,3 +197,47 @@ def diff_should_error_with_exit_three_when_usage_is_invalid(capsys):
         main(args)
 
     assert raised.value.code == 3
+
+
+def diff_should_report_a_shrunk_count_as_resolved_when_the_anchor_is_stable(tmp_path, capsys):
+    old = _write(tmp_path, "old.json", _report([
+        _entry("loc-cap", "FAIL", findings=[{
+            "rule_id": "loc-cap", "path": "a.py", "anchor": "over-cap",
+            "count": 1001, "line": None, "message": "",
+        }]),
+    ]))
+    new = _write(tmp_path, "new.json", _report([
+        _entry("loc-cap", "FAIL", findings=[{
+            "rule_id": "loc-cap", "path": "a.py", "anchor": "over-cap",
+            "count": 900, "line": None, "message": "",
+        }]),
+    ]))
+
+    code = main(["diff", str(old), str(new), "--format", "json"])
+    report = json.loads(capsys.readouterr().out)
+
+    assert code == 0
+    assert report["regressions"] is False
+    assert report["new"] == []
+    assert report["resolved"][0]["count_delta"] == -101
+
+
+def diff_should_report_a_grown_count_as_new_when_the_anchor_is_stable(tmp_path, capsys):
+    old = _write(tmp_path, "old.json", _report([
+        _entry("injected-clock", "FAIL", findings=[{
+            "rule_id": "injected-clock", "path": "a.py",
+            "anchor": "over-budget", "count": 3, "line": None, "message": "",
+        }]),
+    ]))
+    new = _write(tmp_path, "new.json", _report([
+        _entry("injected-clock", "FAIL", findings=[{
+            "rule_id": "injected-clock", "path": "a.py",
+            "anchor": "over-budget", "count": 5, "line": None, "message": "",
+        }]),
+    ]))
+
+    code = main(["diff", str(old), str(new), "--format", "json"])
+    report = json.loads(capsys.readouterr().out)
+
+    assert code == 1
+    assert report["new"][0]["count_delta"] == 2

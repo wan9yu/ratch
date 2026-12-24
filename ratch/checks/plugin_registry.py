@@ -4,12 +4,11 @@ from __future__ import annotations
 import inspect
 
 from ratch.check import Plant
-from ratch.registry import load_manifest_source
+from ratch.registry import MANIFEST_NAME, load_manifest_source
 from ratch.result import Finding, Result, State, resolve_labels, verdict
 from ratch.testing import FakeWorkspace, assert_bites
 
 _HEADINGS = ("Rule:", "Why:", "Proven in:", "Not this:")
-_MANIFEST = "ratch_checks.py"
 
 
 def _local_manifest(*, headings=_HEADINGS, min_surface=None, plants=True,
@@ -325,13 +324,6 @@ class PluginRegistry:
         self.min_surface = min_surface
         self.configured = configured
 
-    def _state(self, findings, examined_n):
-        if findings:
-            return State.FAIL
-        if examined_n < self.min_surface:
-            return State.VACUOUS
-        return State.PASS
-
     def _inspect(self, name, cls):
         findings = []
         if _headings_present(cls.__doc__) != list(_HEADINGS):
@@ -439,16 +431,16 @@ class PluginRegistry:
 
     def _manifest_entries(self, ws):
         tracked = set(ws.tracked_files())
-        if _MANIFEST not in tracked:
+        if MANIFEST_NAME not in tracked:
             return [], []
         try:
-            source = ws.read(_MANIFEST)
+            source = ws.read(MANIFEST_NAME)
             module = load_manifest_source(
                 source, "ratch_plugin_registry_manifest",
             )
         except Exception as exc:
             return [], [Finding(
-                "plugin-registry", _MANIFEST, "manifest",
+                "plugin-registry", MANIFEST_NAME, "manifest",
                 message=f"manifest load failed: {exc}",
             )]
         checks = list(getattr(module, "CHECKS", ()))
@@ -456,7 +448,7 @@ class PluginRegistry:
             labels = resolve_labels(checks)
         except ValueError as exc:
             return [], [Finding(
-                "plugin-registry", _MANIFEST, "labels",
+                "plugin-registry", MANIFEST_NAME, "labels",
                 message=f"manifest labels: {exc}",
             )]
         entries = []
@@ -482,7 +474,7 @@ class PluginRegistry:
             examined_n += 1
             findings.extend(self._inspect_local(name, inst))
         return Result(
-            self.id, self._state(findings, examined_n),
+            self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=0, findings=findings,
         )
@@ -508,7 +500,7 @@ class PluginRegistry:
                 label=label,
                 planted_ws=FakeWorkspace(files={
                     "ok.py": "x = 1\n",
-                    _MANIFEST: manifest,
+                    MANIFEST_NAME: manifest,
                 }),
                 expected=(self.id, "local-check", anchor),
             )
@@ -562,6 +554,6 @@ class PluginRegistry:
 
     def fixture(self, kit):
         return FakeWorkspace(
-            files={"ok.py": "x = 1\n", _MANIFEST: _local_manifest()},
+            files={"ok.py": "x = 1\n", MANIFEST_NAME: _local_manifest()},
             plugin_classes={"clean-tooth": _CleanTooth},
         )
