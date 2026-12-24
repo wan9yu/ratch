@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.2.8)
-Baseline: ratch 0.2.8, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.2.9)
+Baseline: ratch 0.2.9, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
 
 0.2.x is the forward development line: additive features, soundness
 fixes, labelled breaking cleanups and continuous refactoring are allowed
@@ -107,6 +107,22 @@ deprecated `examples/new_code_diff.py` pointer, roadmap drift fixes.
 PluginRegistry `_inspect`/`_inspect_local` unification; external consumer
 tool stays a parallel separate-repo track.
 
+### 0.2.9 — Re-anchor, Proof Tail & Registry Unify (shipped)
+
+Read-only re-anchor audit in ExemptionGrowth: anchor script also reports
+ExemptionGrowth anchors at the anchor (non-None strings; legacy list
+tolerance); moving to an anchor whose manifest recorded an older anchor
+requires a `Ratch-Reanchor: <old> -> <new>` trailer in anchor..HEAD (missing
+FAIL anchor reanchor, malformed ERROR, first adoption/anchor=None unchanged;
+no writer/auto-renewal). Config-aware plant tail: BddTestConventions
+(paths/excludes/prefix/blank_blocks/grouped_over/forbid_comment_labels),
+NoAiSignatures (allow/identity_allow/fail_stale log/files), DocCountsMatchSSot
+(custom pins with visible ValueError on unsynthesizable configs).
+PluginRegistry `_inspect`/`_inspect_local` share `_inspect_contract`
+(catalog idle-constructor escape + construct finding preserved; local
+self_test/eyes/config rules preserved). 0.3.0 remains the redesign line
+(alias removal, configured default flip, schema v2/CONTRACT).
+
 ### 0.3.0 — deliberate redesign (reserved)
 
 - Remove compatibility aliases (e.g. legacy `NoPytestSkip` module/id),
@@ -138,10 +154,8 @@ tool stays a parallel separate-repo track.
 ## Deferred (not refused)
 
 - PathScope class, `CONTRACT.md`, and a schema file.
-- Re-anchor mechanism (contract documented in 0.2.5), config-aware plant
-  inventory tail, and PluginRegistry `_inspect`/`_inspect_local` unification
-  (planned for 0.2.9).
 - External report-consumer tool remains a separate-repo parallel track.
+- PathScope/CONTRACT.md/schema v2 and legacy/alias removals stay 0.3.0.
 
 ## Discipline (躾)
 

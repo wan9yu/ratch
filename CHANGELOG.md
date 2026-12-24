@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.2.9
+
+### Added
+
+- Read-only re-anchor audit: the anchor manifest script also reports
+  non-None string ExemptionGrowth anchors (`{"rows": ..., "growth_anchors":
+  ...}` with legacy list tolerance); ExemptionGrowth(reanchor_prefix=
+  "Ratch-Reanchor:") requires a `Ratch-Reanchor: <old> -> <new>` commit
+  trailer in anchor..HEAD when the current anchor differs from anchors
+  recorded at the anchor manifest (missing FAIL anchor `reanchor`, malformed
+  ERROR; first adoption and anchor=None need none; extra valid pairs allowed).
+  No writer or auto-renewal.
+- Config-aware self-test tail: BddTestConventions honors paths/exclude_paths,
+  prefix, require_when names, blank_blocks (including 0/1), grouped_over
+  single-block violation synthesis, and forbid_comment_labels; NoAiSignatures
+  synthesizes allow/identity_allow/fail_stale log fixtures and files
+  surfaces, with ValueError for unsynthesizable configs; DocCountsMatchSSot
+  builds fixtures/plants from custom pins and raises ValueError on empty
+  pins/non-discover_n ssot_key/unmatchable pattern (visible assert_bites
+  failure).
+- PluginRegistry `_inspect`/`_inspect_local` share `_inspect_contract`
+  preserving finding anchors/order, catalog idle-constructor escape and
+  construct finding, local self_test sample/eyes/configured rules.
+- Tests: re-anchor missing/matching/malformed/anchor=None; bdd non-default
+  prefix/paths/labels; ai allow/fail_stale; doc-counts custom pin; full
+  suite 806 passed; catalog 28 / enabled 25 unchanged.
+
+### Breaking / can-newly-FAIL
+
+- Re-anchor moves where the anchor manifest recorded an older ExemptionGrowth
+  anchor now FAIL without a matching Ratch-Reanchor trailer; malformed
+  trailers ERROR; first adoption unchanged.
+- Config-aware plant synthesis raises ValueError (visible assert_bites FAIL)
+  for configs that cannot be synthesized instead of silently passing/skipping.
+- Registry unification is behavior-preserving; JSON/report schema unchanged;
+  catalog 28 / enabled 25 unchanged.
+
 ## 0.2.8
 
 ### Added

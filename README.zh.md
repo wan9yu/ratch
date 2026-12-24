@@ -85,7 +85,7 @@ argus-redact、tremor；外部采用方：暂无。运行 gate 的项目可使�
 - `doc-counts-match-ssot` — README 的 `catalog_n` 等于 `discover()`（meta）
 - `value-parity` — 单个 source 正则捕获钉住多个目标文件的捕获；不一致或目标缺失 FAIL，source 损坏为 ERROR；`multiline=True` 用 `re.MULTILINE` 整文件匹配目标（anchor 含 pattern，line 取自捕获位置）
 - `exemption-liveness` — 路径 glob 排除（exclude_paths / allow_paths / attr_allow_paths）必须匹配某个 tracked 路径；allow_regex、identity_allow_regex 与 budget 条目跳过且不计入；带 `until(...)` 日期的条目会过期（过期 FAIL、格式错 ERROR、measured 报告最近到期日）；`check_scopes=True` 还会通过 `scopes()` 校验声明的 `paths=`/`files=` 选择器（paths 按 glob，files 按精确路径）；零条目为 NOT_APPLICABLE（meta）
-- `exemption-growth` — 路径排除、allow/identity 正则与预算只在有 waiver trailer 时增长；预算按方向比较（新增或上调 cap FAIL，下调/移除通过）；默认 anchor HEAD，shallow/缺失/非祖先锚点 ERROR，anchor=None VACUOUS（meta）
+- `exemption-growth` — 路径排除、allow/identity 正则与预算只在有 waiver trailer 时增长；预算按方向比较（新增或上调 cap FAIL，下调/移除通过）；默认 anchor HEAD，shallow/缺失/非祖先锚点 ERROR，anchor=None VACUOUS；当锚点 manifest 记录了旧 anchor 时，重钉需要 `Ratch-Reanchor: <old> -> <new>` commit trailer（缺失 FAIL、格式错 ERROR；首次采用不需要；无 writer/自动续期）（meta）
 - `docs-equal-fresh-render` — 生成区等于现场渲染（meta）
 - `tests-repo-root-ssot` — 测试共用一个 ROOT，不自己 walk 到仓库根的 `__file__` 链（深度感知 AST；嵌套 fixture 相对路径放行）；`paths=` / `exclude_paths=`；`ssot=` 是唯一豁免
 - `injected-clock` — 接缝之外的 `time` / `asyncio` / `datetime` 读取，调用与裸引用都算；`strftime` 和无参转换按参数个数判定，字面零 sleep 是让出执行而非读取；`extra_time_attrs=` / `extra_dt_attrs=`；
