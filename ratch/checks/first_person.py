@@ -201,7 +201,9 @@ class NoFirstPerson:
                         expected=(self.id, path, f'"""{text}"""'),
                     )
                 continue
-            fname = glob.replace("*", "note")
+            fname = sample_path(
+                (glob,), self.exclude_paths,
+            )
             for token in self.tokens_en:
                 line = f"Line with {token} here."
                 yield Plant(
@@ -224,7 +226,7 @@ class NoFirstPerson:
                 return FakeWorkspace(files={
                     path: '"""The ratchet turns one way."""\n',
                 })
-            fname = glob.replace("*", "note")
+            fname = sample_path((glob,), self.exclude_paths)
             return FakeWorkspace(files={
                 fname: "The ratchet turns one way.\n",
             })

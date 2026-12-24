@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from ratch.check import Plant
-from ratch.checks import anchor_error, anchor_measure, match_globs
+from ratch.checks import anchor_error, anchor_measure, match_globs, sample_path
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -225,13 +225,20 @@ class NoForbiddenLiteral:
     def plants(self, ws):
         for pattern in self.patterns:
             sample = _sample_for(pattern)
-            content_path = "planted/content.py"
+            content_path = sample_path(
+                None, self.exclude_paths, suffix=".py",
+            )
             yield Plant(
                 label=f"content:{pattern}",
                 planted_ws=FakeWorkspace(files={content_path: sample + "\n"}),
                 expected=(self.id, content_path, sample),
             )
             fname = f"planted/{sample}_helper.py"
+            if match_globs(fname, self.exclude_paths):
+                fname = sample_path(
+                    None, self.exclude_paths,
+                    suffix=f"_{sample}_helper.py",
+                )
             yield Plant(
                 label=f"filename:{pattern}",
                 planted_ws=FakeWorkspace(files={fname: "x = 1\n"}),

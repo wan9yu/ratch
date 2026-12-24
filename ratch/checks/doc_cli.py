@@ -4,7 +4,7 @@ import re
 import shlex
 
 from ratch.check import Plant
-from ratch.checks import fence_spans, match_globs
+from ratch.checks import fence_spans, match_globs, sample_path
 from ratch.cli import build_parser
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
@@ -207,17 +207,27 @@ class DocCliExamplesValid:
         )
 
     def plants(self, ws):
+        path = sample_path(self.paths, (), suffix=".md")
         yield Plant(
             label="bad-verb",
             planted_ws=FakeWorkspace(
                 files={
-                    "README.md": "run:\n\n```bash\nratch frobnicate\n```\n",
+                    path: (
+                        "run:\n\n```bash\n"
+                        f"{self.prog} frobnicate\n```\n"
+                    ),
                 }
             ),
-            expected=(self.id, "README.md", "frobnicate"),
+            expected=(self.id, path, "frobnicate"),
         )
 
     def fixture(self, kit):
+        path = sample_path(self.paths, (), suffix=".md")
         return FakeWorkspace(
-            files={"README.md": "run:\n\n```bash\nratch check\n```\n"}
+            files={
+                path: (
+                    "run:\n\n```bash\n"
+                    f"{self.prog} check\n```\n"
+                )
+            }
         )

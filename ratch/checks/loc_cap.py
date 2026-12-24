@@ -1,6 +1,6 @@
 """loc-cap check."""
 from ratch.check import Plant
-from ratch.checks import match_globs
+from ratch.checks import match_globs, sample_path
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -103,12 +103,24 @@ class LocCap:
         ]
 
     def plants(self, ws):
+        excludes = tuple(self.budgets)
+        path = sample_path(self.paths, excludes, suffix=".py")
         blob = "x = 1\n" * (self.max_lines + 1)
         yield Plant(
             label="over-cap",
-            planted_ws=FakeWorkspace(files={"a.py": blob}),
-            expected=(self.id, "a.py", str(self.max_lines + 1)),
+            planted_ws=FakeWorkspace(files={path: blob}),
+            expected=(self.id, path, str(self.max_lines + 1)),
         )
 
     def fixture(self, kit):
-        return FakeWorkspace(files={"a.py": "x = 1\n"})
+        files = {}
+        for path, cap in self.budgets.items():
+            if cap <= self.max_lines:
+                raise ValueError(
+                    "loc-cap budget at or below max_lines cannot be "
+                    "self-tested"
+                )
+            files[path] = "x = 1\n" * (self.max_lines + 1)
+        page = sample_path(self.paths, tuple(self.budgets), suffix=".py")
+        files[page] = "x = 1\n"
+        return FakeWorkspace(files=files)

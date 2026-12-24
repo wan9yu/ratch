@@ -1,6 +1,6 @@
 """no-internal-refs check."""
 from ratch.check import Plant
-from ratch.checks import in_scope
+from ratch.checks import in_scope, sample_path
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -101,12 +101,18 @@ class NoInternalRefs:
 
     def plants(self, ws):
         for needle in self.needles:
+            path = sample_path(
+                self.paths, self.exclude_paths, suffix=".py",
+            )
             leak = needle + "notes.md"
             yield Plant(
                 label=f"notes-prefix:{needle}",
-                planted_ws=FakeWorkspace(files={"a.py": leak + "\n"}),
-                expected=(self.id, "a.py", needle),
+                planted_ws=FakeWorkspace(files={path: leak + "\n"}),
+                expected=(self.id, path, needle),
             )
 
     def fixture(self, kit):
-        return FakeWorkspace(files={"a.py": "x = 1\n", ".gitignore": _NEEDLE + "\n"})
+        path = sample_path(
+            self.paths, self.exclude_paths, suffix=".py",
+        )
+        return FakeWorkspace(files={path: "x = 1\n"})

@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from ratch.check import Plant
-from ratch.checks import in_scope
+from ratch.checks import in_scope, sample_path
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -87,12 +87,16 @@ class TodoHasIssueRef:
 
 
     def plants(self, ws):
+        path = sample_path(self.paths, self.exclude_paths, suffix=".py")
         line = _MARKERS[0] + " fix this"
         yield Plant(
             label="debt-unreferenced",
-            planted_ws=FakeWorkspace(files={"a.py": line + "\n"}),
-            expected=(self.id, "a.py", line),
+            planted_ws=FakeWorkspace(files={path: line + "\n"}),
+            expected=(self.id, path, line),
         )
 
     def fixture(self, kit):
-        return FakeWorkspace(files={"a.py": _MARKERS[0] + " fix this (#12)\n"})
+        path = sample_path(self.paths, self.exclude_paths, suffix=".py")
+        return FakeWorkspace(files={
+            path: _MARKERS[0] + " fix this (#12)\n",
+        })

@@ -5,7 +5,7 @@ import inspect
 
 from ratch.check import Plant
 from ratch.registry import load_manifest_source
-from ratch.result import Finding, Result, State, verdict
+from ratch.result import Finding, Result, State, resolve_labels, verdict
 from ratch.testing import FakeWorkspace, assert_bites
 
 _HEADINGS = ("Rule:", "Why:", "Proven in:", "Not this:")
@@ -294,6 +294,10 @@ class PluginRegistry:
         Every plugin in the workspace catalog must carry a four-heading
         docstring, a min_surface of at least 1, and plants and fixture
         methods. Gate plugins must also pass assert_bites; eyes do not.
+        configured=True (opt-in) additionally proves configured manifest
+        instances of shipped classes via assert_bites, skipping the
+        PluginRegistry instance itself; a class declaring self_test =
+        "sample" reports a visible self_test finding with its reason.
 
     Why:
         A registered plugin with no plants, no floor, or no headings is a
@@ -315,10 +319,11 @@ class PluginRegistry:
     kind = "meta"
     tolerates_unparseable = False
 
-    def __init__(self, min_surface=1):
+    def __init__(self, min_surface=1, configured=False):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
+        self.configured = configured
 
     def _state(self, findings, examined_n):
         if findings:
@@ -407,6 +412,20 @@ class PluginRegistry:
             )
         if findings:
             return findings
+        if self.configured:
+            self_test = getattr(
+                inst, "self_test", getattr(cls, "self_test", "config"),
+            )
+            if self_test == "sample":
+                reason = getattr(
+                    inst, "self_test_reason",
+                    getattr(cls, "self_test_reason", "sample-only plants"),
+                )
+                findings.append(
+                    Finding(self.id, name, "self_test",
+                            message=f"{name}: self_test sample: {reason}")
+                )
+                return findings
         kind = getattr(inst, "kind", getattr(cls, "kind", "gate"))
         if kind != "eye":
             try:
@@ -418,8 +437,7 @@ class PluginRegistry:
                 )
         return findings
 
-    @staticmethod
-    def _manifest_locals(ws):
+    def _manifest_entries(self, ws):
         tracked = set(ws.tracked_files())
         if _MANIFEST not in tracked:
             return [], []
@@ -433,13 +451,23 @@ class PluginRegistry:
                 "plugin-registry", _MANIFEST, "manifest",
                 message=f"manifest load failed: {exc}",
             )]
-        local = []
-        for inst in getattr(module, "CHECKS", ()):
-            cls = type(inst)
-            if cls.__module__.startswith("ratch.checks"):
+        checks = list(getattr(module, "CHECKS", ()))
+        try:
+            labels = resolve_labels(checks)
+        except ValueError as exc:
+            return [], [Finding(
+                "plugin-registry", _MANIFEST, "labels",
+                message=f"manifest labels: {exc}",
+            )]
+        entries = []
+        for label, inst in zip(labels, checks):
+            if isinstance(inst, PluginRegistry):
                 continue
-            local.append((getattr(inst, "id", cls.__name__), inst))
-        return local, []
+            cls = type(inst)
+            if cls.__module__.startswith("ratch.checks") and not self.configured:
+                continue
+            entries.append((label, inst))
+        return entries, []
 
     def check(self, ws):
         catalog = ws.plugin_classes()
@@ -448,9 +476,9 @@ class PluginRegistry:
         for name in sorted(catalog):
             examined_n += 1
             findings.extend(self._inspect(name, catalog[name]))
-        locals_, manifest_findings = self._manifest_locals(ws)
+        entries, manifest_findings = self._manifest_entries(ws)
         findings.extend(manifest_findings)
-        for name, inst in locals_:
+        for name, inst in entries:
             examined_n += 1
             findings.extend(self._inspect_local(name, inst))
         return Result(

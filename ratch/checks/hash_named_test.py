@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from ratch.check import Plant
-from ratch.checks import in_test_scope
+from ratch.checks import in_test_scope, sample_path
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -78,7 +78,9 @@ class NoHashNamedTest:
 
 
     def plants(self, ws):
-        path = "tests/test_foo_a1b2c3d4.py"
+        path = sample_path(
+            self.paths, self.exclude_paths, suffix="_a1b2c3d4.py",
+        )
         yield Plant(
             label="hex-stem",
             planted_ws=FakeWorkspace(files={path: "x = 1\n"}),
@@ -86,4 +88,7 @@ class NoHashNamedTest:
         )
 
     def fixture(self, kit):
-        return FakeWorkspace(files={"tests/test_foo.py": "x = 1\n"})
+        path = sample_path(
+            self.paths, self.exclude_paths, suffix="_foo.py",
+        )
+        return FakeWorkspace(files={path: "x = 1\n"})

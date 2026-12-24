@@ -56,6 +56,11 @@ class ValueParity:
     id = "value-parity"
     kind = "gate"
     tolerates_unparseable = False
+    self_test = "sample"
+    self_test_reason = (
+        "arbitrary regexes cannot be synthesized; plants cover the sample "
+        "shape only"
+    )
 
     def __init__(self, min_surface=1, source=None, targets=(),
                  multiline=False):

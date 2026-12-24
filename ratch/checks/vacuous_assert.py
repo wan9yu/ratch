@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from ratch.check import Plant
-from ratch.checks import in_test_scope
+from ratch.checks import in_test_scope, sample_path
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -78,12 +78,14 @@ class NoVacuousAssert:
 
 
     def plants(self, ws):
+        path = sample_path(self.paths, self.exclude_paths, suffix=".py")
         line = "assert True"
         yield Plant(
             label="assert-true",
-            planted_ws=FakeWorkspace(files={"tests/t.py": line + "\n"}),
-            expected=(self.id, "tests/t.py", line),
+            planted_ws=FakeWorkspace(files={path: line + "\n"}),
+            expected=(self.id, path, line),
         )
 
     def fixture(self, kit):
-        return FakeWorkspace(files={"tests/t.py": "assert value is True\n"})
+        path = sample_path(self.paths, self.exclude_paths, suffix=".py")
+        return FakeWorkspace(files={path: "assert value is True\n"})

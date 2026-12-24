@@ -249,3 +249,89 @@ def plugin_registry_should_fail_when_a_manifest_cannot_be_loaded():
     assert any(
         f.anchor == "manifest" for f in result.findings
     )
+
+
+def plugin_registry_should_pass_when_configured_mode_proves_a_shipped_instance():
+    manifest = (
+        "from ratch.checks.forbidden_literal import NoForbiddenLiteral\n"
+        "CHECKS = [NoForbiddenLiteral(patterns=('ban[n]ed',))]\n"
+    )
+    ws = FakeWorkspace(files={"ok.py": "x = 1\n", "ratch_checks.py": manifest})
+
+    result = PluginRegistry(configured=True).check(ws)
+
+    assert result.state is State.PASS
+    assert result.findings == []
+    assert result.examined_n == 1
+
+
+def plugin_registry_should_report_self_test_when_a_configured_class_is_sample_limited():
+    manifest = (
+        "from ratch.checks.value_parity import ValueParity\n"
+        "CHECKS = [ValueParity(source=('a.py', r'^v = \"([^\"]+)\"'), "
+        "targets=(('b.py', r'^v = \"([^\"]+)\"'),))]\n"
+    )
+    ws = FakeWorkspace(files={
+        "a.py": 'v = "1"\n',
+        "b.py": 'v = "1"\n',
+        "ratch_checks.py": manifest,
+    })
+
+    result = PluginRegistry(configured=True).check(ws)
+
+    assert result.state is State.FAIL
+    assert any(
+        f.identity == ("plugin-registry", "value-parity", "self_test")
+        for f in result.findings
+    )
+    assert any("sample" in f.message for f in result.findings)
+
+
+def plugin_registry_should_fail_when_a_configured_instance_cannot_prove_bites():
+    manifest = (
+        "from ratch.checks.forbidden_literal import NoForbiddenLiteral\n"
+        "CHECKS = [NoForbiddenLiteral(patterns=('ban[n]ed',), "
+        "exclude_paths=('**',))]\n"
+    )
+    ws = FakeWorkspace(files={"ok.py": "x = 1\n", "ratch_checks.py": manifest})
+
+    result = PluginRegistry(configured=True).check(ws)
+
+    assert result.state is State.FAIL
+    assert any(
+        f.identity == ("plugin-registry", "no-forbidden-literal",
+                       "assert_bites")
+        and "sample" in f.message
+        for f in result.findings
+    )
+
+
+def plugin_registry_should_skip_itself_when_configured_mode_loads_the_manifest():
+    manifest = (
+        "from ratch.checks.plugin_registry import PluginRegistry\n"
+        "CHECKS = [PluginRegistry(configured=True)]\n"
+    )
+    ws = FakeWorkspace(files={"ok.py": "x = 1\n", "ratch_checks.py": manifest})
+
+    result = PluginRegistry(configured=True).check(ws)
+
+    assert result.state is State.VACUOUS
+    assert result.findings == []
+    assert result.examined_n == 0
+
+
+def plugin_registry_should_ignore_shipped_manifest_instances_when_configured_is_false():
+    manifest = (
+        "from ratch.checks.forbidden_literal import NoForbiddenLiteral\n"
+        "CHECKS = [NoForbiddenLiteral(patterns=('ban[n]ed',), "
+        "exclude_paths=('**',))]\n"
+    )
+    ws = FakeWorkspace(
+        files={"ok.py": "x = 1\n", "ratch_checks.py": manifest},
+        plugin_classes={"clean-tooth": _CleanTooth},
+    )
+
+    result = PluginRegistry().check(ws)
+
+    assert result.state is State.PASS
+    assert result.findings == []

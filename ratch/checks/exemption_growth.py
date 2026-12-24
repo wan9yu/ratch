@@ -345,21 +345,24 @@ class ExemptionGrowth:
             unparseable_n=0, findings=findings,
         )
 
+    def _self_test_workspace(self, current_source, anchor_source):
+        if self.anchor is None:
+            raise ValueError("exemption-growth anchor=None cannot be self-tested")
+        manifest = self.manifest
+        return FakeWorkspace(
+            files={manifest: current_source},
+            history={self.anchor: {manifest: anchor_source}},
+        )
+
     def plants(self, ws):
         yield Plant(
             label="growth",
-            planted_ws=FakeWorkspace(
-                files={"ratch_checks.py": _WITH},
-                history={"HEAD": {"ratch_checks.py": _WITHOUT}},
-            ),
+            planted_ws=self._self_test_workspace(_WITH, _WITHOUT),
             expected=(
-                self.id, "ratch_checks.py",
+                self.id, self.manifest,
                 "hook-check:exclude_paths:docs/**",
             ),
         )
 
     def fixture(self, kit):
-        return FakeWorkspace(
-            files={"ratch_checks.py": _WITH},
-            history={"HEAD": {"ratch_checks.py": _WITH}},
-        )
+        return self._self_test_workspace(_WITH, _WITH)

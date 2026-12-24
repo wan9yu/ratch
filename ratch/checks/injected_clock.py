@@ -2,7 +2,7 @@
 import ast
 
 from ratch.check import Plant
-from ratch.checks import match_globs
+from ratch.checks import match_globs, sample_path
 from ratch.result import Finding, MeasuredValue, MState, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -402,39 +402,63 @@ class InjectedClock:
             for path, cap in sorted(self.budgets.items())
         ]
 
+    def _seam_path(self):
+        if self.clock_paths is not None:
+            if not self.clock_paths:
+                raise ValueError("clock_paths is empty; cannot self-test")
+            return self.clock_paths[0]
+        return self.clock_path
+
+    def _budget_files(self):
+        files = {}
+        for path, cap in self.budgets.items():
+            if self._clock_ok(path):
+                raise ValueError("clock seam path cannot carry a budget")
+            if not match_globs(path, self.paths):
+                raise ValueError("budget path is outside paths scope")
+            files[path] = "import time\n" + "now = time.time()\n" * cap
+        return files
+
+    def _base_files(self):
+        seam = self._seam_path()
+        files = {seam: "class Clock:\n    pass\n"}
+        files.update(self._budget_files())
+        return seam, files
+
     def plants(self, ws):
-        files = {
-            "clock.py": "class Clock:\n    pass\n",
-            "app.py": "import time\nnow = time.time()\n",
-        }
+        seam, files = self._base_files()
+        path = sample_path(self.paths, tuple(self.budgets), suffix=".py")
+        if self._clock_ok(path):
+            raise ValueError("no non-seam module available for self-test")
+        files[path] = "import time\nnow = time.time()\n"
         yield Plant(
             label="raw-time",
             planted_ws=FakeWorkspace(files=files),
-            expected=(self.id, "app.py", "time.time"),
+            expected=(self.id, path, "time.time"),
         )
+        captured = dict(files)
+        captured[path] = "import time\nread = time.time\n"
         yield Plant(
             label="captured-clock",
-            planted_ws=FakeWorkspace(files={
-                "clock.py": "class Clock:\n    pass\n",
-                "app.py": "import time\nread = time.time\n",
-            }),
-            expected=(self.id, "app.py", "time.time"),
+            planted_ws=FakeWorkspace(files=captured),
+            expected=(self.id, path, "time.time"),
+        )
+        async_files = dict(files)
+        async_files[path] = (
+            "import asyncio\n"
+            "async def wait():\n"
+            "    await asyncio.sleep(1)\n"
         )
         yield Plant(
             label="raw-async-sleep",
-            planted_ws=FakeWorkspace(files={
-                "clock.py": "class Clock:\n    pass\n",
-                "app.py": (
-                    "import asyncio\n"
-                    "async def wait():\n"
-                    "    await asyncio.sleep(1)\n"
-                ),
-            }),
-            expected=(self.id, "app.py", "asyncio.sleep"),
+            planted_ws=FakeWorkspace(files=async_files),
+            expected=(self.id, path, "asyncio.sleep"),
         )
 
     def fixture(self, kit):
-        return FakeWorkspace(files={
-            "clock.py": "class Clock:\n    pass\n",
-            "app.py": "x = 1\n",
-        })
+        _seam, files = self._base_files()
+        path = sample_path(self.paths, tuple(self.budgets), suffix=".py")
+        if self._clock_ok(path):
+            raise ValueError("no non-seam module available for self-test")
+        files[path] = "x = 1\n"
+        return FakeWorkspace(files=files)

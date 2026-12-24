@@ -2,7 +2,7 @@
 import ast
 
 from ratch.check import Plant
-from ratch.checks import in_test_scope
+from ratch.checks import in_test_scope, sample_path
 from ratch.result import Finding, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -152,14 +152,21 @@ class RepoRootSSot:
 
     def plants(self, ws):
         src = "root = pathlib.Path(__file__).resolve().parent.parent\n"
+        path = sample_path(self.paths, self.exclude_paths, suffix=".py")
+        if path == self.ssot:
+            raise ValueError("ssot path itself cannot be the plant target")
         yield Plant(
             label="walk",
-            planted_ws=FakeWorkspace(files={"tests/t.py": src}),
-            expected=(self.id, "tests/t.py", "parent.parent"),
+            planted_ws=FakeWorkspace(files={path: src}),
+            expected=(self.id, path, "parent.parent"),
         )
 
     def fixture(self, kit):
+        path = sample_path(self.paths, self.exclude_paths, suffix=".py")
+        if path == self.ssot:
+            path = "tests/t.py" if self.ssot != "tests/t.py" else "tests/other.py"
+        module = self.ssot[:-3].replace("/", ".") if self.ssot.endswith(".py") else self.ssot
         return FakeWorkspace(files={
-            "tests/repo_root.py": "ROOT = 1\n",
-            "tests/t.py": "from tests.repo_root import ROOT\n",
+            self.ssot: "ROOT = 1\n",
+            path: f"from {module} import ROOT\n",
         })

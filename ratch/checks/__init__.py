@@ -110,12 +110,18 @@ def fence_spans(lines):
 
 
 def sample_path(paths, excludes=(), suffix=None):
-    """Return a plausible in-scope path for plants, following config."""
+    """Return an in-scope sample path for plants, following config.
+
+    Raises ValueError when paths is empty or no candidate stays in scope;
+    silent fallback to an out-of-scope path would mask unprovable configs.
+    """
     if paths is None:
         patterns = (None,)
     else:
         patterns = tuple(paths)
-    for pattern in patterns or (None,):
+        if not patterns:
+            raise ValueError("sample_path: paths is empty; no in-scope sample")
+    for pattern in patterns:
         if pattern is None:
             candidates = ["tests/t.py", "sample.py", "app.py"]
         else:
@@ -137,7 +143,10 @@ def sample_path(paths, excludes=(), suffix=None):
             if match_globs(candidate, excludes):
                 continue
             return candidate
-    return "tests/t.py"
+    raise ValueError(
+        f"sample_path: no in-scope sample for paths={paths!r} "
+        f"excludes={tuple(excludes)!r}"
+    )
 
 
 def match_globs(path, globs):

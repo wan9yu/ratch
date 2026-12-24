@@ -83,7 +83,7 @@ CHECKS = [
     NoFirstPerson(),
     NoAiSignatures(),
     NoCircularImport(package="ratch"),
-    PluginRegistry(),
+    PluginRegistry(configured=True),
     ManifestPurity(),
     ExemptionLiveness(),
     ExemptionGrowth(anchor="v0.2.1"),
