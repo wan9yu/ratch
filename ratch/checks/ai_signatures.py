@@ -344,12 +344,25 @@ class NoAiSignatures:
         body_lines = list(allowed)
         files = {}
         if use_log:
-            _sha, log_text = self._log_text(body_lines, identity=icon)
+            if identities:
+                sha = "0f1e2d3c4b5a6978"
+                commits = []
+                for ident in identities:
+                    body = "feat: thing\n\n" + "\n".join(body_lines) + "\n"
+                    commits.append((
+                        sha, "Dev", ident, "Dev", ident, body,
+                    ))
+                log_text = _log_text(commits)
+            else:
+                _sha, log_text = self._log_text(body_lines, identity=icon)
         else:
             log_text = ""
         if use_files:
             path = self.files[0]
-            files[path] = "clean = 1\n"
+            if allowed:
+                files[path] = "\n".join(allowed) + "\n"
+            else:
+                files[path] = "clean = 1\n"
         files.setdefault("clean.py", "x = 1\n")
         ws = FakeWorkspace(files=files, git_log_text=log_text)
         # verify synthesized allowed lines/identity are actually suppressed

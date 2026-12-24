@@ -168,7 +168,7 @@ def _waivers(ws, anchor, prefix, reanchor_prefix="Ratch-Reanchor:"):
             old, new = parts[0].strip(), parts[1].strip()
             if (
                 not old or not new
-                or any(part.isspace() for part in (old, new))
+                or any(len(part.split()) != 1 for part in (old, new))
             ):
                 raise ValueError(f"malformed reanchor trailer: {line}")
             reanchors.append((old, new))
