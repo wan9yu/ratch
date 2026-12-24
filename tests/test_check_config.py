@@ -16,15 +16,19 @@ from ratch.testing import assert_bites
 
 
 def sample_path_should_raise_when_paths_is_empty():
+    paths = ()
+
     with pytest.raises(ValueError) as raised:
-        sample_path(())
+        sample_path(paths)
 
     assert "paths is empty" in str(raised.value)
 
 
 def sample_path_should_raise_when_every_candidate_is_excluded():
+    paths = ("docs/**",)
+
     with pytest.raises(ValueError) as raised:
-        sample_path(("docs/**",), excludes=("docs/**",))
+        sample_path(paths, excludes=paths)
 
     assert "no in-scope sample" in str(raised.value)
 
@@ -44,6 +48,7 @@ def config_aware_path_checks_should_bite_when_scope_is_non_default(tmp_path):
         ),
         DocCliExamplesValid(paths=("docs/**",)),
     ]
+
     results = []
     for check in checks:
         try:
@@ -96,6 +101,16 @@ def config_aware_no_forbidden_literal_should_bite_when_excludes_are_configured(t
 def config_aware_no_first_person_should_bite_when_docstrings_and_excludes_are_configured(tmp_path):
     check = NoFirstPerson(
         docstrings=True, exclude_paths=("docs/skip/**",),
+    )
+
+    assert_bites(check, tmp_path)
+
+    assert check.id
+
+
+def config_aware_no_first_person_should_bite_when_first_glob_is_excluded(tmp_path):
+    check = NoFirstPerson(
+        docstrings=True, exclude_paths=("*.md",),
     )
 
     assert_bites(check, tmp_path)

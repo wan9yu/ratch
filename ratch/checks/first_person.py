@@ -180,10 +180,31 @@ class NoFirstPerson:
         ]
 
 
-    def plants(self, ws):
+    def _in_scope_samples(self):
+        found = False
         for glob in self.paths:
-            if self.docstrings and glob.endswith(".py"):
-                path = sample_path((glob,), self.exclude_paths, suffix=".py")
+            try:
+                if self.docstrings and glob.endswith(".py"):
+                    path = sample_path(
+                        (glob,), self.exclude_paths, suffix=".py",
+                    )
+                    kind = "docstring"
+                else:
+                    path = sample_path((glob,), self.exclude_paths)
+                    kind = "plain"
+            except ValueError:
+                continue
+            found = True
+            yield kind, glob, path
+        if not found:
+            raise ValueError(
+                f"no in-scope sample for paths={self.paths!r} "
+                f"excludes={self.exclude_paths!r}"
+            )
+
+    def plants(self, ws):
+        for kind, glob, path in self._in_scope_samples():
+            if kind == "docstring":
                 for token in self.tokens_en:
                     text = f"Line with {token} here."
                     source = f'def helper():\n    """{text}"""\n'
@@ -201,33 +222,28 @@ class NoFirstPerson:
                         expected=(self.id, path, f'"""{text}"""'),
                     )
                 continue
-            fname = sample_path(
-                (glob,), self.exclude_paths,
-            )
             for token in self.tokens_en:
                 line = f"Line with {token} here."
                 yield Plant(
                     label=f"en:{token}:{glob}",
-                    planted_ws=FakeWorkspace(files={fname: line + "\n"}),
-                    expected=(self.id, fname, line),
+                    planted_ws=FakeWorkspace(files={path: line + "\n"}),
+                    expected=(self.id, path, line),
                 )
             for token in self.tokens_cjk:
                 line = f"这一行有{token}字。"
                 yield Plant(
                     label=f"cjk:{token}:{glob}",
-                    planted_ws=FakeWorkspace(files={fname: line + "\n"}),
-                    expected=(self.id, fname, line),
+                    planted_ws=FakeWorkspace(files={path: line + "\n"}),
+                    expected=(self.id, path, line),
                 )
 
     def fixture(self, kit):
-        for glob in self.paths:
-            if self.docstrings and glob.endswith(".py"):
-                path = sample_path((glob,), self.exclude_paths, suffix=".py")
+        for kind, _glob, path in self._in_scope_samples():
+            if kind == "docstring":
                 return FakeWorkspace(files={
                     path: '"""The ratchet turns one way."""\n',
                 })
-            fname = sample_path((glob,), self.exclude_paths)
             return FakeWorkspace(files={
-                fname: "The ratchet turns one way.\n",
+                path: "The ratchet turns one way.\n",
             })
-        return FakeWorkspace(files={"README.md": "The ratchet turns one way.\n"})
+        raise AssertionError("unreachable")
