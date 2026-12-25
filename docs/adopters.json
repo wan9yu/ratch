@@ -22,6 +22,14 @@
       "pin_source": ".github/workflows/ci.yml",
       "ratch_pin": "ratch==0.2.6",
       "verified": "2026-12-23"
+    },
+    {
+      "name": "ratch-sarif",
+      "repo": "wan9yu/ratch-sarif",
+      "kind": "maintainer",
+      "usage": "tool",
+      "link": "ratch_sarif/convert.py",
+      "verified": "2026-12-25"
     }
   ]
 }

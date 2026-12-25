@@ -102,10 +102,10 @@ def adopters_tool_should_render_badges_and_table_when_registry_is_loaded():
         "schemaVersion": 1, "label": "ratch",
         "message": "gated", "color": "2f6f4e",
     }
-    assert adopters["message"] == "2 maintainer · 0 external"
+    assert adopters["message"] == "3 maintainer · 0 external"
     assert "argus-redact" in table
     assert "tremor" in table
-    assert "Listed: 2 · maintainer 2 · external 0 · gate 2 · tool 0" in table
+    assert "Listed: 3 · maintainer 3 · external 0 · gate 2 · tool 1" in table
 
 
 def adopters_tool_should_allow_tool_entries_when_pins_are_omitted():
@@ -209,7 +209,7 @@ def adopters_tool_should_report_live_failures_when_repositories_are_private():
 
     failures = _TOOL.verify_live(data, fetch=_private_fetch)
 
-    assert len(failures) == 2
+    assert len(failures) == 3
     assert all("not public" in failure for failure in failures)
 
 
@@ -218,7 +218,7 @@ def adopters_tool_should_report_live_failures_when_repositories_are_archived():
 
     failures = _TOOL.verify_live(data, fetch=_archived_fetch)
 
-    assert len(failures) == 2
+    assert len(failures) == 3
     assert all("archived" in failure for failure in failures)
 
 
@@ -227,7 +227,7 @@ def adopters_tool_should_report_live_failures_when_content_is_unavailable():
 
     failures = _TOOL.verify_live(data, fetch=_missing_content_fetch)
 
-    assert len(failures) == 2
+    assert len(failures) == 3
     assert all("content unavailable" in failure for failure in failures)
 
 
