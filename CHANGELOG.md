@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Docs
+
+- Published external consumer `ratch-sarif` v0.1.0 (separate repo/PyPI:
+  SARIF 2.1.0 + GitHub workflow-command annotations); updated CONTRACT.md,
+  README EN/ZH Adopters sections, roadmap 0.2.10/1.0, and registered the
+  maintainer report tool in docs/adopters.json (3 maintainer · 0 external;
+  gate 2 · tool 1).
+
 ## 0.2.10
 
 ### Added

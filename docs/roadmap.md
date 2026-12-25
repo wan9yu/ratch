@@ -132,8 +132,9 @@ schema_version policy, external-consumer guidance); stdlib schema
 conformance/negative tests; 0.2.9 audit P2 cleanup (re-anchor chain/prefix
 tests, doc_counts/bdd/ai missing tests, dead identity_allow check and
 tautological fixture block removed, reporter WARN docstring, roadmap drift,
-.python-version/uv.lock ignored). Track 1 external consumer is a separate
-dual-format (SARIF 2.1.0 + GitHub workflow-command annotations) repo.
+.python-version/uv.lock ignored). External consumer `ratch-sarif` v0.1.0 shipped as a separate
+dual-format (SARIF 2.1.0 + GitHub workflow-command annotations) repo on
+PyPI (maintainer report-reading tool).
 
 ### 0.3.0 — deliberate redesign (reserved)
 
@@ -145,8 +146,10 @@ dual-format (SARIF 2.1.0 + GitHub workflow-command annotations) repo.
 
 - Stable contract docstring/example, JSON schema v1 and Workspace/check
   APIs with no pending deprecations.
-- At least one external consumer in the wild (for example a PR annotator,
-  a new-code diff tool, or the collected-vs-executed tool).
+- At least one external consumer in the wild (a public gate-running repo or a
+  report-consuming tool). The maintainer report tool `ratch-sarif` v0.1.0 is
+  the first report-consuming tool; external third-party adoption still
+  strengthens the 1.0 claim (registry separates maintainer vs external).
 - No new checks or parameters required for the release; 1.0 is a promise
   about compatibility, not a feature milestone.
 

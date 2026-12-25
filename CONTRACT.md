@@ -53,10 +53,11 @@ with a stderr line and exit 3 (diff usage errors print stderr and exit 3).
 
 Consumers should parse the JSON report from a file or stdin, avoid importing
 ratch internals as a stable API, pin a schema_version, and keep converters
-out of core. Planned external direction: a dual-format converter (SARIF
-2.1.0 for code scanning plus GitHub workflow-command annotations for
-permission/private/fork-PR-friendly output) that reads report JSON only;
-Track 1 lives in a separate repository.
+out of core. Published external consumer: `ratch-sarif` 0.1.0
+(https://github.com/wan9yu/ratch-sarif) converts schema v1 reports to SARIF
+2.1.0 for code scanning and to GitHub workflow-command annotations for
+permission/private/fork-PR-friendly output; it is a separate zero-runtime-
+dependency repository/package and reads report JSON only.
 
 ## Versioning
 

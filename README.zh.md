@@ -52,8 +52,9 @@ VACUOUS（退出 2）；NOT_APPLICABLE（退出 0）表示该检查在本仓库�
 ## 插件
 
 **采用方** — 公开使用 ratch gates 或 JSON 报告的项目列在
-[docs/adopters.md](docs/adopters.md)，含规则与 badge/CI 片段。维护者项目：
-argus-redact、tremor；外部采用方：暂无。运行 gate 的项目可使用链接到规则文件的
+[docs/adopters.md](docs/adopters.md)，含规则与 badge/CI 片段。维护者项目与工具：
+argus-redact、tremor，以及独立报告转换器
+[ratch-sarif](https://github.com/wan9yu/ratch-sarif)（PyPI v0.1.0：SARIF 2.1.0 + GitHub 注解）；外部采用方：暂无。运行 gate 的项目可使用链接到规则文件的
 [gated by ratch badge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/wan9yu/ratch/main/docs/badge/gated.json)；
 注册表计数驱动 [adopters badge](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/wan9yu/ratch/main/docs/badge/adopters.json)。
 徽章属于使用方自行声明，不代表背书或认证，也不声称 “gates proven”。
