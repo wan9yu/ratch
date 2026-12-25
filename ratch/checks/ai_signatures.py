@@ -287,10 +287,6 @@ class NoAiSignatures:
                     for a in self.allow
                 ):
                     continue
-                if line in {
-                    x for x in self.identity_allow
-                }:
-                    continue
                 return line, pattern
         raise ValueError("no un-suppressed hit sample can be synthesized")
 
@@ -365,11 +361,6 @@ class NoAiSignatures:
                 files[path] = "clean = 1\n"
         files.setdefault("clean.py", "x = 1\n")
         ws = FakeWorkspace(files=files, git_log_text=log_text)
-        # verify synthesized allowed lines/identity are actually suppressed
-        if self.fail_stale and self.allow and use_log:
-            hits = sum(1 for _ in body_lines)
-            if hits != len(self.allow):
-                raise ValueError("allow fixtures not synthesized")
         if self.fail_stale and self.identity_allow and icon is None:
             raise ValueError("identity_allow fixtures not synthesized")
         return ws

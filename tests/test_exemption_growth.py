@@ -640,3 +640,40 @@ def exemption_growth_should_not_require_a_trailer_when_anchor_none_was_recorded(
     result = ExemptionGrowth(anchor="v-new").check(ws)
 
     assert result.state is State.PASS
+
+
+def exemption_growth_should_pass_when_a_reanchor_chain_includes_an_extra_valid_pair():
+    anchor_manifest = (
+        "from ratch.checks.exemption_growth import ExemptionGrowth\n"
+        "CHECKS = [ExemptionGrowth(anchor='v-old')]\n"
+    )
+    current_manifest = (
+        "from ratch.checks.exemption_growth import ExemptionGrowth\n"
+        "CHECKS = [ExemptionGrowth(anchor='v-new')]\n"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": current_manifest},
+        history={"v-new": {"ratch_checks.py": anchor_manifest}},
+        git_log_text=(
+            "Ratch-Reanchor: v-old -> v-mid\n"
+            "Ratch-Reanchor: v-old -> v-new\n"
+        ),
+    )
+
+    result = ExemptionGrowth(anchor="v-new").check(ws)
+
+    assert result.state is State.PASS
+
+
+def exemption_growth_should_raise_when_reanchor_prefix_is_invalid():
+    from typing import Any
+
+    prefixes: list[Any] = ["", "   ", None, 3]
+    errors = []
+    for prefix in prefixes:
+        try:
+            ExemptionGrowth(reanchor_prefix=prefix)
+        except ValueError as exc:
+            errors.append(str(exc))
+
+    assert len(errors) == 4

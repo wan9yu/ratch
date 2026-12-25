@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.2.9)
-Baseline: ratch 0.2.9, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.2.10)
+Baseline: ratch 0.2.10, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
 
 0.2.x is the forward development line: additive features, soundness
 fixes, labelled breaking cleanups and continuous refactoring are allowed
@@ -103,7 +103,7 @@ the `diff` subcommand resolves shrinking violations and flags growing counts (on
 identity break vs <=0.2.7 stored reports). Refactors: `_state` folded to
 `verdict()`, shared budget finding helpers, MANIFEST_NAME/DATE_RX homes,
 deprecated `examples/new_code_diff.py` pointer, roadmap drift fixes.
-0.2.9 carries re-anchor mechanism, config-aware plant inventory tail, and
+0.2.9 carried re-anchor audit, config-aware plant inventory tail, and
 PluginRegistry `_inspect`/`_inspect_local` unification; external consumer
 tool stays a parallel separate-repo track.
 
@@ -122,6 +122,18 @@ PluginRegistry `_inspect`/`_inspect_local` share `_inspect_contract`
 (catalog idle-constructor escape + construct finding preserved; local
 self_test/eyes/config rules preserved). 0.3.0 remains the redesign line
 (alias removal, configured default flip, schema v2/CONTRACT).
+
+### 0.2.10 — Consumer Contract & Audit Cleanup (shipped)
+
+Published `schema/report-v1.json` + `schema/diff-v1.json` + `CONTRACT.md`
+(report fields, states/exit codes, identity/count aggregation, pseudo-path
+locators, WARN reserved/coerced, diff/discovery semantics, additive
+schema_version policy, external-consumer guidance); stdlib schema
+conformance/negative tests; 0.2.9 audit P2 cleanup (re-anchor chain/prefix
+tests, doc_counts/bdd/ai missing tests, dead identity_allow check and
+tautological fixture block removed, reporter WARN docstring, roadmap drift,
+.python-version/uv.lock ignored). Track 1 external consumer is a separate
+dual-format (SARIF 2.1.0 + GitHub workflow-command annotations) repo.
 
 ### 0.3.0 — deliberate redesign (reserved)
 
@@ -153,9 +165,9 @@ self_test/eyes/config rules preserved). 0.3.0 remains the redesign line
 
 ## Deferred (not refused)
 
-- PathScope class, `CONTRACT.md`, and a schema file.
+- PathScope, schema v2, and legacy/alias removals stay 0.3.0 (CONTRACT.md
+  and schema v1 files shipped in 0.2.10).
 - External report-consumer tool remains a separate-repo parallel track.
-- PathScope/CONTRACT.md/schema v2 and legacy/alias removals stay 0.3.0.
 
 ## Discipline (躾)
 

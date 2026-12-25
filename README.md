@@ -48,7 +48,10 @@ defaults; `verdict()` builds states; `exemptions()` returns
 `(kind, value, *extra)` entries; `assert_bites()` re-proves plants and
 fixture; register instances in CHECKS. The contract, Workspace surface,
 versioning policy, trust boundary and empty-run behavior are documented in
-`ratch/check.py`; direction is in `docs/roadmap.md`.
+`ratch/check.py`; direction is in `docs/roadmap.md`. The published consumer
+contract is `CONTRACT.md` with JSON Schema files `schema/report-v1.json` and
+`schema/diff-v1.json`; external tools parse JSON only and converters stay
+external.
 
 To run the same manifest from pytest, add `--ratch` to `addopts`; the plugin
 resolves `ratch_checks.py` from the pytest rootdir and walks up to the

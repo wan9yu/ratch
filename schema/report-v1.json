@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/wan9yu/ratch/main/schema/report-v1.json",
+  "title": "ratch check JSON report schema v1",
+  "type": "object",
+  "required": [
+    "schema_version", "ratch_version", "view", "exit_code", "entries"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "ratch_version": {"type": "string"},
+    "view": {"enum": ["worktree", "index"]},
+    "exit_code": {"type": "integer", "minimum": 0, "maximum": 3},
+    "entries": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/entry"}
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": [
+        "check_id", "label", "kind", "state", "examined_n", "skipped_n",
+        "unparseable_n", "findings", "measured", "diagnostic"
+      ],
+      "properties": {
+        "check_id": {"type": "string"},
+        "label": {"type": "string"},
+        "kind": {"enum": ["gate", "eye", "meta"]},
+        "state": {
+          "enum": [
+            "PASS", "FAIL", "VACUOUS", "NOT_APPLICABLE", "ERROR"
+          ]
+        },
+        "examined_n": {"type": "integer", "minimum": 0},
+        "skipped_n": {"type": "integer", "minimum": 0},
+        "unparseable_n": {"type": "integer", "minimum": 0},
+        "findings": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/finding"}
+        },
+        "measured": {
+          "type": ["object", "null"],
+          "required": ["value", "state", "source", "measured_at", "threshold"],
+          "properties": {
+            "value": {},
+            "state": {
+              "enum": ["MEASURED", "ABSENT", "PARTIAL", "VACUOUS"]
+            },
+            "source": {"type": "string"},
+            "measured_at": {"type": ["string", "null"]},
+            "threshold": {}
+          },
+          "additionalProperties": true
+        },
+        "diagnostic": {"type": "string"}
+      },
+      "additionalProperties": true
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "rule_id", "path", "anchor", "line", "count", "message"
+      ],
+      "properties": {
+        "rule_id": {"type": "string"},
+        "path": {"type": "string"},
+        "anchor": {"type": "string"},
+        "line": {"type": ["integer", "null"], "minimum": 1},
+        "count": {"type": "integer", "minimum": 1},
+        "message": {"type": "string"}
+      },
+      "additionalProperties": true
+    }
+  }
+}

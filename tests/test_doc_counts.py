@@ -81,3 +81,25 @@ def doc_counts_match_ssot_should_bite_custom_pins_when_pattern_matches_discover_
     assert_bites(check, tmp_path)
 
     assert check.id
+
+
+def doc_counts_match_ssot_should_raise_when_custom_pins_are_unsupported():
+    from ratch.checks.doc_counts import Pin
+
+    checks = [
+        DocCountsMatchSSot(pins=()),
+        DocCountsMatchSSot(
+            pins=(Pin("docs/counts.md", r"^n=(\d+)$", "other_key"),),
+        ),
+        DocCountsMatchSSot(
+            pins=(Pin("docs/counts.md", r"^\d+=(\d+)$", "discover_n"),),
+        ),
+    ]
+    errors = []
+    for check in checks:
+        try:
+            check.fixture(None)
+        except ValueError as exc:
+            errors.append(str(exc))
+
+    assert len(errors) == len(checks)

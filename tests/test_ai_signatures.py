@@ -463,3 +463,16 @@ def no_ai_signatures_should_bite_allow_fail_stale_when_log_source_is_configured(
     assert_bites(check, tmp_path)
 
     assert check.id
+
+
+def no_ai_signatures_should_raise_when_files_source_has_no_files():
+    check = NoAiSignatures(sources=("files",), files=())
+
+    try:
+        check.fixture(None)
+    except ValueError as exc:
+        message = str(exc)
+    else:
+        message = ""
+
+    assert "no synthesizable" in message

@@ -747,3 +747,16 @@ def bdd_test_conventions_should_bite_configurations_when_prefix_paths_and_labels
     assert_bites(check, tmp_path)
 
     assert check.id
+
+
+def bdd_test_conventions_should_bite_configurations_when_grouped_over_and_single_block(tmp_path):
+    from ratch.testing import assert_bites
+    grouped = BddTestConventions(blank_blocks=0, grouped_over=(3, 2))
+    single = BddTestConventions(blank_blocks=1)
+
+    results = []
+    for check in (grouped, single):
+        assert_bites(check, tmp_path)
+        results.append(check.id)
+
+    assert results == ["bdd-test-conventions", "bdd-test-conventions"]

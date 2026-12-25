@@ -42,7 +42,7 @@ plants(ws)、fixture(kit)；可选成员用严格 getattr 默认值；`verdict()
 状态；`exemptions()` 返回 `(kind, value, *extra)` 条目；`ratch.testing` 的
 `assert_bites()` 重验 plants 与干净 fixture；实例放进 manifest 的 CHECKS。
 Check 契约、Workspace 接口、版本策略、信任边界与空 run 行为写在
-`ratch/check.py`；方向见 `docs/roadmap.md`。
+`ratch/check.py`；方向见 `docs/roadmap.md`。公开的消费者契约见 `CONTRACT.md`，JSON Schema 文件为 `schema/report-v1.json` 与 `schema/diff-v1.json`；外部工具只解析 JSON，converter 留在核心之外。
 
 pytest 里跑同一份 manifest：把 `--ratch` 加进 `addopts`；插件从 pytest
 rootdir 向上找到仓库根再解析 `ratch_checks.py`。`--ratch` 没有 manifest

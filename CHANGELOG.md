@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.2.10
+
+### Added
+
+- `schema/report-v1.json` (JSON Schema 2020-12; required entry fields
+  including examined_n/skipped_n/unparseable_n, nullable type arrays,
+  integer bounds, states excluding internal WARN) and `schema/diff-v1.json`
+  (new/resolved count_delta bounds, nullable state_changes/eyes, vanished).
+- `CONTRACT.md`: canonical report/diff/discovery contract, state/exit
+  semantics, finding identity and count aggregation, pseudo-path locators,
+  WARN reserved/coerced note, additive schema_version policy, versioning,
+  external-consumer guidance (dual SARIF + GitHub annotations direction,
+  converters external).
+- Stdlib schema conformance tests (sample report all kinds/states/measured,
+  real Runner report_to_dict output, sample diff, negative bool/missing/
+  state/bounds checks) and docs-link tests.
+
+### Fixed
+
+- 0.2.9 audit P2 cleanup: added re-anchor chain/prefix tests, doc_counts
+  unsupported-pin tests, bdd grouped_over/blank_blocks=1 tests, ai
+  files-only-empty test; removed dead identity_allow membership check and
+  tautological fixture verification in ai_signatures; reporter.py docstring
+  notes WARN is coerced and never emitted; roadmap drift fixed; .gitignore
+  now lists .python-version and uv.lock.
+
+### Notes
+
+- Additive only: report/diff/discovery schema_version stays 1; catalog 28 /
+  enabled 25 unchanged. Track 1 `ratch-sarif` (SARIF 2.1.0 + GitHub
+  workflow-command annotations) and 0.3.0 removals/default flips remain out
+  of scope.
+
 ## 0.2.9
 
 ### Added

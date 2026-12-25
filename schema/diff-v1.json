@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/wan9yu/ratch/main/schema/diff-v1.json",
+  "title": "ratch diff JSON schema v1",
+  "type": "object",
+  "required": [
+    "schema_version", "ratch_version", "regressions", "new", "resolved",
+    "state_changes", "vanished", "eyes"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "ratch_version": {"type": "string"},
+    "regressions": {"type": "boolean"},
+    "new": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/new_item"}
+    },
+    "resolved": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/resolved_item"}
+    },
+    "state_changes": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/state_change"}
+    },
+    "vanished": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "eyes": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/eye_item"}
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "new_item": {
+      "type": "object",
+      "required": ["label", "rule_id", "path", "anchor", "count_delta"],
+      "properties": {
+        "label": {"type": "string"},
+        "rule_id": {"type": "string"},
+        "path": {"type": "string"},
+        "anchor": {"type": "string"},
+        "count_delta": {"type": "integer", "minimum": 1}
+      },
+      "additionalProperties": true
+    },
+    "resolved_item": {
+      "type": "object",
+      "required": ["label", "rule_id", "path", "anchor", "count_delta"],
+      "properties": {
+        "label": {"type": "string"},
+        "rule_id": {"type": "string"},
+        "path": {"type": "string"},
+        "anchor": {"type": "string"},
+        "count_delta": {"type": "integer", "maximum": -1}
+      },
+      "additionalProperties": true
+    },
+    "state_change": {
+      "type": "object",
+      "required": [
+        "label", "from_state", "to_state", "from_kind", "to_kind"
+      ],
+      "properties": {
+        "label": {"type": "string"},
+        "from_state": {"type": ["string", "null"]},
+        "to_state": {"type": ["string", "null"]},
+        "from_kind": {"type": ["string", "null"]},
+        "to_kind": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    },
+    "eye_item": {
+      "type": "object",
+      "required": ["label", "from_state", "to_state"],
+      "properties": {
+        "label": {"type": "string"},
+        "from_state": {"type": ["string", "null"]},
+        "to_state": {"type": ["string", "null"]}
+      },
+      "additionalProperties": true
+    }
+  }
+}

@@ -15,7 +15,7 @@ JSON schema v1 (report_to_dict / render_json):
       "check_id": "<check id>",
       "label": "<id or id#n>",
       "kind": "gate" | "eye" | "meta",
-      "state": "PASS" | "FAIL" | "VACUOUS" | "NOT_APPLICABLE" | "WARN" | "ERROR",
+      "state": "PASS" | "FAIL" | "VACUOUS" | "NOT_APPLICABLE" | "ERROR",
       "examined_n": <int>,
       "skipped_n": <int>,
       "unparseable_n": <int>,
@@ -32,7 +32,8 @@ JSON schema v1 (report_to_dict / render_json):
     }
   ]
 }
-`path` is a locator, not always a file path (for example <commit>,
+WARN is a reserved internal State coerced to ERROR by the runner and is
+never emitted in reports. `path` is a locator, not always a file path (for example <commit>,
 <allow>, or an owner id). An empty run (no manifest or no enabled checks)
 has entries [] and exit_code 0. Additive fields are allowed; breaking
 changes bump schema_version. JSON mode captures stdout in the main thread

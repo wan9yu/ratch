@@ -24,3 +24,7 @@ htmlcov/
 *.swp
 .idea/
 .vscode/
+
+# Local dev artifacts
+.python-version
+uv.lock
