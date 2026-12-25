@@ -141,18 +141,19 @@ def contract_schema_should_validate_sample_reports_when_loaded():
     assert diff_errors == []
 
 
+class SampleCheck:
+    id = "sample"
+    kind = "gate"
+    min_surface = 1
+
+    def check(self, ws):
+        return Result(
+            "sample", State.FAIL, examined_n=1,
+            findings=[Finding("sample", "a.py", "anchor", line=3, count=2, message="m")],
+        )
+
+
 def contract_schema_should_validate_real_reporter_output_when_check_runs():
-    class SampleCheck:
-        id = "sample"
-        kind = "gate"
-        min_surface = 1
-
-        def check(self, ws):
-            return Result(
-                "sample", State.FAIL, examined_n=1,
-                findings=[Finding("sample", "a.py", "anchor", line=3, count=2, message="m")],
-            )
-
     report = Runner(use_nice=False).run(
         [SampleCheck()], FakeWorkspace(files={"a.py": "x = 1\n"}),
     )
@@ -184,6 +185,7 @@ def contract_schema_should_reject_invalid_values_when_checked():
 def contract_schema_should_link_docs_when_read():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     readme_zh = (ROOT / "README.zh.md").read_text(encoding="utf-8")
+
     contract = (ROOT / "CONTRACT.md").read_text(encoding="utf-8")
 
     assert "CONTRACT.md" in readme
