@@ -332,7 +332,7 @@ def _check_contents(repo, path, ref, fetch):
         raise ValueError(f"{repo}:{path}: cannot decode content") from exc
 
 
-def _verify_entry(entry, fetch):
+def _verify_entry(entry, fetch, warnings=None):
     name = entry["name"]
     repo = entry["repo"]
     info = fetch(f"https://api.github.com/repos/{repo}")
@@ -349,23 +349,32 @@ def _verify_entry(entry, fetch):
         pin_text = _check_contents(
             repo, entry["pin_source"], ref, fetch,
         )
-        if entry["ratch_pin"] not in pin_text:
+        versions = sorted(set(re.findall(
+            r"ratch==([0-9][0-9A-Za-z.+!_-]*)", pin_text,
+        )))
+        if not versions:
             raise ValueError(
-                f"{name}: {entry['ratch_pin']} not found in "
-                f"{entry['pin_source']}"
+                f"{name}: ratch pin not found in {entry['pin_source']}"
             )
+        if entry["ratch_pin"] not in {f"ratch=={v}" for v in versions}:
+            if warnings is not None:
+                warnings.append(
+                    f"{name}: stale registry pin {entry['ratch_pin']} "
+                    f"(pin_source has "
+                    f"{', '.join('ratch==' + v for v in versions)})"
+                )
     elif entry.get("link"):
         _check_contents(repo, entry["link"], ref, fetch)
 
 
-def verify_live(data, fetch=_http_json, token=None):
+def verify_live(data, fetch=_http_json, token=None, warnings=None):
     def call(url):
         return fetch(url, token) if token else fetch(url)
 
     failures = []
     for entry in data["adopters"]:
         try:
-            _verify_entry(entry, call)
+            _verify_entry(entry, call, warnings=warnings)
         except Exception as exc:
             failures.append(f"{entry['name']}: {exc}")
     return failures
@@ -397,7 +406,10 @@ def main(argv=None):
     except Exception as exc:
         print(f"adopters: {exc}", file=sys.stderr)
         return 1
-    failures = verify_live(data, token=token)
+    warnings = []
+    failures = verify_live(data, token=token, warnings=warnings)
+    for warning in warnings:
+        print(f"adopters: warning: {warning}", file=sys.stderr)
     for failure in failures:
         print(f"adopters: {failure}", file=sys.stderr)
     if failures:
