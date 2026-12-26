@@ -9,18 +9,177 @@ from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 
-def _sample_for(pattern):
+def _split_alternatives(pattern):
     parts = []
+    start = 0
     i = 0
+    depth = 0
+    in_class = False
     while i < len(pattern):
-        if pattern[i] == "[" and i + 2 < len(pattern) and pattern[i + 2] == "]":
-            parts.append(pattern[i + 1])
-            i += 3
-        else:
-            parts.append(pattern[i])
-            i += 1
-    return "".join(parts)
+        c = pattern[i]
+        if c == "\\":
+            i += 2
+            continue
+        if in_class:
+            if c == "]":
+                in_class = False
+        elif c == "[":
+            in_class = True
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth = max(0, depth - 1)
+        elif c == "|" and depth == 0:
+            parts.append(pattern[start:i])
+            start = i + 1
+        i += 1
+    parts.append(pattern[start:])
+    return parts
 
+
+def _class_char(body):
+    negated = body.startswith("^")
+    raw = body[1:] if negated else body
+    allowed = set()
+    i = 0
+    while i < len(raw):
+        c = raw[i]
+        if c == "\\":
+            if i + 1 >= len(raw):
+                return None
+            e = raw[i + 1]
+            if e in "nrtbfvsSWD":
+                return None
+            ch = {"d": "0", "w": "a"}.get(e, e)
+            if not isinstance(ch, str):
+                return None
+            i += 2
+        else:
+            ch = c
+            i += 1
+        if i < len(raw) - 1 and raw[i] == "-":
+            end = raw[i + 1]
+            if end == "\\":
+                return None
+            i += 2
+            if not isinstance(ch, str) or not isinstance(end, str):
+                return None
+            if ord(ch) > ord(end):
+                return None
+            for code in range(ord(ch), ord(end) + 1):
+                allowed.add(chr(code))
+        else:
+            allowed.add(ch)
+    if negated:
+        for ch in "a0_-.":
+            if ch not in allowed and not ch.isspace():
+                return ch
+        return None
+    for preferred in "a0_-.":
+        if preferred in allowed:
+            return preferred
+    for ch in sorted(allowed):
+        if not ch.isspace() and ord(ch) >= 32:
+            return ch
+    return None
+
+
+def _sample_regex(pattern):
+    out = []
+    i = 0
+    n = len(pattern)
+
+    def consume_quant(index):
+        if index < n and pattern[index] in "*+?":
+            return index + 1
+        if index < n and pattern[index] == "{":
+            close = pattern.find("}", index + 1)
+            if close != -1:
+                body = pattern[index + 1:close]
+                first = body.split(",", 1)[0]
+                if first.isdigit() and out:
+                    count = int(first)
+                    if count > 1:
+                        out.extend([out[-1]] * (count - 1))
+                return close + 1
+        return index
+
+    while i < n:
+        if pattern.startswith("(?:", i):
+            i += 3
+            continue
+        c = pattern[i]
+        if c in "^$()":
+            i += 1
+            continue
+        if c == "|":
+            return None
+        if c == "\\":
+            if i + 1 >= n:
+                return None
+            e = pattern[i + 1]
+            if e in "bBAZ":
+                i += 2
+                continue
+            if e in "nrtbfv":
+                return None
+            if e in "sdwDSW":
+                if e == "s" or e in "SW":
+                    return None
+                atom = "0" if e == "d" else "a"
+            else:
+                atom = e
+            out.append(atom)
+            i = consume_quant(i + 2)
+            continue
+        if c == "[":
+            j = i + 1
+            while j < n:
+                if pattern[j] == "\\":
+                    j += 2
+                    continue
+                if pattern[j] == "]":
+                    break
+                j += 1
+            if j >= n:
+                return None
+            ch = _class_char(pattern[i + 1:j])
+            if ch is None:
+                return None
+            out.append(ch)
+            i = consume_quant(j + 1)
+            continue
+        if c == ".":
+            out.append("a")
+            i = consume_quant(i + 1)
+            continue
+        if c in "*+?{":
+            i += 1
+            continue
+        out.append(c)
+        i = consume_quant(i + 1)
+    return "".join(out)
+
+
+def _sample_for(pattern):
+    try:
+        rx = re.compile(pattern)
+    except re.error as exc:
+        raise ValueError(
+            f"cannot compile pattern {pattern!r}: {exc}"
+        ) from exc
+    for alternative in _split_alternatives(pattern):
+        sample = _sample_regex(alternative)
+        if (
+            sample
+            and not any(ch.isspace() or ord(ch) < 32 for ch in sample)
+            and rx.search(sample)
+        ):
+            return sample
+    raise ValueError(
+        f"cannot synthesize sample for pattern {pattern!r}; "
+        "use sample_limited(instance, reason)"
+    )
 
 class NoForbiddenLiteral:
     """Forbid a fixed set of author-tool literals anywhere they can leak.

@@ -5,7 +5,7 @@ import re
 
 from ratch.check import Plant
 from ratch.checks import anchor_error, anchor_measure
-from ratch.result import Finding, Result, State, verdict
+from ratch.result import Finding, MeasuredValue, MState, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 
@@ -14,6 +14,22 @@ def _log_text(commits):
     ``sha\\0an\\0ae\\0cn\\0ce\\0body\\0`` and git joins records with ``\\n``."""
     recs = ["\x00".join(c) + "\x00" for c in commits]
     return "\n".join(recs) + "\n"
+
+
+def _literal_from_regex(pattern):
+    text = pattern
+    if text.startswith("^"):
+        text = text[1:]
+    if text.endswith("$"):
+        text = text[:-1]
+    text = re.sub(r"\\s[*+?]?", " ", text)
+    text = re.sub(r"\\w[*+?]?", "a", text)
+    text = re.sub(r"\\d[*+?]?", "0", text)
+    text = re.sub(r"\\([\[\]\.\-\+\?\(\)\|\^\$\\\/:])", r"\1", text)
+    text = re.sub(r"\.\*|\.\+", "Bot", text)
+    if not text or any(ord(ch) < 32 for ch in text):
+        return None
+    return text.strip() or None
 
 
 class NoAiSignatures:
@@ -149,6 +165,7 @@ class NoAiSignatures:
             )
         used = [False] * len(self._allow)
         identity_used = [False] * len(self._identity)
+        log_commit_count = 0
         if "log" in self.sources:
             range_spec = f"{self.rng}..HEAD" if self.rng else None
             try:
@@ -166,6 +183,7 @@ class NoAiSignatures:
                 sha = fields[i].strip()
                 an, ae, cn, ce, body = fields[i + 1:i + 6]
                 examined_n += 1
+                log_commit_count += 1
                 haystack = "\n".join([an, ae, cn, ce, body])
                 self._scan(
                     haystack, "<commit>", sha[:9], findings, used,
@@ -193,6 +211,21 @@ class NoAiSignatures:
                     ws.read(path), path, path, findings, used,
                     identity_used, 0,
                 )
+        if (
+            "log" in self.sources
+            and self.rng is not None
+            and log_commit_count == 0
+            and examined_n == 0
+        ):
+            return Result(
+                self.id, State.NOT_APPLICABLE, examined_n=0,
+                skipped_n=ws.skipped_n, findings=[],
+                measured=MeasuredValue(
+                    value=f"range {self.rng}..HEAD: 0 commits in range",
+                    state=MState.MEASURED, source="git_log",
+                    measured_at=ws.now(),
+                ),
+            )
         if self.fail_stale:
             for i, pattern in enumerate(self.allow):
                 if not used[i]:
@@ -235,7 +268,18 @@ class NoAiSignatures:
         allowed = []
         for pattern in self.allow:
             rx = re.compile(pattern, re.IGNORECASE)
-            for line in samples:
+            literal = _literal_from_regex(pattern)
+            candidates = list(samples)
+            if literal:
+                candidates.extend([
+                    literal,
+                    f"Co-Authored-By: {literal}",
+                    f"Co-Authored-By: Bot <{literal}@example.test>",
+                    f"Generated with {literal}",
+                    f"Assisted by {literal}",
+                    f"🤖 {literal}",
+                ])
+            for line in candidates:
                 if rx.search(line) and any(
                     re.compile(p, re.IGNORECASE).search(line)
                     for p in self.patterns
@@ -244,16 +288,21 @@ class NoAiSignatures:
                     break
             else:
                 raise ValueError(
-                    f"cannot synthesize a hit line suppressed by allow {pattern!r}"
+                    "cannot synthesize a hit line suppressed by allow "
+                    f"{pattern!r}; use sample_limited(instance, reason)"
                 )
         identities = []
         for pattern in self.identity_allow:
             rx = re.compile(pattern, re.IGNORECASE)
-            for email in (
+            literal = _literal_from_regex(pattern)
+            candidates = [
                 "actions@users.noreply.github.com",
                 "bot@users.noreply.github.com",
                 "bot@example.test",
-            ):
+            ]
+            if literal and "@" in literal:
+                candidates.append(literal)
+            for email in candidates:
                 if rx.fullmatch(email) and any(
                     re.compile(p, re.IGNORECASE).search(email)
                     for p in self.patterns
@@ -263,7 +312,8 @@ class NoAiSignatures:
             else:
                 raise ValueError(
                     "cannot synthesize an identity line fullmatched by "
-                    f"identity_allow {pattern!r}"
+                    f"identity_allow {pattern!r}; "
+                    "use sample_limited(instance, reason)"
                 )
         return allowed, identities
 
@@ -275,6 +325,11 @@ class NoAiSignatures:
             "🤖 Bot <bot@example.test>",
             "bot@users.noreply.github.com",
         ]
+        for pattern in self.patterns:
+            literal = _literal_from_regex(pattern)
+            if literal:
+                samples.append(literal)
+                samples.append(f"Co-Authored-By: {literal}")
         for line in samples:
             for pattern in self.patterns:
                 rx = re.compile(pattern, re.IGNORECASE)
@@ -288,7 +343,10 @@ class NoAiSignatures:
                 ):
                     continue
                 return line, pattern
-        raise ValueError("no un-suppressed hit sample can be synthesized")
+        raise ValueError(
+            "no un-suppressed hit sample can be synthesized; "
+            "use sample_limited(instance, reason)"
+        )
 
     def _self_test_build(self):
         if not self.patterns:
@@ -300,7 +358,8 @@ class NoAiSignatures:
         use_files = "files" in self.sources and bool(self.files)
         if not use_log and not use_files:
             raise ValueError(
-                "configured sources have no synthesizable log/files surface"
+                "configured sources have no synthesizable log/files surface; "
+                "use sample_limited(instance, reason)"
             )
         return allowed, identities, use_log, use_files
 

@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.2.10)
-Baseline: ratch 0.2.10, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.2.11)
+Baseline: ratch 0.2.11, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
 
 0.2.x is the forward development line: additive features, soundness
 fixes, labelled breaking cleanups and continuous refactoring are allowed
@@ -135,6 +135,22 @@ tautological fixture block removed, reporter WARN docstring, roadmap drift,
 .python-version/uv.lock ignored). External consumer `ratch-sarif` v0.1.0 shipped as a separate
 dual-format (SARIF 2.1.0 + GitHub workflow-command annotations) repo on
 PyPI (maintainer report-reading tool).
+
+### 0.2.11 — Configured-mode Soundness & Adoption (shipped)
+
+Issues #35-#43: configured self-test synthesis fixes (ConfinedImport allow lists,
+DocCli parser-derived fixture/plant + sample diagnostic, NoForbiddenLiteral
+regex sampler, NoAiSignatures allow synthesis); self_test="sample" is a
+diagnostic note on PASS with `sample_limited(check, reason)` helper
+(can-newly-PASS; retired self_test finding); NoAiSignatures empty rng range
+NOT_APPLICABLE + measured "0 commits in range" and fail_stale skip (#39);
+NoSkippedTests structured `allow=()` (importorskip literal / skipif_reason
+regex), stale allow FAIL, skip_allow_* exempt kinds ratcheted by growth (#41);
+list/describe include enabled manifest-local checks additively with
+source "manifest" (#42); adopters live verify classifies stale registry pins
+as warnings exit 0 (#35); ValueParity per-target `{"first": True}` selector
+with :first anchors (#43); README EN/ZH recipes for docstrings/skips/single-job
+CI/budgets two-commit adoption (#36/#38); CHANGELOG labels. Catalog 28/25.
 
 ### 0.3.0 — deliberate redesign (reserved)
 

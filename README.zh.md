@@ -63,13 +63,13 @@ argus-redact、tremor，以及独立报告转换器
 
 - `no-forbidden-literal` — 你传入的字面量；扫内容、文件名与提交身份；`commit="history"` 增加历史提交（`rng=` 限定 rng..HEAD，省略则扫全部提交；index 视图跳过；浅克隆 FAIL）；空 `patterns=` 为 VACUOUS；`exclude_paths=` 跳过内容和文件名
 - `no-first-person` — 记录散文去掉第一人称；`paths=` / `exclude_paths=`；`strip_code=` 在 .md 中挖掉围栏与任意长度反引号行内代码；`docstrings=True` 只扫 Python docstring（默认路径变为 `*.md` + `*.py`）；CJK 自称按子串匹配
-- `no-ai-signatures` — 历史里的归属形态；`allow=` 按命中行放行；`identity_allow=` 对 author/committer 身份行做 fullmatch（仅 name 条目算 stale；正文命中仍需 `allow=`）；`fail_stale=` 要求每个正则确实压住命中；`rng=` 锚定，浅克隆 FAIL；正则暴露给 exemption-growth
+- `no-ai-signatures` — 历史里的归属形态；`allow=` 按命中行放行；`identity_allow=` 对 author/committer 身份行做 fullmatch（仅 name 条目算 stale；正文命中仍需 `allow=`）；`fail_stale=` 要求每个正则确实压住命中；`rng=` 为完整 40 位 SHA 锚点，空范围返回 NOT_APPLICABLE（measured 记录 0 commits）并跳过 fail_stale，浅克隆/坏锚点 FAIL/ERROR；正则暴露给 exemption-growth
 
 **树里会留下的残渣：**
 
 - `no-conflict-markers` — 没结束的合并标记
 - `no-vacuous-assert` — 占位的 `assert True` / `assert False`；`paths=` / `exclude_paths=`
-- `no-skipped-tests` — 不变量测试里的 skip 会把闸变成静默通过；pytest（skip/marks/importorskip、别名）与 unittest（@skip/@skipIf/@skipUnless、self.skipTest、SkipTest）由 `frameworks=` 选择；`paths=` / `exclude_paths=`
+- `no-skipped-tests` — 不变量测试里的 skip 会把闸变成静默通过；pytest（skip/marks/importorskip、别名）与 unittest（@skip/@skipIf/@skipUnless、self.skipTest、SkipTest）由 `frameworks=` 选择；`paths=` / `exclude_paths=`；可选 `allow=(("importorskip", "mcp"), ("skipif_reason", r"POSIX|win32"))` 只放行字面量 module/reason，stale allow FAIL，并通过 skip_allow_importorskip/skip_allow_skipif_reason 接入 exemption-growth 棘轮
 - `no-hash-named-test` — 文件名带一段随后没人认得的十六进制；`paths=` / `exclude_paths=`
 - `todo-has-issue-ref` — 没有 issue 引用的欠债标记；连字符遮蔽数字不算标记；`paths=` / `exclude_paths=`
 - `bdd-test-conventions` — 测试名读成一句话；正文恰好两个空行，分成 given / when / then 三段；扫 `Test*` 类方法，跳过 fixture、xunit 生命周期 hook 与 `conftest.py`；`prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`；`grouped_over=` 阈值模式（需 `blank_blocks=0`）
@@ -80,11 +80,11 @@ argus-redact、tremor，以及独立报告转换器
 
 **约定也必须套在约定上：**
 
-- `plugin-registry` — 每个 catalog 插件与 manifest 本地 check 都必须有植物、夹具、四段标题且证明会咬；`configured=True` 额外证明配置后的内置 manifest 实例（`self_test="sample"` 输出可见 finding）（meta）
+- `plugin-registry` — 每个 catalog 插件与 manifest 本地 check 都必须有植物、夹具、四段标题且证明会咬；`configured=True` 额外证明配置后的内置 manifest 实例（`self_test="sample"` / `sample_limited(check, reason)` 在 PASS 结果上输出 diagnostic 提示而非 finding）（meta）
 - `manifest-purity` — `ratch_checks.py` 可导入且可重复
 - `no-internal-refs` — 你传入的针；空 `needles=` 为 VACUOUS；`paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README 的 `catalog_n` 等于 `discover()`（meta）
-- `value-parity` — 单个 source 正则捕获钉住多个目标文件的捕获；不一致或目标缺失 FAIL，source 损坏为 ERROR；`multiline=True` 用 `re.MULTILINE` 整文件匹配目标（anchor 含 pattern，line 取自捕获位置）
+- `value-parity` — 单个 source 正则捕获钉住多个目标文件的捕获；不一致或目标缺失 FAIL，source 损坏为 ERROR；`multiline=True` 用 `re.MULTILINE` 整文件匹配目标（anchor 含 pattern，line 取自捕获位置）；可选目标选择器 `(path, regex, {"first": True})` 只比较首个匹配（anchor 追加 `:first`，默认比较全部）
 - `exemption-liveness` — 路径 glob 排除（exclude_paths / allow_paths / attr_allow_paths）必须匹配某个 tracked 路径；allow_regex、identity_allow_regex 与 budget 条目跳过且不计入；带 `until(...)` 日期的条目会过期（过期 FAIL、格式错 ERROR、measured 报告最近到期日）；`check_scopes=True` 还会通过 `scopes()` 校验声明的 `paths=`/`files=` 选择器（paths 按 glob，files 按精确路径）；零条目为 NOT_APPLICABLE（meta）
 - `exemption-growth` — 路径排除、allow/identity 正则与预算只在有 waiver trailer 时增长；预算按方向比较（新增或上调 cap FAIL，下调/移除通过）；默认 anchor HEAD，shallow/缺失/非祖先锚点 ERROR，anchor=None VACUOUS；当锚点 manifest 记录了旧 anchor 时，重钉需要 `Ratch-Reanchor: <old> -> <new>` commit trailer（缺失 FAIL、格式错 ERROR；首次采用不需要；无 writer/自动续期）（meta）
 - `docs-equal-fresh-render` — 生成区等于现场渲染（meta）
@@ -92,7 +92,7 @@ argus-redact、tremor，以及独立报告转换器
 - `injected-clock` — 接缝之外的 `time` / `asyncio` / `datetime` 读取，调用与裸引用都算；`strftime` 和无参转换按参数个数判定，字面零 sleep 是让出执行而非读取；`extra_time_attrs=` / `extra_dt_attrs=`；
   `clock_path` / `clock_paths=` 按完整路径或目录后缀豁免；无接缝默认为 NOT_APPLICABLE，设 `require_armed=` 为 VACUOUS，设 `budgets=` 为 FAIL；`budgets=` 钉住读取数并由 exemption-growth 棘轮约束
 - `confined-import` — 列出的 import 只许在 `allow_paths=`；`attr_allow_paths=` 豁免 attr 扫描（默认继承 allow_paths；传 `()` 保持生效）；`paths=` 选择文件，`match="call"` 解析规范点号名（别名/from-import/builtins.open；按出现位置、带行号）且 `match="reference"` 捕获规范名的任意读取；空 `names=`/`attrs=` 为 VACUOUS
-- `doc-cli-examples-valid` — 文档里 shell 围栏与行内反引号中的 ratch 命令能被 argparse 解析；按提取命令计数，零命令为 VACUOUS；`inline=` 开关行内抓取；用法纲要放 `text` 或裸围栏（不解析）
+- `doc-cli-examples-valid` — 文档里 shell 围栏与行内反引号中的 ratch 命令能被 argparse 解析；按提取命令计数，零命令为 VACUOUS；`inline=` 开关行内抓取；自定义 `parser=` 的 fixture 会推导合法命令（`check`/`--help`/`-h`）或记录 diagnostic sample 限制；用法纲要放 `text` 或裸围栏（不解析）
 - `no-autoclose-keywords-in-commits` — 提交说明不会误关 issue；`rng=` 锚定扫描；浅克隆 FAIL（需 `fetch-depth: 0`）
 
 **配方**
@@ -105,6 +105,10 @@ argus-redact、tremor，以及独立报告转换器
 
 - Waiver：`Ratch-Exemption-Growth: <check_id> <kind> <value>`；regex 类取该行剩余部分（允许空格，不加引号）；budget 用 `path=cap`，只豁免到该上限。
 - 有期限的豁免：用 `until(value, "YYYY-MM-DD")` 包住路径 glob 或预算 cap；只有启用 `exemption-liveness` 才执行，且不计入 growth 键。
+- 增量启用 docstring 检查：先用 `NoFirstPerson(docstrings=True, exclude_paths=(...))` 排除存量，保存 JSON 基线报告，再用 `ratch diff old.json new.json` 只拦截新增 finding，同时逐步收缩排除列表。
+- 缩小 skip 检查范围：`NoSkippedTests(paths=("tests/test_*.py",))` 保留不变量测试，排除 `tests/audit_*.py`；优先用 `allow=(("importorskip", "mcp"), ("skipif_reason", r"POSIX|win32"))` 而不是整文件排除；新增 allow 需要 `Ratch-Exemption-Growth: no-skipped-tests skip_allow_importorskip mcp` 之类 waiver。
+- 首次采用 budgets：第 1 个提交加入 manifest 和 budgets（不启用 ExemptionGrowth），第 2 个提交加入 `ExemptionGrowth(anchor="<commit1-sha>")`，delta 为零，无需 waiver/reanchor；不提供自动 budget baseline 代码。
+- 报告消费者：`ratch-sarif`（独立 PyPI 包）把 JSON 报告转成 SARIF 2.1.0 或 GitHub workflow-command 注解；单 job CI 可保存 `ratch check --format json` 退出码、转换/注解、在允许时上传 SARIF、最后按保存的退出码失败。
 - 稳定标签：`labelled(check, "name")` 设置全局唯一的报告标签；显式空/重复/冲突标签会使 manifest 加载失败（退出 3）。
 - CI 里的报告 diff：把上一份 JSON 报告存成 artifact，再跑 `ratch diff old.json new.json`；退出 1 表示新增/计数上升、非眼睛状态变差或非眼睛条目消失。LocCap/InjectedClock 使用稳定 anchor（`over-cap`、`over-budget`）加 count，缩小后的报告会显示为 resolved 而不是 new。
 

@@ -279,12 +279,9 @@ def plugin_registry_should_report_self_test_when_a_configured_class_is_sample_li
 
     result = PluginRegistry(configured=True).check(ws)
 
-    assert result.state is State.FAIL
-    assert any(
-        f.identity == ("plugin-registry", "value-parity", "self_test")
-        for f in result.findings
-    )
-    assert any("sample" in f.message for f in result.findings)
+    assert result.state is State.PASS
+    assert result.findings == []
+    assert "value-parity: self_test sample:" in result.diagnostic
 
 
 def plugin_registry_should_fail_when_a_configured_instance_cannot_prove_bites():

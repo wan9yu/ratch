@@ -67,7 +67,8 @@ class ExemptionLiveness:
         check's optional exemptions() hook. Each path-kind entry
         (exclude_paths, allow_paths, attr_allow_paths) must match at
         least one tracked path via match_globs; allow_regex,
-        identity_allow_regex and budget entries are skipped and not
+        identity_allow_regex, skip_allow_importorskip,
+        skip_allow_skipif_reason and budget entries are skipped and not
         counted. A glob matching zero tracked paths is FAIL with path =
         owner label (stable label or id#n for duplicates in the manifest)
         and anchor kind:value. Entries carrying an until() expiry have

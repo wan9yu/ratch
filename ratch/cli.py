@@ -12,6 +12,7 @@ from contextlib import redirect_stdout
 
 from ratch import distribution_version
 from ratch.diff import diff_files, render_diff_json, render_diff_text
+from ratch.result import resolve_labels
 from ratch.registry import (
     MANIFEST_NAME, discover, load_manifest, resolve_root,
 )
@@ -86,6 +87,24 @@ def _signature_text(cls):
     return str(inspect.Signature(params))
 
 
+def _local_entries(checks, catalog):
+    if not checks:
+        return []
+    catalog_classes = set(catalog.values())
+    try:
+        labels = resolve_labels(checks)
+    except ValueError:
+        return []
+    entries = []
+    for label, check in zip(labels, checks):
+        if type(check) in catalog_classes:
+            continue
+        entries.append((
+            label, getattr(check, "kind", "gate"), "enabled", "manifest",
+        ))
+    return entries
+
+
 def _list_json(root, catalog):
     real_stdout = sys.stdout
     captured = io.StringIO()
@@ -100,6 +119,11 @@ def _list_json(root, catalog):
         )
         for name in sorted(catalog)
     ]
+    if error is None:
+        entries.extend(_local_entries(checks, catalog))
+        entries.sort(key=lambda item: (
+            item[0], item[3] if len(item) > 3 else "",
+        ))
     real_stdout.write(render_list_json(entries, manifest_error=error))
     return 3 if error is not None else 0
 
@@ -112,32 +136,74 @@ def cmd_list(root, fmt="text"):
     if checks is None:
         return 3
     enabled = {check.id for check in checks}
-    width = max([24, *(len(name) for name in catalog)]) + 1
-    for name in sorted(catalog):
-        label = _status(name, catalog[name], enabled)
+    rows = [
+        (name, _status(name, catalog[name], enabled))
+        for name in sorted(catalog)
+    ]
+    rows.extend(
+        (name, "enabled (manifest)")
+        for name, _kind, _status_text, _source in _local_entries(checks, catalog)
+    )
+    rows.sort(key=lambda item: item[0])
+    width = max([24, *(len(name) for name, _label in rows)]) + 1
+    for name, label in rows:
         print(f"{name:<{width}}{label}")
     return 0
 
 
-def cmd_describe(check_id, fmt="text"):
+def _find_local(check_id, root):
+    if root is None:
+        return None
+    catalog = discover()
+    catalog_classes = set(catalog.values())
+    try:
+        checks = load_manifest(root)
+        labels = resolve_labels(checks)
+    except Exception:
+        return None
+    candidates = []
+    for label, check in zip(labels, checks):
+        if type(check) in catalog_classes:
+            continue
+        if label == check_id:
+            return check
+        if getattr(check, "id", None) == check_id:
+            candidates.append(check)
+    return candidates[0] if candidates else None
+
+
+def cmd_describe(check_id, fmt="text", root=None):
     cls = discover().get(check_id)
+    local = None
+    if cls is None:
+        local = _find_local(check_id, root)
     if fmt == "json":
-        if cls is None:
+        if cls is None and local is None:
             message = f"unknown check: {check_id}"
             print(f"ratch: {message}", file=sys.stderr)
             sys.stdout.write(render_error_json(message))
             return 3
-        signature = _signature_text(cls)
+        if cls is not None:
+            signature = _signature_text(cls)
+            kind = getattr(cls, "kind", "gate")
+            doc = inspect.getdoc(cls) or ""
+            source = None
+        else:
+            cls = type(local)
+            signature = _signature_text(cls)
+            kind = getattr(local, "kind", getattr(cls, "kind", "gate"))
+            doc = inspect.getdoc(cls) or ""
+            source = "manifest"
         sys.stdout.write(render_describe_json(
-            check_id, getattr(cls, "kind", "gate"),
-            inspect.getdoc(cls) or "", signature,
+            check_id, kind, doc, signature, source=source,
         ))
         return 0
-    if cls is None:
+    if cls is None and local is None:
         print(check_id, file=sys.stderr)
         return 3
-    print(inspect.getdoc(cls) or "")
-    print(_signature_text(cls))
+    target = cls if cls is not None else type(local)
+    print(inspect.getdoc(target) or "")
+    print(_signature_text(target))
     return 0
 
 
@@ -230,7 +296,7 @@ def main(argv=None):
     if args.command == "list":
         return cmd_list(root, args.format)
     if args.command == "describe":
-        return cmd_describe(args.id, args.format)
+        return cmd_describe(args.id, args.format, root)
     if args.command == "diff":
         return cmd_diff(args.old, args.new, args.format)
 

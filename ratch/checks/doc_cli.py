@@ -192,7 +192,7 @@ class DocCliExamplesValid:
                         continue
                     findings.append(
                         Finding(self.id, path, rest, line=lineno,
-                                message=f"unknown ratch argv: {rest}")
+                                message=f"unknown {self.prog} argv: {rest}")
                     )
         return Result(
             self.id, verdict(findings, examined_n, self.min_surface),
@@ -202,28 +202,65 @@ class DocCliExamplesValid:
     def scopes(self):
         return path_scopes(self.paths)
 
+    @staticmethod
+    def _parse_status(parser, argv):
+        try:
+            parser.parse_args(argv)
+        except SystemExit as exc:
+            return exc.code in (0, None)
+        except Exception:
+            return False
+        return True
+
+    def _clean_command(self):
+        parser = _quiet(self._parser())
+        for command in (["check"], ["--help"], ["-h"]):
+            if self._parse_status(parser, command):
+                return command
+        return None
+
     def plants(self, ws):
         path = sample_path(self.paths, (), suffix=".md")
+        parser = _quiet(self._parser())
+        bad = None
+        for candidate in ("frobnicate", "__invalid_command__",
+                          "--__invalid_option__"):
+            if not self._parse_status(parser, [candidate]):
+                bad = candidate
+                break
+        if bad is None:
+            self.self_test = "sample"
+            self.self_test_reason = (
+                "configured parser accepts all synthesized commands"
+            )
+            raise ValueError("cannot synthesize a rejected CLI example")
         yield Plant(
             label="bad-verb",
             planted_ws=FakeWorkspace(
                 files={
                     path: (
                         "run:\n\n```bash\n"
-                        f"{self.prog} frobnicate\n```\n"
+                        f"{self.prog} {bad}\n```\n"
                     ),
                 }
             ),
-            expected=(self.id, path, "frobnicate"),
+            expected=(self.id, path, bad),
         )
 
     def fixture(self, kit):
         path = sample_path(self.paths, (), suffix=".md")
+        command = self._clean_command()
+        if command is None:
+            self.self_test = "sample"
+            self.self_test_reason = (
+                "configured parser has no synthesizable clean command"
+            )
+            raise ValueError("cannot synthesize a clean CLI example")
         return FakeWorkspace(
             files={
                 path: (
                     "run:\n\n```bash\n"
-                    f"{self.prog} check\n```\n"
+                    f"{self.prog} {' '.join(command)}\n```\n"
                 )
             }
         )

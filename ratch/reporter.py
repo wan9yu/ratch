@@ -43,14 +43,18 @@ contract (best effort).
 Discovery JSON schema v1 (list --format json / describe ID --format json):
 - list: {"schema_version": 1, "ratch_version": "<version>",
   "entries": [{"name": "<entry point>", "kind": "gate" | "eye" | "meta",
-  "status": "enabled" | "catalog" | "meta"}]} (sorted by name). On a
-  manifest load failure entries still list the catalog (no enabled
-  entries), "manifest_error" carries the message, stderr gets a line and
-  the exit code is 3.
+  "status": "enabled" | "catalog" | "meta"}]}, sorted by name; enabled
+  manifest-local checks are appended additively with
+  {"name": "<resolved label>", "kind": "<kind>", "status": "enabled",
+  "source": "manifest"} (catalog entries keep no source; catalog entries
+  sort before a colliding local label). On a manifest load failure entries
+  still list the catalog (no enabled entries), "manifest_error" carries
+  the message, stderr gets a line and the exit code is 3.
 - describe: {"schema_version": 1, "ratch_version": "<version>",
   "name": "<id>", "kind": "gate" | "eye" | "meta", "doc": "<docstring>",
-  "signature": "(...)"}; signature is display-only and provisional until
-  1.0.
+  "signature": "(...)"}; manifest-local checks resolve from the active
+  manifest after a catalog miss and add "source": "manifest"; unknown ids
+  still exit 3; signature is display-only and provisional until 1.0.
 - error: {"schema_version": 1, "error": "<message>"} for check/list/
   describe/diff JSON errors, with a stderr line and exit code 3.
 - diff: schema v1 (ratch/diff.py): regressions, new, resolved,
@@ -114,7 +118,7 @@ def render_text(report):
             counts.append(f"unparseable={result.unparseable_n}")
         if counts:
             lines.append(f"  {' '.join(counts)}")
-        if result.diagnostic and result.state is not State.PASS:
+        if result.diagnostic:
             lines.append(f"  {result.diagnostic}")
         if result.state is State.FAIL:
             for finding in result.findings:
@@ -214,13 +218,20 @@ def list_to_dict(entries, *, ratch_version=None, manifest_error=None):
         "schema_version": SCHEMA_VERSION,
         "ratch_version": _version(ratch_version),
         "entries": [
-            {"name": name, "kind": kind, "status": status}
-            for name, kind, status in entries
+            _list_entry(item) for item in entries
         ],
     }
     if manifest_error is not None:
         document["manifest_error"] = manifest_error
     return document
+
+
+def _list_entry(item):
+    name, kind, status = item[0], item[1], item[2]
+    entry = {"name": name, "kind": kind, "status": status}
+    if len(item) > 3 and item[3] is not None:
+        entry["source"] = item[3]
+    return entry
 
 
 def render_list_json(entries, *, ratch_version=None, manifest_error=None):
@@ -230,8 +241,10 @@ def render_list_json(entries, *, ratch_version=None, manifest_error=None):
     ))
 
 
-def describe_to_dict(name, kind, doc, signature, *, ratch_version=None):
-    return {
+def describe_to_dict(
+    name, kind, doc, signature, *, ratch_version=None, source=None,
+):
+    document = {
         "schema_version": SCHEMA_VERSION,
         "ratch_version": _version(ratch_version),
         "name": name,
@@ -239,11 +252,15 @@ def describe_to_dict(name, kind, doc, signature, *, ratch_version=None):
         "doc": doc,
         "signature": signature,
     }
+    if source is not None:
+        document["source"] = source
+    return document
 
 
 def render_describe_json(
-    name, kind, doc, signature, *, ratch_version=None,
+    name, kind, doc, signature, *, ratch_version=None, source=None,
 ):
     return _dump(describe_to_dict(
-        name, kind, doc, signature, ratch_version=ratch_version,
+        name, kind, doc, signature,
+        ratch_version=ratch_version, source=source,
     ))

@@ -79,13 +79,13 @@ claim "gates proven".
 
 - `no-forbidden-literal` — configured tokens in content, filenames and commit identity; `commit="history"` adds past commits (`rng=` narrows to rng..HEAD; all commits when omitted; skipped in index view; shallow FAIL); empty `patterns=` is VACUOUS; `exclude_paths=` skips content and filename
 - `no-first-person` — record prose without first-person voice; `paths=` / `exclude_paths=`; `strip_code=` blanks fenced and inline code of any backtick run length in .md; `docstrings=True` scans only Python docstrings (default paths then `*.md` + `*.py`); CJK self-reference is a substring match
-- `no-ai-signatures` — attribution shapes in history; `allow=` matches hit lines; `identity_allow=` fullmatches author/committer identity lines (name-only entries are stale; body hits need `allow=`); `fail_stale=` requires each regex to suppress a hit directly; `rng=` anchors, shallow FAIL; regexes are exposed to exemption-growth
+- `no-ai-signatures` — attribution shapes in history; `allow=` matches hit lines; `identity_allow=` fullmatches author/committer identity lines (name-only entries are stale; body hits need `allow=`); `fail_stale=` requires each regex to suppress a hit directly; `rng=` is a full 40-hex SHA anchor, an empty range is NOT_APPLICABLE (0 commits measured) and skips fail_stale, shallow/bad anchor FAIL/ERROR; regexes are exposed to exemption-growth
 
 **Debris agents leave in the tree:**
 
 - `no-conflict-markers` — unfinished merge markers
 - `no-vacuous-assert` — `assert True` / `assert False` placeholders; `paths=` / `exclude_paths=`
-- `no-skipped-tests` — skip constructs in invariant tests turn a gate into a silent pass; pytest (skip/marks/importorskip, aliases) and unittest (@skip/@skipIf/@skipUnless, self.skipTest, SkipTest) via `frameworks=`; `paths=` / `exclude_paths=`
+- `no-skipped-tests` — skip constructs in invariant tests turn a gate into a silent pass; pytest (skip/marks/importorskip, aliases) and unittest (@skip/@skipIf/@skipUnless, self.skipTest, SkipTest) via `frameworks=`; `paths=` / `exclude_paths=`; opt-in `allow=(("importorskip", "mcp"), ("skipif_reason", r"POSIX|win32"))` matches literal module/reason only, stale allow FAILs, and entries ratchet through exemption-growth as skip_allow_importorskip/skip_allow_skipif_reason
 - `no-hash-named-test` — test files named with a forgotten hex suffix; `paths=` / `exclude_paths=`
 - `todo-has-issue-ref` — debt markers without an issue citation; masked hyphenated numbers are not markers; `paths=` / `exclude_paths=`
 - `bdd-test-conventions` — test names that read as a sentence; exactly two blank lines split a body into given / when / then; scans `Test*` class methods; skips fixtures, xunit lifecycle hooks and `conftest.py`; `prefix=` / `blank_blocks=` / `forbid_comment_labels=` / `require_when=` / `paths=` / `exclude_paths=`; `grouped_over=` threshold mode (needs `blank_blocks=0`)
@@ -96,11 +96,11 @@ claim "gates proven".
 
 **The agreement must apply to the agreement:**
 
-- `plugin-registry` — every catalog plugin and manifest-local check has plants, fixture, headings and a proven bite; `configured=True` additionally proves configured manifest instances of shipped checks (`self_test="sample"` emits a visible finding) (meta)
+- `plugin-registry` — every catalog plugin and manifest-local check has plants, fixture, headings and a proven bite; `configured=True` additionally proves configured manifest instances of shipped checks (`self_test="sample"` / `sample_limited(check, reason)` emits a diagnostic note on PASS, not a finding) (meta)
 - `manifest-purity` — `ratch_checks.py` is importable and repeatable
 - `no-internal-refs` — configured needles in tracked files; empty `needles=` is VACUOUS; `paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README `catalog_n` equals `discover()` (meta)
-- `value-parity` — one source regex capture pinned to target captures across tracked files; a mismatch or missing target FAILs, a broken source is ERROR; `multiline=True` matches targets with `re.MULTILINE` (anchors include the pattern, line from capture)
+- `value-parity` — one source regex capture pinned to target captures across tracked files; a mismatch or missing target FAILs, a broken source is ERROR; `multiline=True` matches targets with `re.MULTILINE` (anchors include the pattern, line from capture); optional target selector `(path, regex, {"first": True})` compares only the first match (anchor appends `:first`; default compares all)
 - `exemption-liveness` — path-glob exclusions (exclude_paths / allow_paths / attr_allow_paths) must match a tracked path; allow_regex, identity_allow_regex and budget entries are skipped and not counted; dated entries (`until(...)`) expire (expired FAIL, malformed ERROR, nearest expiry measured); `check_scopes=True` also validates declared `paths=`/`files=` selectors via `scopes()` (paths globs, files exact); zero entries is NOT_APPLICABLE (meta)
 - `exemption-growth` — path exclusions, allow/identity regexes and budgets grow only with a waiver trailer; budgets are directional (new or raised cap FAILs, lowered/removed passes); anchor HEAD by default, shallow/missing/non-ancestor anchor ERROR, anchor=None VACUOUS; re-anchoring requires a `Ratch-Reanchor: <old> -> <new>` commit trailer when the anchor manifest recorded an older anchor (missing FAIL, malformed ERROR; first adoption needs none; no writer/auto-renewal) (meta)
 - `docs-equal-fresh-render` — the generated region matches a live render (meta)
@@ -108,7 +108,7 @@ claim "gates proven".
 - `injected-clock` — raw `time` / `asyncio` / `datetime` reads outside the seam, called or captured; `strftime` and the argument-free conversions are arity gated, a literal-zero sleep yields instead of reading; `extra_time_attrs=` / `extra_dt_attrs=`;
   `clock_path` / `clock_paths=` exempt by exact path or directory suffix; no seam is NOT_APPLICABLE unless `require_armed=` (VACUOUS) or `budgets=` (FAIL) is set; `budgets=` pins reads and is ratcheted by exemption-growth
 - `confined-import` — listed imports stay in `allow_paths=`; `attr_allow_paths=` exempts attr scans (defaults to allow_paths; pass `()` to keep them active); `paths=` selects files; `match="call"` resolves canonical dotted names (aliases/from-imports/`builtins.open`, one finding per occurrence with line) and `match="reference"` catches any load of canonical names; empty `names=`/`attrs=` is VACUOUS
-- `doc-cli-examples-valid` — documented ratch commands in shell fences and inline spans parse; extracted command count is examined, zero commands is VACUOUS; `inline=` toggles inline spans; usage synopses belong in `text` or bare fences (not parsed)
+- `doc-cli-examples-valid` — documented ratch commands in shell fences and inline spans parse; extracted command count is examined, zero commands is VACUOUS; `inline=` toggles inline spans; custom `parser=` fixtures derive a clean command (`check`/`--help`/`-h`) or record a diagnostic sample limitation; usage synopses belong in `text` or bare fences (not parsed)
 - `no-autoclose-keywords-in-commits` — commit messages that would auto-close issues; `rng=` anchors the scan; a shallow clone FAILs (use `fetch-depth: 0`)
 
 **Recipes**
@@ -121,6 +121,10 @@ claim "gates proven".
 
 - Waivers: `Ratch-Exemption-Growth: <check_id> <kind> <value>`; regex kinds take the rest of the line (spaces allowed, no quoting); budget uses `path=cap` and waives caps up to that value.
 - Dated exemptions: wrap a path glob or budget cap with `until(value, "YYYY-MM-DD")`; expiry is enforced only when `exemption-liveness` is enabled and is outside growth keys.
+- Incremental docstring adoption: enable `NoFirstPerson(docstrings=True, exclude_paths=(...))` with initial excludes, save a JSON baseline report, then use `ratch diff old.json new.json` to gate only new findings while shrinking excludes.
+- Scoped skip tests: `NoSkippedTests(paths=("tests/test_*.py",))` keeps invariant tests gated while excluding `tests/audit_*.py`; prefer `allow=(("importorskip", "mcp"), ("skipif_reason", r"POSIX|win32"))` over whole-file exclusions. New allow entries need a waiver such as `Ratch-Exemption-Growth: no-skipped-tests skip_allow_importorskip mcp`.
+- First adoption with budgets: commit 1 adds the manifest and budgets without ExemptionGrowth; commit 2 adds `ExemptionGrowth(anchor="<commit1-sha>")` so the delta is zero with no waiver and no re-anchor trailer; budget-adoption baseline code is intentionally not provided.
+- Report consumers: `ratch-sarif` (separate PyPI package) converts JSON reports to SARIF 2.1.0 or GitHub workflow-command annotations; a single CI job can run `ratch check --format json` (save exit code), convert/annotate, upload SARIF when permitted, and enforce the saved exit code.
 - Stable labels: `labelled(check, "name")` sets a globally unique report label; explicit empty/duplicate/colliding labels fail manifest load (exit 3).
 - Report diff in CI: keep the previous JSON report as an artifact and run `ratch diff old.json new.json`; exit 1 means a new/higher-count finding, worse non-eye state, or vanished non-eye entry. LocCap/InjectedClock use stable anchors (`over-cap`, `over-budget`) with counts, so shrinking reports resolve instead of appearing new.
 

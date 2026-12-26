@@ -185,5 +185,10 @@ class ConfinedImport:
             )
 
     def fixture(self, kit):
-        path = sample_path(self.paths, (), suffix=".py")
+        excludes = set()
+        if self.names:
+            excludes.update(self.allow_paths)
+        if self.attrs:
+            excludes.update(self.attr_allow_paths)
+        path = sample_path(self.paths, tuple(sorted(excludes)), suffix=".py")
         return FakeWorkspace(files={path: "x = 1\n"})

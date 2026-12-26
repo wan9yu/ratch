@@ -52,7 +52,10 @@ def until(value, expires):
     raise ValueError("until value must be a str or non-bool int")
 
 PATH_KINDS = frozenset({"exclude_paths", "allow_paths", "attr_allow_paths"})
-REGEX_KINDS = frozenset({"allow_regex", "identity_allow_regex"})
+REGEX_KINDS = frozenset({
+    "allow_regex", "identity_allow_regex",
+    "skip_allow_importorskip", "skip_allow_skipif_reason",
+})
 BUDGET_KIND = "budget"
 NON_PATH_KINDS = REGEX_KINDS | {BUDGET_KIND}
 

@@ -274,3 +274,25 @@ def adopters_tool_should_render_badge_snippets_when_docs_are_read():
     assert "docs/badge/adopters.json" in readme
     assert "docs/badge/adopters.json" in readme_zh
     assert "ratch_checks.py" in adopters_doc
+
+
+def _stale_pin_fetch(url, token=None):
+    if "/contents/" in url:
+        return {
+            "type": "file",
+            "content": base64.b64encode(b"ratch==0.2.9").decode("ascii"),
+        }
+    return {"private": False, "archived": False, "default_branch": "main"}
+
+
+def adopters_tool_should_warn_when_the_registry_pin_is_stale():
+    data = _TOOL.load_registry(ROOT / "docs" / "adopters.json")
+    warnings = []
+
+    failures = _TOOL.verify_live(
+        data, fetch=_stale_pin_fetch, warnings=warnings,
+    )
+
+    assert failures == []
+    assert len(warnings) >= 1
+    assert all("stale registry pin" in warning for warning in warnings)

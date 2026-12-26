@@ -1,6 +1,51 @@
 # Changelog
 
-## Unreleased
+## 0.2.11
+
+### Added
+
+- `sample_limited(check, reason)` helper; declared `self_test="sample"`
+  instances under `PluginRegistry(configured=True)` now produce a single-line
+  diagnostic note on PASS instead of a FAIL finding (retired `self_test`
+  finding identity; can-newly-PASS). Undeclared/unprovable configs still FAIL.
+- Configured self-test synthesis fixes (#37/#40): ConfinedImport fixture
+  respects allow_paths/attr_allow_paths; DocCli fixture derives check/--help/-h
+  from configured parser (parser without clean command declares sample) and
+  prog-neutral messages; NoForbiddenLiteral bounded regex sampler
+  (classes/ranges/quantifiers/escapes, re.search verified, ValueError naming
+  sample_limited); NoAiSignatures synthesizes allow/identity_allow lines from
+  allow regexes and hints sample_limited when unsynthesizable. Consumer-like
+  configured test added.
+- NoAiSignatures empty `rng..HEAD` range with no other surfaces examined
+  returns NOT_APPLICABLE (exit 0, measured "range <sha>..HEAD: 0 commits in
+  range") and skips fail_stale; symbolic rng="HEAD" still ERROR; files-only
+  behavior unchanged (can-newly-PASS exit 2 -> 0).
+- NoSkippedTests `allow=()` structured rules: `("importorskip", module)` exact
+  literal / `("skipif_reason", regex)` literal reason; stale allow FAIL;
+  `exemptions()` emits skip_allow_importorskip / skip_allow_skipif_reason
+  kinds tracked by exemption-growth (regex-like waiver grammar; track_allow_regex
+  applies) and skipped by liveness; default allow=() strict.
+- `list` / `list --format json` include enabled manifest-local checks
+  additively (`source: "manifest"`); `describe <local-id>` resolves from active
+  manifest after catalog miss; unknown ids still exit 3.
+- ValueParity optional target selector `(path, regex, {"first": True})`:
+  compares first match only, missing still FAIL, anchor appends `:first`
+  (`mismatch:first` / `mismatch:{pattern}:first`); default anchors unchanged;
+  `{"first": False}` behaves as default.
+- tools/adopters.py `--verify-live` reports stale registry pins as warnings
+  (exit 0) when pin_source contains a different ratch== version; absent pin
+  still fails; no registry schema change.
+- README EN/ZH recipes: incremental docstring adoption, scoped skip tests,
+  budgets two-commit first adoption, single-job CI + gated badge/ratch-sarif.
+
+### Fixed
+
+- ExemptionGrowth docstring/README two-commit first-adoption recipe with
+  budgets (commit1 manifest+budgets without ExemptionGrowth; commit2 add
+  ExemptionGrowth(anchor=<commit1>)); rejected auto-baseline code. Added
+  two-commit test.
+- Roadmap drift, contract docs for new exemption kinds/sample_limited/local
+  discovery; catalog 28 / enabled 25 unchanged; schema_version 1 unchanged.
 
 ### Docs
 

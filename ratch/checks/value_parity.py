@@ -8,16 +8,40 @@ from ratch.testing import FakeWorkspace
 
 
 def _pin_pair(value, label, multiline=False):
+    if isinstance(value, (str, bytes)):
+        raise ValueError(
+            f"{label} must be (path, pattern) or (path, pattern, "
+            "{'first': bool})"
+        )
     try:
-        path, pattern = value
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{label} must be (path, pattern)") from exc
+        items = list(value)
+    except TypeError as exc:
+        raise ValueError(
+            f"{label} must be (path, pattern) or (path, pattern, "
+            "{'first': bool})"
+        ) from exc
+    if len(items) not in (2, 3):
+        raise ValueError(
+            f"{label} must be (path, pattern) or (path, pattern, "
+            "{'first': bool})"
+        )
+    path, pattern = items[0], items[1]
+    first = False
+    if len(items) == 3:
+        selector = items[2]
+        if not isinstance(selector, dict) or set(selector) - {"first"}:
+            raise ValueError(
+                f"{label} selector must be {{'first': bool}}"
+            )
+        if "first" in selector and not isinstance(selector["first"], bool):
+            raise ValueError(f"{label} selector first must be bool")
+        first = bool(selector.get("first", False))
     compiled = compile_pin(path, pattern)
     if multiline:
         path, rx = compiled
         compiled = (path, re.compile(rx.pattern, rx.flags | re.MULTILINE))
-    return compiled
-
+    path, rx = compiled
+    return (path, rx, first)
 
 class ValueParity:
     """Pin one source capture to target captures across tracked files.
@@ -75,7 +99,7 @@ class ValueParity:
         )
 
     @staticmethod
-    def _captures(rx, text, multiline=False):
+    def _captures(rx, text, multiline=False, first=False):
         captures = []
         if multiline:
             for match in rx.finditer(text):
@@ -83,15 +107,16 @@ class ValueParity:
                 pos = match.start(1) if value is not None else match.start()
                 line = text.count("\n", 0, pos) + 1
                 captures.append((value, line))
-            return captures
-        for lineno, line in enumerate(text.splitlines(), start=1):
-            for match in rx.finditer(line):
-                captures.append((match.group(1), lineno))
-        return captures
+        else:
+            for lineno, line in enumerate(text.splitlines(), start=1):
+                for match in rx.finditer(line):
+                    captures.append((match.group(1), lineno))
+        return captures[:1] if first else captures
 
     @staticmethod
-    def _anchor(kind, rx, multiline):
-        return f"{kind}:{rx.pattern}" if multiline else kind
+    def _anchor(kind, rx, multiline, first=False):
+        base = f"{kind}:{rx.pattern}" if multiline else kind
+        return f"{base}:first" if first else base
 
     def check(self, ws):
         if not self.targets:
@@ -106,7 +131,7 @@ class ValueParity:
                 skipped_n=ws.skipped_n, findings=[],
                 diagnostic="source is not configured",
             )
-        source_path, source_rx = self.source
+        source_path, source_rx = self.source[0], self.source[1]
         if source_path not in tracked:
             return Result(
                 self.id, State.ERROR, examined_n=0,
@@ -135,22 +160,26 @@ class ValueParity:
             )
         findings = []
         examined_n = 0
-        for path, rx in self.targets:
+        for path, rx, first in self.targets:
             examined_n += 1
             if path not in tracked:
                 findings.append(
                     Finding(self.id, path,
-                            self._anchor("missing", rx, self.multiline),
+                            self._anchor(
+                                "missing", rx, self.multiline, first,
+                            ),
                             message="target missing")
                 )
                 continue
             target_values = self._captures(
-                rx, ws.read(path), multiline=self.multiline,
+                rx, ws.read(path), multiline=self.multiline, first=first,
             )
             if not target_values or any(
                 captured is None for captured, _line in target_values
             ):
-                anchor = self._anchor("missing", rx, self.multiline)
+                anchor = self._anchor(
+                    "missing", rx, self.multiline, first,
+                )
                 message = "target capture missing"
                 if self.multiline:
                     message = f"{message}: {rx.pattern}"
@@ -168,7 +197,9 @@ class ValueParity:
                 findings.append(
                     Finding(
                         self.id, path,
-                        self._anchor("mismatch", rx, self.multiline),
+                        self._anchor(
+                            "mismatch", rx, self.multiline, first,
+                        ),
                         line=line,
                         message=(
                             f"value mismatch: {captured!r} != {value!r}"
@@ -185,22 +216,34 @@ class ValueParity:
         if self.source is None or not self.targets:
             return None
         source_path = self.source[0]
-        target_path, target_rx = self.targets[0]
+        target_path, target_rx, target_first = self.targets[0]
         if self.multiline:
             source = 'version = "1.0.0"\n'
             ok = 'name = "pkg"\nversion = "1.0.0"\n'
             bad = 'name = "pkg"\nversion = "2.0.0"\n'
+            if target_first:
+                ok = 'version = "1.0.0"\nversion = "2.0.0"\n'
+                bad = 'version = "2.0.0"\nversion = "1.0.0"\n'
         else:
             source = 'version = "1.0.0"\n'
             ok = '__version__ = "1.0.0"\n'
             bad = '__version__ = "2.0.0"\n'
-        return source_path, target_path, target_rx, source, ok, bad
+            if target_first:
+                ok = (
+                    '__version__ = "1.0.0"\n'
+                    '__version__ = "2.0.0"\n'
+                )
+                bad = (
+                    '__version__ = "2.0.0"\n'
+                    '__version__ = "1.0.0"\n'
+                )
+        return source_path, target_path, target_rx, target_first, source, ok, bad
 
     def plants(self, ws):
         sample = self._sample()
         if sample is None:
             return
-        source_path, target_path, rx, source, _ok, bad = sample
+        (source_path, target_path, rx, first, source, _ok, bad) = sample
         yield Plant(
             label="mismatch",
             planted_ws=FakeWorkspace(files={
@@ -209,7 +252,7 @@ class ValueParity:
             }),
             expected=(
                 self.id, target_path,
-                self._anchor("mismatch", rx, self.multiline),
+                self._anchor("mismatch", rx, self.multiline, first),
             ),
         )
 
@@ -217,7 +260,7 @@ class ValueParity:
         sample = self._sample()
         if sample is None:
             return FakeWorkspace(files={})
-        source_path, target_path, _rx, source, ok, _bad = sample
+        source_path, target_path, _rx, _first, source, ok, _bad = sample
         return FakeWorkspace(files={
             source_path: source,
             target_path: ok,

@@ -295,8 +295,10 @@ class PluginRegistry:
         methods. Gate plugins must also pass assert_bites; eyes do not.
         configured=True (opt-in) additionally proves configured manifest
         instances of shipped classes via assert_bites, skipping the
-        PluginRegistry instance itself; a class declaring self_test =
-        "sample" reports a visible self_test finding with its reason.
+        PluginRegistry instance itself; a class or instance declaring
+        self_test = "sample" (with self_test_reason, e.g. via
+        sample_limited(check, reason)) is reported as a diagnostic note on
+        the PASS result instead of a finding.
 
     Why:
         A registered plugin with no plants, no floor, or no headings is a
@@ -325,7 +327,7 @@ class PluginRegistry:
         self.configured = configured
 
     def _inspect_contract(self, name, cls, inst, floor, *,
-                          idle_escape, check_self_test):
+                          idle_escape, check_self_test, notes=None):
         findings = []
         target = inst if inst is not None else cls
         if _headings_present(cls.__doc__) != list(_HEADINGS):
@@ -361,16 +363,21 @@ class PluginRegistry:
                     self.id, name, "construct",
                     message=f"{name}: unconstructable"))
                 return findings
+
+        def note_sample():
+            reason = " ".join(str(getattr(
+                inst, "self_test_reason",
+                getattr(cls, "self_test_reason", "sample-only plants"),
+            )).split())
+            note = f"{name}: self_test sample: {reason}"
+            if notes is not None and note not in notes:
+                notes.append(note)
+
         if check_self_test:
             self_test = getattr(
                 inst, "self_test", getattr(cls, "self_test", "config"))
             if self_test == "sample":
-                reason = getattr(
-                    inst, "self_test_reason",
-                    getattr(cls, "self_test_reason", "sample-only plants"))
-                findings.append(Finding(
-                    self.id, name, "self_test",
-                    message=f"{name}: self_test sample: {reason}"))
+                note_sample()
                 return findings
         kind = getattr(inst, "kind", getattr(cls, "kind", "gate"))
         if kind != "eye":
@@ -379,6 +386,13 @@ class PluginRegistry:
             except Exception as exc:
                 if idle_escape and _idle_constructor(inst):
                     return findings
+                if check_self_test:
+                    self_test = getattr(
+                        inst, "self_test",
+                        getattr(cls, "self_test", "config"))
+                    if self_test == "sample":
+                        note_sample()
+                        return findings
                 if idle_escape:
                     findings.append(Finding(
                         self.id, name, "assert_bites",
@@ -394,10 +408,10 @@ class PluginRegistry:
             name, cls, None, _min_surface_of(cls),
             idle_escape=True, check_self_test=False)
 
-    def _inspect_local(self, name, inst):
+    def _inspect_local(self, name, inst, notes=None):
         return self._inspect_contract(
             name, type(inst), inst, getattr(inst, "min_surface", 1),
-            idle_escape=False, check_self_test=self.configured)
+            idle_escape=False, check_self_test=self.configured, notes=notes)
 
     def _manifest_entries(self, ws):
         tracked = set(ws.tracked_files())
@@ -440,13 +454,15 @@ class PluginRegistry:
             findings.extend(self._inspect(name, catalog[name]))
         entries, manifest_findings = self._manifest_entries(ws)
         findings.extend(manifest_findings)
+        notes = []
         for name, inst in entries:
             examined_n += 1
-            findings.extend(self._inspect_local(name, inst))
+            findings.extend(self._inspect_local(name, inst, notes))
         return Result(
             self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=0, findings=findings,
+            diagnostic="; ".join(notes),
         )
 
     def plants(self, ws):

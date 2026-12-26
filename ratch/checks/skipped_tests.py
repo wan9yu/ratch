@@ -1,5 +1,7 @@
 """no-skipped-tests check."""
 import ast
+import re
+from collections import Counter
 
 from ratch.astscan import AstScan
 from ratch.check import Plant
@@ -27,7 +29,20 @@ _ANCHORS = {
 }
 
 
-def _skip_hits(tree, frameworks):
+def _literal_str(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return None
+
+
+def _keyword_literal(call, name):
+    for keyword in call.keywords:
+        if keyword.arg == name:
+            return _literal_str(keyword.value)
+    return None
+
+
+def _skip_hits(tree, frameworks, allow_rules=()):
     scan = AstScan(tree)
     targets = {}
     for framework in frameworks:
@@ -48,7 +63,40 @@ def _skip_hits(tree, frameworks):
                 and node.func.value.id == "self"
             ):
                 hits.append(("self.skipTest", node.lineno))
-    return hits
+    used = set()
+    if "pytest" in frameworks and allow_rules:
+        suppressed = Counter()
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            canonical = scan.canonical(node.func)
+            if "pytest.importorskip" in canonical:
+                if node.args:
+                    module = _literal_str(node.args[0])
+                else:
+                    module = _keyword_literal(node, "modname")
+                if module is not None:
+                    for index, (kind, value, _rx) in enumerate(allow_rules):
+                        if kind == "importorskip" and value == module:
+                            used.add(index)
+                            suppressed[("pytest.importorskip", node.lineno)] += 1
+            if "pytest.mark.skipif" in canonical:
+                reason = _keyword_literal(node, "reason")
+                if reason is not None:
+                    for index, (kind, _value, rx) in enumerate(allow_rules):
+                        if kind == "skipif_reason" and rx.search(reason):
+                            used.add(index)
+                            suppressed[("pytest.mark.skipif", node.lineno)] += 1
+        if suppressed:
+            filtered = []
+            for anchor, lineno in hits:
+                key = (anchor, lineno)
+                if suppressed.get(key, 0) > 0:
+                    suppressed[key] -= 1
+                    continue
+                filtered.append((anchor, lineno))
+            hits = filtered
+    return hits, used
 
 
 class NoSkippedTests:
@@ -87,7 +135,7 @@ class NoSkippedTests:
     tolerates_unparseable = False
 
     def __init__(self, min_surface=1, paths=None, exclude_paths=(),
-                 frameworks=("pytest", "unittest")):
+                 frameworks=("pytest", "unittest"), allow=()):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         frameworks = tuple(frameworks)
@@ -97,14 +145,41 @@ class NoSkippedTests:
             raise ValueError(
                 "frameworks must be a nonempty subset of pytest, unittest"
             )
+        rules = []
+        for entry in allow:
+            try:
+                kind, value = entry
+            except (TypeError, ValueError):
+                raise ValueError(
+                    "allow entries must be (kind, value) pairs"
+                ) from None
+            if kind not in ("importorskip", "skipif_reason"):
+                raise ValueError(
+                    "allow kind must be importorskip or skipif_reason"
+                )
+            if not isinstance(value, str) or not value:
+                raise ValueError("allow value must be a nonempty string")
+            rx = None
+            if kind == "skipif_reason":
+                try:
+                    rx = re.compile(value)
+                except re.error as exc:
+                    raise ValueError(
+                        f"invalid skipif_reason regex: {exc}"
+                    ) from exc
+            rules.append((kind, value, rx))
+        if rules and "pytest" not in frameworks:
+            raise ValueError("allow requires the pytest framework")
         self.min_surface = min_surface
         self.paths = None if paths is None else tuple(paths)
         self.exclude_paths = tuple(exclude_paths)
         self.frameworks = frameworks
+        self._allow_rules = tuple(rules)
 
     def check(self, ws):
         findings = []
         examined_n = 0
+        used = set()
         for path in ws.tracked_files():
             if not in_test_scope(path, self.paths, self.exclude_paths):
                 continue
@@ -112,11 +187,24 @@ class NoSkippedTests:
             tree = ws.ast(path)
             if tree is None:
                 continue
-            for anchor, lineno in _skip_hits(tree, self.frameworks):
+            hits, local_used = _skip_hits(
+                tree, self.frameworks, self._allow_rules,
+            )
+            used.update(local_used)
+            for anchor, lineno in hits:
                 findings.append(
                     Finding(self.id, path, anchor, line=lineno,
                             message=f"skipped test: {anchor}")
                 )
+        for index, (kind, value, _rx) in enumerate(self._allow_rules):
+            if index in used:
+                continue
+            findings.append(
+                Finding(
+                    self.id, "<allow>", f"allow:{kind}:{value}",
+                    message=f"stale skip allow: {kind}={value}",
+                )
+            )
         return Result(
             self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n,
@@ -124,9 +212,12 @@ class NoSkippedTests:
         )
 
     def exemptions(self):
-        return [
+        entries = [
             ("exclude_paths", glob) for glob in self.exclude_paths
         ]
+        for kind, value, _rx in self._allow_rules:
+            entries.append((f"skip_allow_{kind}", value))
+        return entries
 
     def scopes(self):
         return path_scopes(self.paths)
@@ -169,6 +260,28 @@ class NoSkippedTests:
 
     def fixture(self, kit):
         path = sample_path(self.paths, self.exclude_paths, suffix=".py")
+        lines = []
+        for kind, value, rx in self._allow_rules:
+            if kind == "importorskip":
+                lines.append("import pytest\n"
+                             f"pytest.importorskip({value!r})")
+            else:
+                reason = value
+                if rx is not None and rx.search(reason) is None:
+                    reason = value.lstrip("^").rstrip("$")
+                if rx is not None and rx.search(reason) is None:
+                    raise ValueError(
+                        "cannot synthesize skipif reason matching "
+                        f"{value!r}; use sample_limited(instance, reason)"
+                    )
+                lines.append(
+                    "import pytest\n"
+                    f"@pytest.mark.skipif(True, reason={reason!r})\n"
+                    "def test_ok():\n"
+                    "    pass"
+                )
+        if not lines:
+            lines.append("def test_ok():\n    assert 1 == 1")
         return FakeWorkspace(files={
-            path: "def test_ok():\n    assert 1 == 1\n",
+            path: "\n".join(lines) + "\n",
         })

@@ -89,6 +89,20 @@ def labelled(check, label):
     check.label = label
     return check
 
+
+def sample_limited(check, reason):
+    """Declare a check instance's configured self-test sample-limited.
+
+    The declaration is explicit (visible in code review) and surfaces as a
+    diagnostic note under PluginRegistry(configured=True) instead of silently
+    skipping proof.
+    """
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError("sample_limited reason must be a nonempty string")
+    check.self_test = "sample"
+    check.self_test_reason = " ".join(reason.split())
+    return check
+
 if TYPE_CHECKING:
     # TYPE_CHECKING-only: resolves the Workspace forward reference for
     # static type checkers; not imported at runtime (no ratch code calls

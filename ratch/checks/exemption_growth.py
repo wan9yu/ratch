@@ -208,10 +208,14 @@ class ExemptionGrowth:
         Compare normalized exemptions from the current view's manifest
         against the manifest at anchor (default "HEAD", so worktree or
         index versus HEAD). Any commit-ish ancestor of HEAD can be the
-        anchor (pinned SHA, tag, or merge-base); first adoption pins the
-        anchor at the adoption commit or tag so the delta is zero and no
-        waiver is needed. Path and regex exemptions (allow_regex,
-        identity_allow_regex when track_allow_regex=True, the default)
+        anchor (pinned SHA, tag, or merge-base); when the adopting commit
+        introduces budgets, first adoption is a two-commit sequence:
+        commit 1 adds the manifest and budgets without ExemptionGrowth,
+        commit 2 adds ExemptionGrowth(anchor=<commit1>) so the delta is
+        zero and no waiver or re-anchor trailer is needed. Path and regex
+        exemptions (allow_regex,
+        identity_allow_regex, skip_allow_importorskip,
+        skip_allow_skipif_reason when track_allow_regex=True, the default)
         use multiset growth. Budget exemptions ("budget", path, cap) are
         directional: a new budget or a raised cap is growth; lowering or
         removing a budget is not; conflicting caps for one check/path are
