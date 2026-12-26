@@ -39,8 +39,10 @@ schema_version 1; list JSON on manifest failure still emits catalog entries
 with `manifest_error` and exits 3. `ratch diff old.json new.json` compares two
 reports (new or higher-count findings, state regressions, vanished entries;
 eyes listed separately; exit 0/1/3), with `--format json` emitting
-schema_version 1; `examples/new_code_diff.py` remains a minimal standalone
-example.
+schema_version 1; `examples/new_code_diff.py` is deprecated (use the built-in
+`ratch diff old.json new.json`; removal in 0.3.0). Deprecated APIs
+(`NoPytestSkip`, `collect_exemptions`) emit `DeprecationWarning`; surface them
+with `PYTHONWARNINGS=default::DeprecationWarning`.
 
 Local checks start from `examples/custom_check.py`: required members are
 id, check(ws), plants(ws), fixture(kit); optional members use strict getattr

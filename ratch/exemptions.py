@@ -1,4 +1,5 @@
 """Shared exemption collection for liveness and growth checks."""
+import warnings
 import datetime
 import re
 from collections.abc import Iterable
@@ -98,9 +99,15 @@ def _entry(owner, entry):
 def collect_exemptions(checks):
     """Return (check_id, kind, glob) entries for checks' exemption hooks.
 
-    Compatibility helper: trailing reserved items are ignored. Use
-    collect_exemption_records when kind-specific extras are needed.
+    Deprecated compatibility helper (removal in 0.3.0): trailing reserved
+    items are ignored. Use collect_exemption_records when kind-specific
+    extras are needed. Emits DeprecationWarning on call.
     """
+    warnings.warn(
+        "collect_exemptions is deprecated; use collect_exemption_records; "
+        "removal in 0.3.0",
+        DeprecationWarning, stacklevel=2,
+    )
     entries = []
     for check in checks:
         owner = getattr(check, "id", repr(check))

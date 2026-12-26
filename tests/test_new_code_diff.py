@@ -2,6 +2,8 @@ import importlib
 import importlib.util
 import json
 
+import pytest
+
 from ratch.reporter import report_to_dict
 from ratch.result import Finding, Result, State
 from ratch.runner import Entry, RunReport
@@ -51,7 +53,8 @@ def new_code_diff_should_report_a_new_finding_when_the_anchor_is_absent_from_the
         _gate_entry("gate-a", [old]), _gate_entry("gate-b", [new]),
     ))
 
-    code = _DIFF.main([str(base), str(head)])
+    with pytest.warns(DeprecationWarning):
+        code = _DIFF.main([str(base), str(head)])
     out = capsys.readouterr().out
 
     assert code == 1
@@ -72,7 +75,8 @@ def new_code_diff_should_ignore_display_only_changes_when_the_identity_matches(t
     _write(base, _report(_gate_entry("gate-a", [old])))
     _write(head, _report(_gate_entry("gate-a", [moved])))
 
-    code = _DIFF.main([str(base), str(head)])
+    with pytest.warns(DeprecationWarning):
+        code = _DIFF.main([str(base), str(head)])
     out = capsys.readouterr().out
 
     assert code == 0
@@ -85,7 +89,8 @@ def new_code_diff_should_exit_two_when_a_report_is_malformed(tmp_path, capsys):
     base.write_text("{}", encoding="utf-8")
     head.write_text("{}", encoding="utf-8")
 
-    code = _DIFF.main([str(base), str(head)])
+    with pytest.warns(DeprecationWarning):
+        code = _DIFF.main([str(base), str(head)])
     err = capsys.readouterr().err
 
     assert code == 2
@@ -98,7 +103,8 @@ def new_code_diff_should_exit_two_when_a_report_is_not_an_object(tmp_path, capsy
     base.write_text("[]", encoding="utf-8")
     head.write_text("{}", encoding="utf-8")
 
-    code = _DIFF.main([str(base), str(head)])
+    with pytest.warns(DeprecationWarning):
+        code = _DIFF.main([str(base), str(head)])
     err = capsys.readouterr().err
 
     assert code == 2
@@ -110,7 +116,8 @@ def new_code_diff_should_exit_two_when_a_report_file_is_missing(tmp_path, capsys
     head = tmp_path / "head.json"
     _write(head, _report())
 
-    code = _DIFF.main([str(missing), str(head)])
+    with pytest.warns(DeprecationWarning):
+        code = _DIFF.main([str(missing), str(head)])
     err = capsys.readouterr().err
 
     assert code == 2

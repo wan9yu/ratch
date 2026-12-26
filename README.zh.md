@@ -35,7 +35,9 @@ python -m ratch diff old.json new.json --format json
 选择检查；`--staged` 扫 index。`ratch list` 标 enabled / catalog / meta；
 `ratch describe ID` 打印 docstring。发现 JSON 为 schema_version 1；
 list JSON 在 manifest 加载失败时仍列出 catalog 条目并带 `manifest_error`，
-退出 3。`ratch diff old.json new.json` 比较两份报告（新增或计数上升、状态变差、条目消失；眼睛单列；退出 0/1/3），`--format json` 输出 schema_version 1；`examples/new_code_diff.py` 保留为最小独立示例。
+退出 3。`ratch diff old.json new.json` 比较两份报告（新增或计数上升、状态变差、条目消失；眼睛单列；退出 0/1/3），`--format json` 输出 schema_version 1；`examples/new_code_diff.py` 已标记弃用（请用内置 `ratch diff old.json new.json`，0.3.0 移除）。
+弃用 API（`NoPytestSkip`、`collect_exemptions`）会发出 `DeprecationWarning`；可用
+`PYTHONWARNINGS=default::DeprecationWarning` 在 CI 中显示。
 
 写本地检查可从 `examples/custom_check.py` 起步：必需成员为 id、check(ws)、
 plants(ws)、fixture(kit)；可选成员用严格 getattr 默认值；`verdict()` 生成

@@ -1,5 +1,7 @@
 import subprocess
 
+import pytest
+
 from ratch.checks.exemption_growth import ExemptionGrowth
 from ratch.exemptions import collect_exemption_records, collect_exemptions
 from ratch.registry import load_manifest_source
@@ -30,14 +32,16 @@ _FROZEN_0_2_2_MANIFEST = (
 
 
 def anchor_compat_should_load_a_frozen_0_2_2_manifest_when_current_ratch_loads_it():
-    module = load_manifest_source(
-        _FROZEN_0_2_2_MANIFEST, "ratch_anchor_compat_frozen",
-    )
+    with pytest.warns(DeprecationWarning):
+        module = load_manifest_source(
+            _FROZEN_0_2_2_MANIFEST, "ratch_anchor_compat_frozen",
+        )
 
     checks = list(module.CHECKS)
     ids = [check.id for check in checks]
     records = collect_exemption_records(checks)
-    triples = collect_exemptions(checks)
+    with pytest.warns(DeprecationWarning):
+        triples = collect_exemptions(checks)
 
     assert len(checks) == 7
     assert "no-pytest-skip" in ids

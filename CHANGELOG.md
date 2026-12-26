@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.2.12
+
+### Deprecated
+
+- `NoPytestSkip`, `collect_exemptions`, and `examples/new_code_diff.py` now
+  emit `DeprecationWarning` naming their replacement and 0.3.0 removal target;
+  docstrings updated. Surface warnings with
+  `PYTHONWARNINGS=default::DeprecationWarning` (black-box tested). No global
+  filterwarnings error; internal ratch check runs clean under
+  `PYTHONWARNINGS=error::DeprecationWarning`.
+
+### Added
+
+- `ExemptionLiveness` scope plants/fixture under `check_scopes=True` (stale
+  explicit scope plant + live scope fixture) so configured self-test proves
+  the strict branch.
+
+### Changed
+
+- ratch dogfood: `ratch_checks.py` uses `ExemptionLiveness(check_scopes=True)`
+  and `NoSkippedTests(paths=("tests/*.py",))` (behavior-equivalent explicit
+  scope); ratch re-anchors `ExemptionGrowth` from v0.2.1 to v0.2.11 with a
+  `Ratch-Reanchor: v0.2.1 -> v0.2.11` commit trailer (delta zero, no waiver);
+  `_ID_ALIASES` remains for adopters until they re-anchor past post-0.2.3
+  manifests.
+- Roadmap 0.3.0 reframed as liveness-by-default (flip validated strict
+  defaults, remove already-warned legacy, conditional `_ID_ALIASES` removal,
+  keep State.WARN, schema v1/catalog 28/25, schema v2/PathScope deferred);
+  CONTRACT deprecation policy/versioning updated; README EN/ZH notes.
+
+### Notes
+
+- No default flips, no API removals, no schema_version change, catalog 28 /
+  enabled 25 unchanged.
+
 ## 0.2.11
 
 ### Added

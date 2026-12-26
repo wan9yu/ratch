@@ -10,6 +10,7 @@ exits 1 when new findings exist, 0 when none, and 2 on malformed input.
 """
 import json
 import sys
+import warnings
 
 
 def _identities(report):
@@ -47,6 +48,11 @@ def _load(path):
 
 
 def main(argv=None):
+    warnings.warn(
+        "examples/new_code_diff.py is deprecated; use the built-in "
+        "ratch diff command; removal in 0.3.0",
+        DeprecationWarning, stacklevel=2,
+    )
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 2:
         print("usage: new_code_diff.py BASE.json HEAD.json", file=sys.stderr)

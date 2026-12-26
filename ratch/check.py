@@ -19,6 +19,8 @@ Optional members are read with strict defaults via getattr:
   and JSON) instead of a finding or a silent skip; undeclared/unprovable
   configs still FAIL. Default PluginRegistry(configured=False) skips
   shipped-class manifest instances (0.2.6 behavior).
+- Deprecations: NoPytestSkip and collect_exemptions emit DeprecationWarning
+  and are removed in 0.3.0; examples/new_code_diff.py warns in main().
 - ExemptionGrowth re-anchor audit: anchor manifests recording an older
   ExemptionGrowth anchor require a `Ratch-Reanchor: <old> -> <new>` commit
   trailer in anchor..HEAD (missing FAIL anchor reanchor, malformed ERROR;

@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.2.11)
-Baseline: ratch 0.2.11, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.2.12)
+Baseline: ratch 0.2.12, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
 
 0.2.x is the forward development line: additive features, soundness
 fixes, labelled breaking cleanups and continuous refactoring are allowed
@@ -152,11 +152,45 @@ as warnings exit 0 (#35); ValueParity per-target `{"first": True}` selector
 with :first anchors (#43); README EN/ZH recipes for docstrings/skips/single-job
 CI/budgets two-commit adoption (#36/#38); CHANGELOG labels. Catalog 28/25.
 
-### 0.3.0 — deliberate redesign (reserved)
+### 0.2.12 — Deprecation Bridge & Dogfood (shipped)
 
-- Remove compatibility aliases (e.g. legacy `NoPytestSkip` module/id),
-  flip defaults validated in 0.2.x, and redesign the exemption/report
-  model (schema v2) if needed. Not a routine cleanup release.
+Runtime DeprecationWarnings for NoPytestSkip, collect_exemptions, and
+examples/new_code_diff.py (removal target 0.3.0; visible with
+PYTHONWARNINGS=default::DeprecationWarning, tested black-box); ratch's own
+manifest dogfoods `ExemptionLiveness(check_scopes=True)` with an explicit
+behavior-equivalent `NoSkippedTests(paths=("tests/*.py",))` scope and new
+check_scopes plants/fixture; ratch re-anchors `v0.2.1 -> v0.2.11` with a
+Ratch-Reanchor commit trailer; adopter manifests audited read-only for the
+strict-flip gate; roadmap/CONTRACT reframed around 0.3.0 liveness-by-default,
+deprecation policy, README EN/ZH notes, CHANGELOG 0.2.12. No default flips,
+no removals, schema v1 / catalog 28/25 unchanged.
+
+### 0.3.0 — Liveness-by-default (deliberate redesign)
+
+Unique value: proof-of-liveness as the out-of-box contract, not rule
+breadth. ratch must make stale exemptions, broken proof, and anchor drift
+fail without opting in, and keep every relaxation visible and ratcheted.
+
+- Flip already-validated strict defaults to on (explicit opt-outs stay
+  available): `PluginRegistry(configured=True)` (dogfooded since 0.2.7,
+  synthesis fixed 0.2.11), `ExemptionLiveness(check_scopes=True)` (dogfooded
+  in 0.2.12), `NoAiSignatures(fail_stale=True)` (only bites explicit allow=
+  relaxations). Flip gate: adopter omit-kwargs/configured audit completed
+  during 0.2.12 before landing.
+- Remove already-warned legacy: `NoPytestSkip` module/id,
+  `collect_exemptions`, `examples/new_code_diff.py`; `_ID_ALIASES` only
+  after adopter anchors move past post-0.2.3 manifests with old ids,
+  exemptions, or no-pytest-skip waivers in anchor..HEAD (ratch re-anchors in
+  0.2.12; adopters must re-anchor with a Ratch-Reanchor trailer before 0.3.0).
+  Keep `State.WARN` (reserved and coerced to ERROR, never emitted) and the
+  legacy list tolerance in anchor script parsing.
+- Schema v1 report/diff/discovery stays byte-compatible; catalog 28/25
+  unchanged; single atomic release; CHANGELOG labels every removed id and
+  can-newly-FAIL; migration guide (upgrade >=0.2.12, re-anchor, run strict
+  defaults on consumers, then 0.3.0).
+- Deferred until consumer evidence: schema v2, PathScope.
+- 1.0 still requires at least one external consumer in the wild; ratch-sarif
+  is maintainer-owned, so external gate/report usage remains the adoption gap.
 
 ### 1.0 — after one external consumer
 
@@ -184,9 +218,10 @@ CI/budgets two-commit adoption (#36/#38); CHANGELOG labels. Catalog 28/25.
 
 ## Deferred (not refused)
 
-- PathScope, schema v2, and legacy/alias removals stay 0.3.0 (CONTRACT.md
-  and schema v1 files shipped in 0.2.10).
-- External report-consumer tool remains a separate-repo parallel track.
+- Legacy/alias removals land in 0.3.0; PathScope and schema v2 remain
+  deferred until consumer evidence (CONTRACT.md and schema v1 files shipped
+  in 0.2.10; ratch-sarif v0.1.0 is the maintainer report consumer).
+- External report-consumer adoption remains a separate-repo parallel track.
 
 ## Discipline (躾)
 

@@ -300,8 +300,31 @@ class ExemptionLiveness:
                 self.id, "confined-import", "allow_paths:missing/**",
             ),
         )
+        if self.check_scopes:
+            yield Plant(
+                label="stale-scope",
+                planted_ws=FakeWorkspace(files={
+                    MANIFEST_NAME: (
+                        "from ratch.checks.skipped_tests import "
+                        "NoSkippedTests\n"
+                        "CHECKS = [NoSkippedTests(paths=('missing/**',))]\n"
+                    ),
+                    "README.md": "The ratchet turns one way.\n",
+                }),
+                expected=(
+                    self.id, "no-skipped-tests", "scope:paths:missing/**",
+                ),
+            )
 
     def fixture(self, kit):
+        if self.check_scopes:
+            return FakeWorkspace(files={
+                MANIFEST_NAME: (
+                    "from ratch.checks.skipped_tests import NoSkippedTests\n"
+                    "CHECKS = [NoSkippedTests(paths=('tests/*.py',))]\n"
+                ),
+                "tests/test_a.py": "x = 1\n",
+            })
         return FakeWorkspace(files={
             MANIFEST_NAME: _manifest_exclude("docs/**"),
             "README.md": "The ratchet turns one way.\n",

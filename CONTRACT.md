@@ -63,10 +63,24 @@ out of core. Published external consumer: `ratch-sarif` 0.1.0
 permission/private/fork-PR-friendly output; it is a separate zero-runtime-
 dependency repository/package and reads report JSON only.
 
+## Deprecations
+
+Deprecated compatibility APIs emit `DeprecationWarning` at use and are
+documented in CHANGELOG/README with a removal target (0.3.0):
+`NoPytestSkip` -> `NoSkippedTests`, `collect_exemptions` ->
+`collect_exemption_records`, `examples/new_code_diff.py` -> built-in
+`ratch diff old.json new.json`. DeprecationWarnings are hidden by default
+outside `__main__`; surface them in CI with
+`PYTHONWARNINGS=default::DeprecationWarning`.
+
 ## Versioning
 
 0.2.x is the forward line for additive features, soundness fixes, labelled
-breaking cleanups, and refactoring. 0.3.0 is reserved for a deliberate
-redesign (legacy alias removal, default flips, possibly schema v2). 1.0
+breaking cleanups, deprecation warnings, and refactoring. 0.3.0 is the
+liveness-by-default deliberate redesign: flip validated strict defaults
+(`PluginRegistry(configured=True)`, `ExemptionLiveness(check_scopes=True)`,
+`NoAiSignatures(fail_stale=True)`) with explicit opt-outs, remove
+already-warned legacy APIs (and `_ID_ALIASES` only after adopters re-anchor),
+keep schema v1/catalog 28, and leave schema v2/PathScope deferred. 1.0
 requires at least one external consumer of gates or report JSON, a stable
 contract/schema, and no pending deprecations.

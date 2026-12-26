@@ -1,7 +1,8 @@
-"""No-pytest-skip check."""
+"""No-pytest-skip check (deprecated; use NoSkippedTests; removal in 0.3.0)."""
 from __future__ import annotations
 
 import ast
+import warnings
 
 from ratch.check import Plant
 from ratch.checks import in_test_scope, path_scopes
@@ -30,6 +31,10 @@ class NoPytestSkip:
         scope and exclude_paths always subtracts. Consumers with e2e
         hardware skips should pass paths= for the invariant glob.
 
+    Deprecated:
+        Use NoSkippedTests; NoPytestSkip is kept for old anchor manifests
+        and emits DeprecationWarning. Removal target: 0.3.0.
+
     Why:
         skip turns a gate into a silent pass; invariants must fail
         out loud with pytest.fail instead.
@@ -50,6 +55,11 @@ class NoPytestSkip:
     tolerates_unparseable = False
 
     def __init__(self, min_surface=1, paths=None, exclude_paths=()):
+        warnings.warn(
+            "NoPytestSkip is deprecated; use NoSkippedTests; "
+            "removal in 0.3.0",
+            DeprecationWarning, stacklevel=2,
+        )
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
