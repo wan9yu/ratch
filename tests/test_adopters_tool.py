@@ -54,7 +54,7 @@ def _public_fetch(url, token=None):
         return {
             "type": "file",
             "content": base64.b64encode(
-                b"ratch==0.2.5 ratch==0.2.6 ratch==0.2.10"
+                b"ratch==0.2.5 ratch==0.2.6 ratch==0.2.10 ratch==0.2.11"
             ).decode("ascii"),
         }
     return {"private": False, "archived": False, "default_branch": "main"}

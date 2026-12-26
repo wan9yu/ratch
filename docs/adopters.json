@@ -9,7 +9,7 @@
       "manifest": "ratch_checks.py",
       "workflow": ".github/workflows/test.yml",
       "pin_source": "pyproject.toml",
-      "ratch_pin": "ratch==0.2.10",
+      "ratch_pin": "ratch==0.2.11",
       "verified": "2026-12-26"
     },
     {
@@ -20,7 +20,7 @@
       "manifest": "ratch_checks.py",
       "workflow": ".github/workflows/ci.yml",
       "pin_source": ".github/workflows/ci.yml",
-      "ratch_pin": "ratch==0.2.10",
+      "ratch_pin": "ratch==0.2.11",
       "verified": "2026-12-26"
     },
     {
