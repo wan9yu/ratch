@@ -63,9 +63,11 @@ None. ratch.testing provides FakeWorkspace, FakeClock, assert_bites and
 make_tmp_repo.
 
 Versioning: pre-1.0. 0.2.x is the forward development line and may carry
-additive features, soundness fixes, labelled breaking cleanups and
-continuous refactoring (CHANGELOG lists every can-newly-FAIL, renamed or
-removed id). 0.3.0 is reserved for a deliberate redesign. Public
+additive features, soundness fixes, labelled breaking cleanups, deprecation
+warnings and continuous refactoring (CHANGELOG lists every can-newly-FAIL,
+renamed or removed id). 0.3.0 is the liveness-by-default deliberate
+redesign: flip validated strict defaults, remove already-warned legacy
+APIs, keep schema v1; schema v2/PathScope stay deferred. Public
 manifest-facing import paths and constructor kwargs used by anchor
 manifests keep compatibility aliases through 0.2.x and are removed in
 0.3.0. Finding identity is (label, rule_id, path, anchor); line and

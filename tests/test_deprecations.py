@@ -42,4 +42,5 @@ def deprecations_should_be_visible_when_pythonwarnings_enables_them(tmp_path):
     )
 
     assert "NoPytestSkip is deprecated" in proc.stderr
-    assert proc.returncode in (0, 2)
+    assert "use NoSkippedTests" in proc.stderr
+    assert proc.returncode == 2

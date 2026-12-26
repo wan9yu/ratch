@@ -1,4 +1,4 @@
-"""Deprecated minimal example: prefer the built-in ``ratch diff`` command.
+"""Deprecated minimal example (removal in 0.3.0): prefer ``ratch diff``.
 
 Show findings in a head JSON report that are absent from a base report.
 

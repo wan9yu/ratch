@@ -350,3 +350,13 @@ def sample_limited_should_set_declaration_when_reason_is_valid():
 
     assert getattr(check, "self_test") == "sample"
     assert "cannot synthesize x" in getattr(check, "self_test_reason")
+
+
+def exemption_liveness_should_bite_scopes_when_check_scopes_enabled(tmp_path):
+    from ratch.checks.exemption_liveness import ExemptionLiveness
+    from ratch.testing import assert_bites
+    check = ExemptionLiveness(check_scopes=True)
+
+    assert_bites(check, tmp_path)
+
+    assert check.id == "exemption-liveness"

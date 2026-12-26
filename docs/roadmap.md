@@ -160,8 +160,8 @@ PYTHONWARNINGS=default::DeprecationWarning, tested black-box); ratch's own
 manifest dogfoods `ExemptionLiveness(check_scopes=True)` with an explicit
 behavior-equivalent `NoSkippedTests(paths=("tests/*.py",))` scope and new
 check_scopes plants/fixture; ratch re-anchors `v0.2.1 -> v0.2.11` with a
-Ratch-Reanchor commit trailer; adopter manifests audited read-only for the
-strict-flip gate; roadmap/CONTRACT reframed around 0.3.0 liveness-by-default,
+Ratch-Reanchor commit trailer; adopter manifests must be audited read-only
+for the strict-flip gate; roadmap/CONTRACT reframed around 0.3.0 liveness-by-default,
 deprecation policy, README EN/ZH notes, CHANGELOG 0.2.12. No default flips,
 no removals, schema v1 / catalog 28/25 unchanged.
 
@@ -175,8 +175,8 @@ fail without opting in, and keep every relaxation visible and ratcheted.
   available): `PluginRegistry(configured=True)` (dogfooded since 0.2.7,
   synthesis fixed 0.2.11), `ExemptionLiveness(check_scopes=True)` (dogfooded
   in 0.2.12), `NoAiSignatures(fail_stale=True)` (only bites explicit allow=
-  relaxations). Flip gate: adopter omit-kwargs/configured audit completed
-  during 0.2.12 before landing.
+  relaxations). Flip gate: adopter omit-kwargs/configured audit must be
+  completed before landing (read-only clones; no edits to adopter repos).
 - Remove already-warned legacy: `NoPytestSkip` module/id,
   `collect_exemptions`, `examples/new_code_diff.py`; `_ID_ALIASES` only
   after adopter anchors move past post-0.2.3 manifests with old ids,
