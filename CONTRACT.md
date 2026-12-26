@@ -44,10 +44,14 @@ documented in `ratch/diff.py` and the CHANGELOG.
 
 `ratch list --format json` and `ratch describe ID --format json` emit
 schema_version 1 discovery documents with `ratch_version`; list entries carry
-`name`, `kind`, `status`; describe carries `name`, `kind`, `doc`,
-`signature`; manifest load failures in list JSON include `manifest_error` and
-exit 3. JSON error documents use `{"schema_version": 1, "error": "..."}`
-with a stderr line and exit 3 (diff usage errors print stderr and exit 3).
+`name`, `kind`, `status`, and enabled manifest-local checks are appended
+additively with `source: "manifest"` (catalog entries omit source and sort
+before a colliding local label); describe carries `name`, `kind`, `doc`,
+`signature`, and `source: "manifest"` when resolved from the active manifest
+after a catalog miss; unknown ids still exit 3; manifest load failures in list
+JSON include `manifest_error` and exit 3. JSON error documents use
+`{"schema_version": 1, "error": "..."}` with a stderr line and exit 3 (diff
+usage errors print stderr and exit 3).
 
 ## External consumers
 

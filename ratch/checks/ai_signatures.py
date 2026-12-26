@@ -54,8 +54,11 @@ class NoAiSignatures:
         scanned range; unused entries FAIL (path <allow>, anchor the
         pattern). Liveness is over the scanned range only: with rng= a
         pre-range allow is stale, and history is immutable so this mostly
-        catches typos. Shallow early-returns skip stale checks. exemptions()
-        exposes allow= as allow_regex and identity_allow= as
+        catches typos. A valid full-SHA rng..HEAD with zero commits and no
+        other examined surface returns NOT_APPLICABLE with measured
+        "0 commits in range" and skips fail_stale; symbolic "HEAD" is not a
+        valid rng (ERROR). Shallow early-returns skip stale checks.
+        exemptions() exposes allow= as allow_regex and identity_allow= as
         identity_allow_regex for exemption-growth.
 
     Why:

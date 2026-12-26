@@ -7,7 +7,7 @@ from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 
-def _pin_pair(value, label, multiline=False):
+def _pin_pair(value, label, multiline=False, allow_selector=True):
     if isinstance(value, (str, bytes)):
         raise ValueError(
             f"{label} must be (path, pattern) or (path, pattern, "
@@ -28,6 +28,10 @@ def _pin_pair(value, label, multiline=False):
     path, pattern = items[0], items[1]
     first = False
     if len(items) == 3:
+        if not allow_selector:
+            raise ValueError(
+                f"{label} does not accept a selector"
+            )
         selector = items[2]
         if not isinstance(selector, dict) or set(selector) - {"first"}:
             raise ValueError(
@@ -53,7 +57,11 @@ class ValueParity:
         Every targets=((path, regex), ...) entry is checked: a missing
         target file, no match, or an empty capture is FAIL, and every
         captured value must equal the source value (all target matches
-        are compared). multiline=False (default) matches target regexes
+        are compared by default). An optional third target selector
+        (path, regex, {"first": True}) compares only the first match
+        (missing still FAIL; anchor appends :first; {"first": False}
+        behaves as the default; source does not accept a selector).
+        multiline=False (default) matches target regexes
         line by line; multiline=True matches them against the whole file
         with re.MULTILINE (source stays line-wise unique), includes the
         pattern in multiline anchors, and sets Finding.line from the
@@ -92,7 +100,9 @@ class ValueParity:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
         self.multiline = multiline
-        self.source = None if source is None else _pin_pair(source, "source")
+        self.source = None if source is None else _pin_pair(
+            source, "source", allow_selector=False,
+        )
         self.targets = tuple(
             _pin_pair(target, "target", multiline=multiline)
             for target in targets

@@ -14,8 +14,10 @@ Optional members are read with strict defaults via getattr:
   manifest fails to load (exit 3); unlabeled checks use id / id#n
 - self_test: "config" (default) or "sample" (with self_test_reason).
   PluginRegistry(configured=True) proves configured manifest instances via
-  assert_bites; a "sample" declaration emits a visible self_test finding
-  instead of a silent skip. Default PluginRegistry(configured=False) skips
+  assert_bites; a "sample" declaration (or sample_limited(check, reason))
+  emits a single-line diagnostic note on the PASS result (visible in text
+  and JSON) instead of a finding or a silent skip; undeclared/unprovable
+  configs still FAIL. Default PluginRegistry(configured=False) skips
   shipped-class manifest instances (0.2.6 behavior).
 - ExemptionGrowth re-anchor audit: anchor manifests recording an older
   ExemptionGrowth anchor require a `Ratch-Reanchor: <old> -> <new>` commit
@@ -24,8 +26,13 @@ Optional members are read with strict defaults via getattr:
 - exemptions(): iterable of (kind, value, *reserved) tuples consumed by
   exemption-liveness and exemption-growth. Path kinds exclude_paths /
   allow_paths / attr_allow_paths carry globs; allow_regex /
-  identity_allow_regex carry patterns; budget is ("budget", path, cap)
-  with a non-bool int cap. Trailing items on other kinds are reserved
+  identity_allow_regex / skip_allow_importorskip /
+  skip_allow_skipif_reason carry patterns; budget is ("budget", path, cap)
+  with a non-bool int cap. skip_allow_* kinds are regex-like for growth
+  waivers (`Ratch-Exemption-Growth: <id> skip_allow_importorskip <module>`
+  or `... skip_allow_skipif_reason <regex rest-of-line>`), tracked unless
+  track_allow_regex=False, and skipped by path liveness (NoSkippedTests
+  reports stale allow entries itself). Trailing items on other kinds are reserved
   and ignored. Exemptions can carry an expiry via until(value, expires)
   on the value (or budget cap): exemption-liveness validates exact
   YYYY-MM-DD dates (expired FAIL, malformed ERROR) and reports the

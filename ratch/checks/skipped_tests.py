@@ -112,9 +112,16 @@ class NoSkippedTests:
         pytest.importorskip (any load of those canonical names, aliases
         resolved). unittest: @unittest.skip/skipIf/skipUnless
         (class/method/function), self.skipTest on literal self, raise
-        unittest.SkipTest (any load). xfail and expectedFailure are not
-        skip; strings, comments, dynamic getattr and other receivers are
-        ignored. One finding per AST occurrence, with line numbers.
+        unittest.SkipTest (any load). allow=() accepts structured
+        (kind, value) rules: ("importorskip", module) for a literal
+        pytest.importorskip positional/modname argument, and
+        ("skipif_reason", regex) for a literal skipif reason keyword;
+        dynamic/non-literal constructs stay findings, stale allow FAIL,
+        and allow entries surface as skip_allow_importorskip /
+        skip_allow_skipif_reason exemptions for growth ratcheting.
+        xfail and expectedFailure are not skip; strings, comments,
+        dynamic getattr and other receivers are ignored. One finding per
+        AST occurrence, with line numbers.
 
     Why:
         skip turns a gate into a silent pass; invariants must fail out

@@ -329,3 +329,12 @@ def no_forbidden_literal_should_bite_history_plants_when_configured_for_history(
     assert_bites(check, tmp_path)
 
     assert check.id
+
+
+def no_forbidden_literal_should_sample_whitespace_literal_when_checked(tmp_path):
+    from ratch.testing import assert_bites
+    check = NoForbiddenLiteral(patterns=("Made with",))
+
+    assert_bites(check, tmp_path)
+
+    assert check.id

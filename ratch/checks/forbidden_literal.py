@@ -124,9 +124,9 @@ def _sample_regex(pattern):
             if e in "nrtbfv":
                 return None
             if e in "sdwDSW":
-                if e == "s" or e in "SW":
+                if e in "SWD":
                     return None
-                atom = "0" if e == "d" else "a"
+                atom = {"d": "0", "w": "a", "s": " "}[e]
             else:
                 atom = e
             out.append(atom)
@@ -172,7 +172,8 @@ def _sample_for(pattern):
         sample = _sample_regex(alternative)
         if (
             sample
-            and not any(ch.isspace() or ord(ch) < 32 for ch in sample)
+            and not any(ord(ch) < 32 for ch in sample)
+            and sample == " ".join(sample.split())
             and rx.search(sample)
         ):
             return sample
@@ -212,6 +213,10 @@ class NoForbiddenLiteral:
         A three-vector scan (content, filename, HEAD commit) used in
         production repositories before this library; the banned token
         is written with a bracket break so the guard never spells it.
+        plants synthesize bounded regex samples (classes/ranges/quantifiers/
+        escapes, verified with re.search, control chars rejected); patterns
+        outside the sampler raise ValueError naming sample_limited, and a
+        manifest can declare sample_limited(instance, reason) explicitly.
 
     Not this:
         Not a style or taste rule. Not a shipped product-name ban.

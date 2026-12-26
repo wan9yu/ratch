@@ -306,3 +306,16 @@ def value_parity_should_bite_multiline_plants_when_configured_with_the_sample_sh
     assert_bites(check, tmp_path)
 
     assert check.id
+
+
+def value_parity_should_reject_selector_on_source_when_given():
+    import pytest
+    with pytest.raises(ValueError) as raised:
+        ValueParity(
+            source=("pyproject.toml", r'^version = "([^"]+)"', {"first": True}),
+            targets=(("pkg.py", r'^__version__ = "([^"]+)"'),),
+        )
+
+    message = str(raised.value)
+
+    assert "source does not accept a selector" in message
