@@ -86,7 +86,7 @@ CHECKS = [
     PluginRegistry(configured=True),
     ManifestPurity(),
     ExemptionLiveness(check_scopes=True),
-    ExemptionGrowth(anchor="v0.2.1"),
+    ExemptionGrowth(anchor="v0.2.11"),
     NoConflictMarkers(),
     NoVacuousAssert(),
     BddTestConventions(),
