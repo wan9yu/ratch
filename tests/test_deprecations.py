@@ -14,6 +14,7 @@ def deprecations_should_warn_when_legacy_helpers_are_used():
     with pytest.warns(DeprecationWarning) as records:
         NoPytestSkip()
     messages.append(str(records[0].message))
+
     with pytest.warns(DeprecationWarning) as records:
         collect_exemptions([])
     messages.append(str(records[0].message))
