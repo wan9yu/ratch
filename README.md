@@ -39,10 +39,11 @@ schema_version 1; list JSON on manifest failure still emits catalog entries
 with `manifest_error` and exits 3. `ratch diff old.json new.json` compares two
 reports (new or higher-count findings, state regressions, vanished entries;
 eyes listed separately; exit 0/1/3), with `--format json` emitting
-schema_version 1; `examples/new_code_diff.py` is deprecated (use the built-in
-`ratch diff old.json new.json`; removal in 0.3.0). Deprecated APIs
-(`NoPytestSkip`, `collect_exemptions`) emit `DeprecationWarning`; surface them
-with `PYTHONWARNINGS=default::DeprecationWarning`.
+schema_version 1. 0.3.0 removed `NoPytestSkip`, `collect_exemptions`, and
+`examples/new_code_diff.py` (use `ratch diff old.json new.json`) and made the
+strict defaults (configured, check_scopes, fail_stale) on by default; see
+[docs/migration-0.3.0.md](docs/migration-0.3.0.md) for upgrade steps and
+explicit opt-outs.
 
 Local checks start from `examples/custom_check.py`: required members are
 id, check(ws), plants(ws), fixture(kit); optional members use strict getattr
@@ -81,7 +82,7 @@ claim "gates proven".
 
 - `no-forbidden-literal` — configured tokens in content, filenames and commit identity; `commit="history"` adds past commits (`rng=` narrows to rng..HEAD; all commits when omitted; skipped in index view; shallow FAIL); empty `patterns=` is VACUOUS; `exclude_paths=` skips content and filename
 - `no-first-person` — record prose without first-person voice; `paths=` / `exclude_paths=`; `strip_code=` blanks fenced and inline code of any backtick run length in .md; `docstrings=True` scans only Python docstrings (default paths then `*.md` + `*.py`); CJK self-reference is a substring match
-- `no-ai-signatures` — attribution shapes in history; `allow=` matches hit lines; `identity_allow=` fullmatches author/committer identity lines (name-only entries are stale; body hits need `allow=`); `fail_stale=` requires each regex to suppress a hit directly; `rng=` is a full 40-hex SHA anchor, an empty range is NOT_APPLICABLE (0 commits measured) and skips fail_stale, shallow/bad anchor FAIL/ERROR; regexes are exposed to exemption-growth
+- `no-ai-signatures` — attribution shapes in history; `allow=` matches hit lines; `identity_allow=` fullmatches author/committer identity lines (name-only entries are stale; body hits need `allow=`); `fail_stale=` (default True; `fail_stale=False` opts out; inert with no allow) requires each regex to suppress a hit directly; `rng=` is a full 40-hex SHA anchor, an empty range is NOT_APPLICABLE (0 commits measured) and skips fail_stale, shallow/bad anchor FAIL/ERROR; regexes are exposed to exemption-growth
 
 **Debris agents leave in the tree:**
 
@@ -98,12 +99,12 @@ claim "gates proven".
 
 **The agreement must apply to the agreement:**
 
-- `plugin-registry` — every catalog plugin and manifest-local check has plants, fixture, headings and a proven bite; `configured=True` additionally proves configured manifest instances of shipped checks (`self_test="sample"` / `sample_limited(check, reason)` emits a diagnostic note on PASS, not a finding) (meta)
+- `plugin-registry` — every catalog plugin and manifest-local check has plants, fixture, headings and a proven bite; `configured=True` (default; `configured=False` opts out) proves configured manifest instances of shipped checks (`self_test="sample"` / `sample_limited(check, reason)` emits a diagnostic note on PASS, not a finding) (meta)
 - `manifest-purity` — `ratch_checks.py` is importable and repeatable
 - `no-internal-refs` — configured needles in tracked files; empty `needles=` is VACUOUS; `paths=` / `exclude_paths=`
 - `doc-counts-match-ssot` — README `catalog_n` equals `discover()` (meta)
 - `value-parity` — one source regex capture pinned to target captures across tracked files; a mismatch or missing target FAILs, a broken source is ERROR; `multiline=True` matches targets with `re.MULTILINE` (anchors include the pattern, line from capture); optional target selector `(path, regex, {"first": True})` compares only the first match (anchor appends `:first`; default compares all)
-- `exemption-liveness` — path-glob exclusions (exclude_paths / allow_paths / attr_allow_paths) must match a tracked path; allow_regex, identity_allow_regex and budget entries are skipped and not counted; dated entries (`until(...)`) expire (expired FAIL, malformed ERROR, nearest expiry measured); `check_scopes=True` also validates declared `paths=`/`files=` selectors via `scopes()` (paths globs, files exact); zero entries is NOT_APPLICABLE (meta)
+- `exemption-liveness` — path-glob exclusions (exclude_paths / allow_paths / attr_allow_paths) must match a tracked path; allow_regex, identity_allow_regex and budget entries are skipped and not counted; dated entries (`until(...)`) expire (expired FAIL, malformed ERROR, nearest expiry measured); `check_scopes=True` (default; `check_scopes=False` opts out) validates declared `paths=`/`files=` selectors via `scopes()` (paths globs, files exact); zero entries is NOT_APPLICABLE (meta)
 - `exemption-growth` — path exclusions, allow/identity regexes and budgets grow only with a waiver trailer; budgets are directional (new or raised cap FAILs, lowered/removed passes); anchor HEAD by default, shallow/missing/non-ancestor anchor ERROR, anchor=None VACUOUS; re-anchoring requires a `Ratch-Reanchor: <old> -> <new>` commit trailer when the anchor manifest recorded an older anchor (missing FAIL, malformed ERROR; first adoption needs none; no writer/auto-renewal) (meta)
 - `docs-equal-fresh-render` — the generated region matches a live render (meta)
 - `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` chains climbing to the repo root (depth-aware AST; nested fixture walks pass); `paths=` / `exclude_paths=`; `ssot=` is the single exemption

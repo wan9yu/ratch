@@ -91,7 +91,7 @@ class NoAiSignatures:
         "\N{ROBOT FACE}",
         r"[\w.+-]+@users\.noreply\.[\w.]+",
     ), min_surface=1, sources=("log",), files=(), rng=None, allow=(),
-            fail_stale=False, identity_allow=()):
+            fail_stale=True, identity_allow=()):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.patterns = tuple(patterns)

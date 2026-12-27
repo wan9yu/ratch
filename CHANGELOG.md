@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.3.0
+
+### Breaking / Changed
+
+- Liveness-by-default: `PluginRegistry(configured=True)`,
+  `ExemptionLiveness(check_scopes=True)`, and `NoAiSignatures(fail_stale=True)`
+  are now the defaults; explicit opt-outs (`configured=False`,
+  `check_scopes=False`, `fail_stale=False`) remain. `fail_stale` is inert
+  when no allow/identity_allow regex is configured. ratch's own manifest now
+  runs bare defaults (plus an explicit `NoSkippedTests` path scope) as
+  dogfood.
+- Removed already-warned legacy: `NoPytestSkip` module/id (use
+  `NoSkippedTests`), `collect_exemptions` (use `collect_exemption_records`),
+  and `examples/new_code_diff.py` (use `ratch diff old.json new.json`);
+  deprecation warnings/tests for those APIs removed with them. Pre-0.2.3
+  anchor manifests importing `NoPytestSkip` fail with anchor ERROR until
+  re-anchored with a `Ratch-Reanchor` trailer.
+- `_ID_ALIASES` retained because argus-redact's anchor manifest predates the
+  rename and still imports `NoPytestSkip`/old ids; legacy list tolerance and
+  `State.WARN` (reserved, coerced to ERROR) retained.
+- `docs/migration-0.3.0.md` added; roadmap/CONTRACT/README EN/ZH/check.py
+  updated; schema v1 and catalog 28 / enabled 25 unchanged; schema v2 and
+  PathScope remain deferred.
+
 ## 0.2.12
 
 ### Deprecated

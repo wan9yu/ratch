@@ -14,7 +14,6 @@ __all__ = [
     "Exemption",
     "check_records",
     "collect_exemption_records",
-    "collect_exemptions",
     "parse_record",
     "until",
 ]
@@ -94,26 +93,6 @@ def _entry(owner, entry):
     if not isinstance(kind, str) or not isinstance(glob, str):
         raise ValueError(f"{owner}: malformed exemption entry: {entry!r}")
     return (owner, kind, glob)
-
-
-def collect_exemptions(checks):
-    """Return (check_id, kind, glob) entries for checks' exemption hooks.
-
-    Deprecated compatibility helper (removal in 0.3.0): trailing reserved
-    items are ignored. Use collect_exemption_records when kind-specific
-    extras are needed. Emits DeprecationWarning on call.
-    """
-    warnings.warn(
-        "collect_exemptions is deprecated; use collect_exemption_records; "
-        "removal in 0.3.0",
-        DeprecationWarning, stacklevel=2,
-    )
-    entries = []
-    for check in checks:
-        owner = getattr(check, "id", repr(check))
-        for entry in _raw_entries(owner, check):
-            entries.append(_entry(owner, entry))
-    return entries
 
 
 def _record(owner, entry):

@@ -1,9 +1,7 @@
 import subprocess
 
-import pytest
-
 from ratch.checks.exemption_growth import ExemptionGrowth
-from ratch.exemptions import collect_exemption_records, collect_exemptions
+from ratch.exemptions import collect_exemption_records
 from ratch.registry import load_manifest_source
 from ratch.result import State
 from ratch.testing import make_tmp_repo
@@ -16,7 +14,7 @@ _FROZEN_0_2_2_MANIFEST = (
     "from ratch.checks.ai_signatures import NoAiSignatures\n"
     "from ratch.checks.exemption_liveness import ExemptionLiveness\n"
     "from ratch.checks.exemption_growth import ExemptionGrowth\n"
-    "from ratch.checks.pytest_skip import NoPytestSkip\n"
+    "from ratch.checks.skipped_tests import NoSkippedTests\n"
     "CHECKS = [\n"
     "    NoForbiddenLiteral(patterns=('ban[n]ed',)),\n"
     "    NoFirstPerson(paths=('*.md',), strip_code=True, "
@@ -26,38 +24,45 @@ _FROZEN_0_2_2_MANIFEST = (
     "fail_stale=True),\n"
     "    ExemptionLiveness(),\n"
     "    ExemptionGrowth(anchor='v0.2.1'),\n"
-    "    NoPytestSkip(exclude_paths=('tests/e2e/**',)),\n"
+    "    NoSkippedTests(exclude_paths=('tests/e2e/**',)),\n"
     "]\n"
 )
 
 
-def anchor_compat_should_load_a_frozen_0_2_2_manifest_when_current_ratch_loads_it():
-    with pytest.warns(DeprecationWarning):
-        module = load_manifest_source(
-            _FROZEN_0_2_2_MANIFEST, "ratch_anchor_compat_frozen",
-        )
+def anchor_compat_should_load_a_frozen_post_rename_manifest_when_current_ratch_loads_it():
+    module = load_manifest_source(
+        _FROZEN_0_2_2_MANIFEST, "ratch_anchor_compat_frozen",
+    )
 
     checks = list(module.CHECKS)
     ids = [check.id for check in checks]
     records = collect_exemption_records(checks)
-    with pytest.warns(DeprecationWarning):
-        triples = collect_exemptions(checks)
 
     assert len(checks) == 7
-    assert "no-pytest-skip" in ids
+    assert "no-skipped-tests" in ids
     assert any(record.kind == "budget" for record in records)
     assert any(record.kind == "allow_regex" for record in records)
-    assert ("no-pytest-skip", "exclude_paths", "tests/e2e/**") in triples
+    assert any(
+        (record.owner, record.kind, record.value)
+        == ("no-skipped-tests", "exclude_paths", "tests/e2e/**")
+        for record in records
+    )
 
 
 def anchor_compat_should_pass_growth_when_a_consumer_anchor_waives_an_old_skip_id(tmp_path):
     old = (
-        "from ratch.checks.pytest_skip import NoPytestSkip\n"
-        "CHECKS = [NoPytestSkip()]\n"
+        "class HookCheck:\n"
+        "    id = 'no-pytest-skip'\n"
+        "    def exemptions(self):\n"
+        "        return []\n"
+        "CHECKS = [HookCheck()]\n"
     )
     new = (
-        "from ratch.checks.pytest_skip import NoPytestSkip\n"
-        "CHECKS = [NoPytestSkip(exclude_paths=('e2e/**',))]\n"
+        "class HookCheck:\n"
+        "    id = 'no-pytest-skip'\n"
+        "    def exemptions(self):\n"
+        "        return [('exclude_paths', 'e2e/**')]\n"
+        "CHECKS = [HookCheck()]\n"
     )
     repo = make_tmp_repo(tmp_path, {
         "ratch_checks.py": old,

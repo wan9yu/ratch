@@ -210,7 +210,9 @@ def no_ai_signatures_should_pass_when_every_hit_line_is_allowed():
                            "Dev", "dev@example.test", body)),
     )
 
-    result = NoAiSignatures(allow=(r"dependabot\[bot\]",)).check(ws)
+    result = NoAiSignatures(
+        allow=(r"dependabot\[bot\]",), fail_stale=False,
+    ).check(ws)
 
     assert result.state is State.PASS
 
@@ -229,7 +231,9 @@ def no_ai_signatures_should_fail_when_an_allowed_line_shares_a_commit_with_an_ai
                            "Dev", "dev@example.test", body)),
     )
 
-    result = NoAiSignatures(allow=(r"dependabot\[bot\]",)).check(ws)
+    result = NoAiSignatures(
+        allow=(r"dependabot\[bot\]",), fail_stale=False,
+    ).check(ws)
 
     assert result.state is State.FAIL
     assert any(
@@ -325,7 +329,9 @@ def no_ai_signatures_should_pass_when_an_unused_allow_is_checked_without_fail_st
                            "Dev", "dev@example.test", "feat: initial\n")),
     )
 
-    result = NoAiSignatures(allow=(r"dependabot\[bot\]",)).check(ws)
+    result = NoAiSignatures(
+        allow=(r"dependabot\[bot\]",), fail_stale=False,
+    ).check(ws)
 
     assert result.state is State.PASS
 

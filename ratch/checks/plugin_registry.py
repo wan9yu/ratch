@@ -293,9 +293,9 @@ class PluginRegistry:
         Every plugin in the workspace catalog must carry a four-heading
         docstring, a min_surface of at least 1, and plants and fixture
         methods. Gate plugins must also pass assert_bites; eyes do not.
-        configured=True (opt-in) additionally proves configured manifest
-        instances of shipped classes via assert_bites, skipping the
-        PluginRegistry instance itself; a class or instance declaring
+        configured=True (default; configured=False opts out) additionally
+        proves configured manifest instances of shipped classes via
+        assert_bites, skipping the PluginRegistry instance itself; a class or instance declaring
         self_test = "sample" (with self_test_reason, e.g. via
         sample_limited(check, reason)) is reported as a diagnostic note on
         the PASS result instead of a finding.
@@ -320,7 +320,7 @@ class PluginRegistry:
     kind = "meta"
     tolerates_unparseable = False
 
-    def __init__(self, min_surface=1, configured=False):
+    def __init__(self, min_surface=1, configured=True):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface

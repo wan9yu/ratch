@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.2.12)
-Baseline: ratch 0.2.12, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.3.0)
+Baseline: ratch 0.3.0, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
 
 0.2.x is the forward development line: additive features, soundness
 fixes, labelled breaking cleanups and continuous refactoring are allowed
@@ -165,7 +165,7 @@ for the strict-flip gate; roadmap/CONTRACT reframed around 0.3.0 liveness-by-def
 deprecation policy, README EN/ZH notes, CHANGELOG 0.2.12. No default flips,
 no removals, schema v1 / catalog 28/25 unchanged.
 
-### 0.3.0 — Liveness-by-default (deliberate redesign)
+### 0.3.0 — Liveness-by-default (shipped)
 
 Unique value: proof-of-liveness as the out-of-box contract, not rule
 breadth. ratch must make stale exemptions, broken proof, and anchor drift
@@ -218,9 +218,10 @@ fail without opting in, and keep every relaxation visible and ratcheted.
 
 ## Deferred (not refused)
 
-- Legacy/alias removals land in 0.3.0; PathScope and schema v2 remain
-  deferred until consumer evidence (CONTRACT.md and schema v1 files shipped
-  in 0.2.10; ratch-sarif v0.1.0 is the maintainer report consumer).
+- PathScope and schema v2 remain deferred until consumer evidence
+  (CONTRACT.md and schema v1 files shipped in 0.2.10; ratch-sarif v0.1.0 is
+  the maintainer report consumer); legacy removals landed in 0.3.0, with
+  `_ID_ALIASES` waiting on adopter re-anchors.
 - External report-consumer adoption remains a separate-repo parallel track.
 
 ## Discipline (躾)

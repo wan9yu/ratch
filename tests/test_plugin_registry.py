@@ -199,7 +199,7 @@ def plugin_registry_should_pass_when_a_manifest_local_check_carries_the_contract
     assert result.examined_n == 1
 
 
-def plugin_registry_should_skip_configured_catalog_instances_when_the_manifest_uses_them():
+def plugin_registry_should_skip_configured_catalog_instances_when_configured_is_off():
     manifest = (
         "from ratch.checks.exemption_growth import ExemptionGrowth\n"
         "CHECKS = [ExemptionGrowth(anchor='v0.2.1')]\n"
@@ -209,7 +209,7 @@ def plugin_registry_should_skip_configured_catalog_instances_when_the_manifest_u
         plugin_classes={"clean-tooth": _CleanTooth},
     )
 
-    result = PluginRegistry().check(ws)
+    result = PluginRegistry(configured=False).check(ws)
 
     assert result.state is State.PASS
     assert result.findings == []
@@ -328,7 +328,7 @@ def plugin_registry_should_ignore_shipped_manifest_instances_when_configured_is_
         plugin_classes={"clean-tooth": _CleanTooth},
     )
 
-    result = PluginRegistry().check(ws)
+    result = PluginRegistry(configured=False).check(ws)
 
     assert result.state is State.PASS
     assert result.findings == []

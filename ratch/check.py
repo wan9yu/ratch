@@ -17,10 +17,10 @@ Optional members are read with strict defaults via getattr:
   assert_bites; a "sample" declaration (or sample_limited(check, reason))
   emits a single-line diagnostic note on the PASS result (visible in text
   and JSON) instead of a finding or a silent skip; undeclared/unprovable
-  configs still FAIL. Default PluginRegistry(configured=False) skips
+  configs still FAIL. PluginRegistry(configured=True) is the default;
+  configured=False opts out and skips
   shipped-class manifest instances (0.2.6 behavior).
-- Deprecations: NoPytestSkip and collect_exemptions emit DeprecationWarning
-  and are removed in 0.3.0; examples/new_code_diff.py warns in main().
+- Removed in 0.3.0: NoPytestSkip, collect_exemptions, examples/new_code_diff.py.
 - ExemptionGrowth re-anchor audit: anchor manifests recording an older
   ExemptionGrowth anchor require a `Ratch-Reanchor: <old> -> <new>` commit
   trailer in anchor..HEAD (missing FAIL anchor reanchor, malformed ERROR;
@@ -44,9 +44,9 @@ Optional members are read with strict defaults via getattr:
 - scopes(): optional hook for inclusion selectors: iterable of (kind,
   value) pairs, kind in {"paths","files"}, value nonempty string; paths
   values match tracked paths as globs, files values match exact tracked
-  paths. Read only by ExemptionLiveness(check_scopes=True); stale selectors
-  FAIL with anchor scope:<kind>:<value>; default check_scopes=False ignores
-  them. Shipped path/file-scoped checks return their configured nonempty
+  paths. Read only by ExemptionLiveness(check_scopes=True) (default;
+  check_scopes=False opts out); stale selectors FAIL with anchor
+  scope:<kind>:<value>. Shipped path/file-scoped checks return their configured nonempty
   selectors (NoFirstPerson only when paths was explicit).
 Catalog registration (plugin-registry) requires catalog plugins to
 declare an explicit min_surface >= 1, while manifest-local checks default
@@ -62,16 +62,16 @@ unparseable_paths (new members are additive). fixture(kit) may receive
 None. ratch.testing provides FakeWorkspace, FakeClock, assert_bites and
 make_tmp_repo.
 
-Versioning: pre-1.0. 0.2.x is the forward development line and may carry
-additive features, soundness fixes, labelled breaking cleanups, deprecation
-warnings and continuous refactoring (CHANGELOG lists every can-newly-FAIL,
-renamed or removed id). 0.3.0 is the liveness-by-default deliberate
-redesign: flip validated strict defaults, remove already-warned legacy
-APIs, keep schema v1; schema v2/PathScope stay deferred. Public
-manifest-facing import paths and constructor kwargs used by anchor
-manifests keep compatibility aliases through 0.2.x and are removed in
-0.3.0. Finding identity is (label, rule_id, path, anchor); line and
-message are display-only.
+Versioning: pre-1.0. 0.2.x is the forward development line for additive
+features, soundness fixes, labelled breaking cleanups, deprecation warnings
+and continuous refactoring. 0.3.0 is the liveness-by-default release: the
+strict defaults `PluginRegistry(configured=True)`,
+`ExemptionLiveness(check_scopes=True)` and `NoAiSignatures(fail_stale=True)`
+are on by default with explicit opt-outs; already-warned legacy
+(`NoPytestSkip`, `collect_exemptions`, `examples/new_code_diff.py`) is
+removed; `_ID_ALIASES` stays until adopters re-anchor; schema v1 and catalog
+28/25 stay unchanged; schema v2/PathScope remain deferred. Finding identity
+is (label, rule_id, path, anchor); line and message are display-only.
 
 Trust boundary: the manifest and plugins are arbitrary code and meta
 checks execute the checked view's manifest; historical anchor manifests

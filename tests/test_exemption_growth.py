@@ -53,12 +53,18 @@ def exemption_growth_should_pass_when_the_current_and_anchor_exemptions_match():
 
 def exemption_growth_should_normalize_an_old_skip_id_when_waiver_trailers_are_read():
     old = (
-        "from ratch.checks.pytest_skip import NoPytestSkip\n"
-        "CHECKS = [NoPytestSkip()]\n"
+        "class HookCheck:\n"
+        "    id = 'no-pytest-skip'\n"
+        "    def exemptions(self):\n"
+        "        return []\n"
+        "CHECKS = [HookCheck()]\n"
     )
     new = (
-        "from ratch.checks.pytest_skip import NoPytestSkip\n"
-        "CHECKS = [NoPytestSkip(exclude_paths=('e2e/**',))]\n"
+        "class HookCheck:\n"
+        "    id = 'no-pytest-skip'\n"
+        "    def exemptions(self):\n"
+        "        return [('exclude_paths', 'e2e/**')]\n"
+        "CHECKS = [HookCheck()]\n"
     )
     ws = FakeWorkspace(
         files={"ratch_checks.py": new},
@@ -292,8 +298,11 @@ def exemption_growth_should_be_discoverable_when_registered_as_an_entry_point():
 
 def exemption_growth_should_treat_a_renamed_skip_check_as_the_same_exemption_when_manifests_match():
     old = (
-        "from ratch.checks.pytest_skip import NoPytestSkip\n"
-        "CHECKS = [NoPytestSkip(exclude_paths=('tests/**',))]\n"
+        "class HookCheck:\n"
+        "    id = 'no-pytest-skip'\n"
+        "    def exemptions(self):\n"
+        "        return [('exclude_paths', 'tests/**')]\n"
+        "CHECKS = [HookCheck()]\n"
     )
     new = (
         "from ratch.checks.skipped_tests import NoSkippedTests\n"

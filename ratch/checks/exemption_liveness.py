@@ -96,15 +96,15 @@ class ExemptionLiveness:
         Not a check of regex allow= entries (NoAiSignatures fail_stale
         covers those). With check_scopes=True, configured paths=/files=
         selectors are validated via optional scopes() hooks (paths match
-        globs; files match exact tracked paths); default False does not
-        scan selectors. Not a would-be-finding proof for excluded files.
+        globs; files match exact tracked paths); check_scopes=False opts
+        out. Not a would-be-finding proof for excluded files.
     """
 
     id = "exemption-liveness"
     kind = "meta"
     tolerates_unparseable = False
 
-    def __init__(self, min_surface=1, check_scopes=False):
+    def __init__(self, min_surface=1, check_scopes=True):
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface

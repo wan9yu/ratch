@@ -9,8 +9,8 @@ from ratch.checks.first_person import NoFirstPerson
 from ratch.checks.forbidden_literal import NoForbiddenLiteral
 from ratch.checks.hash_named_test import NoHashNamedTest
 from ratch.checks.internal_refs import NoInternalRefs
-from ratch.checks.pytest_skip import NoPytestSkip
 from ratch.checks.repo_root_ssot import RepoRootSSot
+from ratch.checks.skipped_tests import NoSkippedTests
 from ratch.checks.todo_issue import TodoHasIssueRef
 from ratch.checks.vacuous_assert import NoVacuousAssert
 from ratch.registry import discover
@@ -186,7 +186,7 @@ def exemption_hooks_should_expose_configured_path_exclusions_when_present():
          [("exclude_paths", "docs/**")]),
         (NoInternalRefs(needles=("x",), exclude_paths=("docs/**",)),
          [("exclude_paths", "docs/**")]),
-        (NoPytestSkip(exclude_paths=("tests/h/**",)),
+        (NoSkippedTests(exclude_paths=("tests/h/**",)),
          [("exclude_paths", "tests/h/**")]),
         (NoVacuousAssert(exclude_paths=("tests/h/**",)),
          [("exclude_paths", "tests/h/**")]),
@@ -522,7 +522,7 @@ def exemption_liveness_should_ignore_stale_scopes_when_check_scopes_is_off():
         "README.md": "x\n",
     })
 
-    default_result = ExemptionLiveness().check(ws)
+    default_result = ExemptionLiveness(check_scopes=False).check(ws)
     strict_result = ExemptionLiveness(check_scopes=True).check(ws)
 
     assert default_result.state is State.NOT_APPLICABLE
