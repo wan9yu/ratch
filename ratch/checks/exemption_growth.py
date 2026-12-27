@@ -291,6 +291,15 @@ class ExemptionGrowth:
                 skipped_n=ws.skipped_n, findings=[],
                 diagnostic="no anchor configured; pin the adoption commit or tag",
             )
+        if getattr(ws, "view", "worktree") == "index":
+            return Result(
+                self.id, State.NOT_APPLICABLE, examined_n=0,
+                skipped_n=ws.skipped_n, findings=[],
+                diagnostic=(
+                    "waiver trailers are commit-range data; "
+                    "index-view growth check deferred to CI"
+                ),
+            )
         if ws.is_shallow():
             return self._error(
                 "shallow clone; history is incomplete; use fetch-depth: 0",
@@ -315,6 +324,7 @@ class ExemptionGrowth:
             source = ws.read(self.manifest)
             module = load_manifest_source(
                 source, "ratch_exemption_growth_current",
+                repo_root=getattr(ws, "repo_root", None),
             )
             current_checks = list(getattr(module, "CHECKS", ()))
             current_records = collect_exemption_records(current_checks)

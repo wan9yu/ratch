@@ -1,0 +1,9 @@
+- id: ratch
+  name: ratch
+  description: Run ratch gates on the staged tree
+  entry: python -m ratch check --staged --require-checks
+  language: python
+  pass_filenames: false
+  always_run: true
+  require_serial: true
+  stages: [pre-commit]

@@ -43,7 +43,9 @@ documented in `ratch/diff.py` and the CHANGELOG.
 ## Discovery JSON
 
 `ratch list --format json` and `ratch describe ID --format json` emit
-schema_version 1 discovery documents with `ratch_version`; list entries carry
+schema_version 1 discovery documents with `ratch_version` (schemas:
+`schema/discovery-list-v1.json`, `schema/discovery-describe-v1.json`,
+`schema/discovery-error-v1.json`; list entries carry
 `name`, `kind`, `status`, and enabled manifest-local checks are appended
 additively with `source: "manifest"` (catalog entries omit source and sort
 before a colliding local label); describe carries `name`, `kind`, `doc`,
@@ -57,7 +59,8 @@ usage errors print stderr and exit 3).
 
 Consumers should parse the JSON report from a file or stdin, avoid importing
 ratch internals as a stable API, pin a schema_version, and keep converters
-out of core. Published external consumer: `ratch-sarif` 0.1.0
+out of core. Maintainer report consumer (not the 1.0 external gate):
+`ratch-sarif` 0.1.0
 (https://github.com/wan9yu/ratch-sarif) converts schema v1 reports to SARIF
 2.1.0 for code scanning and to GitHub workflow-command annotations for
 permission/private/fork-PR-friendly output; it is a separate zero-runtime-
@@ -75,11 +78,12 @@ and `_ID_ALIASES` remain until adopters finish re-anchoring.
 
 ## Versioning
 
-0.2.x was the forward line for additive features, soundness fixes, labelled
-breaking cleanups, deprecation warnings, and refactoring. 0.3.0 is the
-liveness-by-default release: strict defaults
-(`PluginRegistry(configured=True)`, `ExemptionLiveness(check_scopes=True)`,
-`NoAiSignatures(fail_stale=True)`) with explicit opt-outs, removal of
-already-warned legacy APIs, schema v1/catalog 28 unchanged, and schema v2/
-PathScope deferred. 1.0 requires at least one external consumer of gates or
-report JSON, a stable contract/schema, and no pending deprecations.
+0.3.x is the forward line for additive features, soundness fixes,
+adoption/distribution and labelled cleanups. 0.3.0 landed liveness-by-default
+strict defaults with explicit opt-outs; 0.3.1 adds the safe pre-commit hook,
+`--require-checks`, discovery schemas and adoption metadata; 0.3.2 is for
+commit-message/waiver visibility/canary; 0.4.0 is the RFC-first gate-integrity
++ base-rule replay release. Schema v1 and catalog 28 stay; schema v2/PathScope
+remain deferred. 1.0 requires a non-maintainer repo gating CI for 30+ days,
+complete schemas, a stable surface and a 0.4.x no-breaking soak; ratch-sarif is
+maintainer-owned and does not satisfy the external gate.

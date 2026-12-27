@@ -7,7 +7,9 @@ TOML surface. Because: a check is an instance, and an instance is code.
 """
 import importlib.metadata
 import importlib.util
+import os
 import pathlib
+import sys
 import tempfile
 
 from ratch.result import resolve_labels
@@ -23,13 +25,24 @@ def discover():
     return {ep.name: ep.load() for ep in eps}
 
 
+def _ensure_repo_path(repo_root):
+    if repo_root is None:
+        return
+    root = pathlib.Path(repo_root).resolve()
+    text = os.fspath(root)
+    if text not in sys.path:
+        sys.path.insert(0, text)
+
+
 def load_manifest(repo_root):
     """Return the check instances a repo declares, or an empty list.
 
     A repo opts into checks by exposing CHECKS from ratch_checks.py at
     its root. Absent that file, nothing runs: a silent default gate
-    would scan product names in consumer READMEs.
+    would scan product names in consumer READMEs. The repo root is added
+    to sys.path so manifests can import local helper modules.
     """
+    _ensure_repo_path(repo_root)
     manifest = pathlib.Path(repo_root) / MANIFEST_NAME
     if not manifest.is_file():
         return []
@@ -43,8 +56,14 @@ def load_manifest(repo_root):
     return checks
 
 
-def load_manifest_source(source, name="ratch_checks"):
-    """Load a manifest module from source text (view-correct)."""
+def load_manifest_source(source, name="ratch_checks", repo_root=None):
+    """Load a manifest module from source text (view-correct).
+
+    repo_root keeps local helper imports working for meta checks that
+    re-execute manifest source; the path stays on sys.path for the loaded
+    manifest class lifetime (lazy local imports).
+    """
+    _ensure_repo_path(repo_root)
     root = pathlib.Path(tempfile.mkdtemp(prefix="ratch-manifest-"))
     path = root / MANIFEST_NAME
     path.write_text(source)

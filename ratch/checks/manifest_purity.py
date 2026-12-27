@@ -114,8 +114,14 @@ class ManifestPurity:
             )
         source = ws.read(MANIFEST_NAME)
         try:
-            first = load_manifest_source(source, "ratch_checks_purity_a")
-            second = load_manifest_source(source, "ratch_checks_purity_b")
+            first = load_manifest_source(
+                source, "ratch_checks_purity_a",
+                repo_root=getattr(ws, "repo_root", None),
+            )
+            second = load_manifest_source(
+                source, "ratch_checks_purity_b",
+                repo_root=getattr(ws, "repo_root", None),
+            )
         except Exception as exc:
             return Result(
                 self.id, State.ERROR, examined_n=0,

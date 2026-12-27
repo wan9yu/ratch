@@ -100,6 +100,20 @@ argus-redact、tremor，以及独立报告转换器
 
 **配方**
 
+pre-commit hook：`.pre-commit-hooks.yaml` 提供 `ratch`
+（`python -m ratch check --staged --require-checks`；需要完整 git 历史与
+Python >=3.12；hook 可被 `--no-verify` 跳过，required CI check 仍是权威；
+manifest 是可执行代码）。隔离环境缺少项目依赖时可用 local/system hook：
+
+```yaml
+repos:
+  - repo: https://github.com/wan9yu/ratch
+    rev: v0.3.1
+    hooks:
+      - id: ratch
+```
+
+
 - 两实例模式：用两个 `NoFirstPerson` 实例覆盖不同 token 集合或路径（一个 `strip_code=True`，一个 `exclude_paths=`）；重复 id 显示为 `#1` 和 `#2`。
 - 用法纲要围栏：shell 围栏（`bash` / `sh` / `shell` / `console`）是可执行示例；用法纲要放 `text` 或裸围栏，不解析（没有 `skip_synopsis` 开关）。
 - 混合 squash 提交：`allow=` 按行生效；用精确正则逐行放行每个非 AI 身份行（例如 dependabot 拖车与人类 co-author 拖车）；仍有未放行行的混合提交会 FAIL。

@@ -137,3 +137,28 @@ def shipped_checks_should_not_declare_the_removed_metadata_when_discovered():
     }
 
     assert all(not found for found in actual.values())
+
+
+def the_pre_commit_hooks_yaml_should_match_the_hook_script_when_read():
+    import importlib
+    ROOT = importlib.import_module("tests.repo_root").ROOT
+    script = (ROOT / "hooks" / "pre-commit").read_text()
+    yaml_text = (ROOT / ".pre-commit-hooks.yaml").read_text()
+
+    script_tokens = [
+        token.replace("python3", "python")
+        for token in script.splitlines()[-1].split()[1:]
+    ]
+    entry_tokens = [
+        line.split(":", 1)[1].strip()
+        for line in yaml_text.splitlines()
+        if line.strip().startswith("entry:")
+    ][0].split()
+
+    assert script_tokens == entry_tokens
+    assert "--require-checks" in entry_tokens
+    for field in (
+        "language: python", "pass_filenames: false", "always_run: true",
+        "require_serial: true", "stages: [pre-commit]",
+    ):
+        assert field in yaml_text

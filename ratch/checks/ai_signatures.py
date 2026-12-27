@@ -150,26 +150,28 @@ class NoAiSignatures:
     def check(self, ws):
         findings = []
         examined_n = 0
-        if self._is_shallow(ws):
-            findings.append(
-                Finding(self.id, "<git>", "shallow",
-                        message="shallow clone; history is incomplete; "
-                                "use fetch-depth: 0")
-            )
-            return Result(
-                self.id, State.FAIL, examined_n=1,
-                skipped_n=ws.skipped_n, findings=findings,
-            )
-        error = anchor_error(ws, self.rng)
-        if error:
-            return Result(
-                self.id, State.ERROR, examined_n=0,
-                skipped_n=ws.skipped_n, diagnostic=error,
-            )
+        index_view = getattr(ws, "view", "worktree") == "index"
+        if not index_view:
+            if self._is_shallow(ws):
+                findings.append(Finding(
+                    self.id, "<git>", "shallow",
+                    message="shallow clone; history is incomplete; "
+                            "use fetch-depth: 0",
+                ))
+                return Result(
+                    self.id, State.FAIL, examined_n=1,
+                    skipped_n=ws.skipped_n, findings=findings,
+                )
+            error = anchor_error(ws, self.rng)
+            if error:
+                return Result(
+                    self.id, State.ERROR, examined_n=0,
+                    skipped_n=ws.skipped_n, diagnostic=error,
+                )
         used = [False] * len(self._allow)
         identity_used = [False] * len(self._identity)
         log_commit_count = 0
-        if "log" in self.sources:
+        if "log" in self.sources and not index_view:
             range_spec = f"{self.rng}..HEAD" if self.rng else None
             try:
                 raw = ws.git_log(
@@ -214,6 +216,21 @@ class NoAiSignatures:
                     ws.read(path), path, path, findings, used,
                     identity_used, 0,
                 )
+        if index_view:
+            if "log" in self.sources and examined_n == 0:
+                return Result(
+                    self.id, State.NOT_APPLICABLE, examined_n=0,
+                    skipped_n=ws.skipped_n, findings=[],
+                    diagnostic=(
+                        "history scan skipped in index view; "
+                        "CI enforces committed history"
+                    ),
+                )
+            return Result(
+                self.id, verdict(findings, examined_n, self.min_surface),
+                examined_n=examined_n, skipped_n=ws.skipped_n,
+                unparseable_n=0, findings=findings,
+            )
         if (
             "log" in self.sources
             and self.rng is not None

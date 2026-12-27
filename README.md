@@ -116,6 +116,21 @@ claim "gates proven".
 
 **Recipes**
 
+Pre-commit hook: `.pre-commit-hooks.yaml` exposes `ratch` (`python -m ratch
+check --staged --require-checks`; requires full git history and Python >=3.12;
+the hook can be bypassed with `--no-verify`, so a required CI check remains
+authoritative; the manifest is executable code). In an isolated hook env
+without project dependencies, use a local/system hook:
+
+```yaml
+repos:
+  - repo: https://github.com/wan9yu/ratch
+    rev: v0.3.1
+    hooks:
+      - id: ratch
+```
+
+
 - Two-instance pattern: run two `NoFirstPerson` instances for different token sets or paths (one with `strip_code=True`, one with `exclude_paths=`); duplicate ids are reported as `#1` and `#2`.
 - Synopsis fences: shell fences (`bash` / `sh` / `shell` / `console`) are executable examples; usage synopses belong in `text` or bare fences and are not parsed (no `skip_synopsis` switch).
 - Mixed squash commits: `allow=` is per line; allow each exact non-AI identity line (for example a dependabot trailer and a human co-author trailer) with exact regexes; a mixed commit with an unallowed line still FAILs.

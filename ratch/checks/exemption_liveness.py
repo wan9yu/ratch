@@ -122,6 +122,7 @@ class ExemptionLiveness:
         try:
             module = load_manifest_source(
                 source, "ratch_exemption_liveness",
+                repo_root=getattr(ws, "repo_root", None),
             )
         except Exception as exc:
             return Result(

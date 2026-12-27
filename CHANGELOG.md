@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.3.1
+
+### Added
+
+- Root `.pre-commit-hooks.yaml` (`id: ratch`, `language: python`, entry
+  `python -m ratch check --staged --require-checks`, always_run,
+  pass_filenames false, require_serial, stages [pre-commit]); `hooks/pre-commit`
+  aligned; README EN/ZH hook recipe with full-history/isolated-env/trust/CI
+  authoritative caveats; adopters doc pre-commit snippet with rev pin
+  validated by `tools/adopters.py`.
+- CLI `--require-checks`: zero enabled checks fails with stderr line, error
+  JSON document and exit 3 (without the flag empty-run behavior stays exit 0).
+- Discovery schemas `schema/discovery-list-v1.json`,
+  `schema/discovery-describe-v1.json`, `schema/discovery-error-v1.json` with
+  conformance and negative tests; CONTRACT pointers.
+- PyPI metadata: `readme = "README.md"` and project URLs.
+- Tests: signature default pins (configured/check_scopes/fail_stale),
+  removed NoPytestSkip anchor manifest -> ExemptionGrowth ERROR, hook YAML vs
+  script token alignment, load_manifest repo-root local helper import,
+  make_tmp_repo GIT_* scrub.
+
+### Changed
+
+- Index (`--staged`) view skips committed-history surfaces for
+  NoAiSignatures, NoAutocloseKeywords and ExemptionGrowth (NOT_APPLICABLE,
+  exit 0, diagnostics) so a bad HEAD message or pending waiver commit does
+  not deadlock the hook/--amend; tags/files still scanned; worktree/HEAD
+  checks unchanged (can-newly-PASS for --staged).
+- `load_manifest` adds repo root to `sys.path`; `load_manifest_source`
+  accepts `repo_root` and meta checks pass it for local helper imports.
+- Removed dead `import warnings`; roadmap/CONTRACT/check.py versioning and
+  1.0 wording updated (non-maintainer repo gating CI 30+ days; ratch-sarif
+  maintainer-owned does not count; 0.4.x soak).
+
 ## 0.3.0
 
 ### Breaking / Changed

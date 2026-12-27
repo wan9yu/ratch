@@ -62,16 +62,13 @@ unparseable_paths (new members are additive). fixture(kit) may receive
 None. ratch.testing provides FakeWorkspace, FakeClock, assert_bites and
 make_tmp_repo.
 
-Versioning: pre-1.0. 0.2.x is the forward development line for additive
-features, soundness fixes, labelled breaking cleanups, deprecation warnings
-and continuous refactoring. 0.3.0 is the liveness-by-default release: the
-strict defaults `PluginRegistry(configured=True)`,
-`ExemptionLiveness(check_scopes=True)` and `NoAiSignatures(fail_stale=True)`
-are on by default with explicit opt-outs; already-warned legacy
-(`NoPytestSkip`, `collect_exemptions`, `examples/new_code_diff.py`) is
-removed; `_ID_ALIASES` stays until adopters re-anchor; schema v1 and catalog
-28/25 stay unchanged; schema v2/PathScope remain deferred. Finding identity
-is (label, rule_id, path, anchor); line and message are display-only.
+Versioning: pre-1.0. 0.3.x is the forward line for additive features,
+soundness fixes, adoption/distribution and labelled cleanups. 0.3.0 landed
+liveness-by-default defaults with explicit opt-outs; 0.3.1 adds the safe
+pre-commit hook, --require-checks, discovery schemas and metadata; 0.4.0 is
+the RFC-first gate-integrity + base-rule replay release. Schema v1 and
+catalog 28/25 stay; schema v2/PathScope remain deferred. Finding identity is
+(label, rule_id, path, anchor); line and message are display-only.
 
 Trust boundary: the manifest and plugins are arbitrary code and meta
 checks execute the checked view's manifest; historical anchor manifests

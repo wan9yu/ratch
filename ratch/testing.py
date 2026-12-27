@@ -6,6 +6,7 @@ a check both catches its planted violation and passes a clean fixture.
 """
 import ast
 import datetime
+import os
 import pathlib
 import re
 import subprocess
@@ -123,14 +124,32 @@ class FakeWorkspace:
         return self._materialize(self._history[rev])
 
 
+_GIT_LOCATION_ENV = (
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE", "GIT_PREFIX", "GIT_CEILING_DIRECTORIES",
+    "GIT_DISCOVERY_ACROSS_FILESYSTEM", "GIT_SHALLOW_FILE",
+    "GIT_GRAFT_FILE",
+)
+
+
+def _git_clean_env():
+    env = dict(os.environ)
+    for name in _GIT_LOCATION_ENV:
+        env.pop(name, None)
+        env.pop(name.lower(), None)
+    return env
+
+
 def make_tmp_repo(tmp_path, files, user_email="dev@example.test"):
     """Materialize ``files`` into a fresh committed git repo, return its path."""
     repo = pathlib.Path(tmp_path)
     repo.mkdir(parents=True, exist_ok=True)
+    env = _git_clean_env()
 
     def git(*args):
         subprocess.run(["git", *args], cwd=repo, check=True,
-                        capture_output=True, text=True)
+                       capture_output=True, text=True, env=env)
 
     git("init", "-q")
     git("config", "user.email", user_email)
@@ -142,7 +161,6 @@ def make_tmp_repo(tmp_path, files, user_email="dev@example.test"):
     git("add", "-A")
     git("commit", "-q", "-m", "seed")
     return repo
-
 
 def assert_bites(check, kit):
     """Assert a check FAILs each planted violation and PASSes its clean fixture."""

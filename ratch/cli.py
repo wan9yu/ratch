@@ -45,6 +45,7 @@ def build_parser():
     check = sub.add_parser("check")
     check.add_argument("--staged", action="store_true")
     check.add_argument("--compact", action="store_true")
+    check.add_argument("--require-checks", action="store_true")
     check.add_argument("--format", choices=("text", "json"), default="text")
     check.add_argument("--only", action="append", default=[], metavar="ID")
     list_parser = sub.add_parser("list")
@@ -252,6 +253,8 @@ def _run_text(args, root, only):
         checks = [check for check in checks if check.id in only]
     if not checks:
         _print_empty(root)
+        if getattr(args, "require_checks", False):
+            return 3
     ws = Workspace(root, view)
     report = Runner(use_nice=True).run(checks, ws)
     print(render_text(report))
@@ -275,13 +278,17 @@ def _run_json(args, root, only):
                     checks = [check for check in checks if check.id in only]
                 if not checks:
                     _print_empty(root)
-                try:
-                    view = "index" if args.staged else "worktree"
-                    ws = Workspace(root, view)
-                    report = Runner(use_nice=True).run(checks, ws)
-                except Exception as exc:
-                    error = f"{type(exc).__name__}: {exc}"
-                    print(f"ratch: {error}", file=sys.stderr)
+                    if getattr(args, "require_checks", False):
+                        error = "0 checks enabled (--require-checks)"
+                        print(f"ratch: {error}", file=sys.stderr)
+                if error is None:
+                    try:
+                        view = "index" if args.staged else "worktree"
+                        ws = Workspace(root, view)
+                        report = Runner(use_nice=True).run(checks, ws)
+                    except Exception as exc:
+                        error = f"{type(exc).__name__}: {exc}"
+                        print(f"ratch: {error}", file=sys.stderr)
     if error is not None or report is None:
         real_stdout.write(render_error_json(error or "no report"))
         return 3

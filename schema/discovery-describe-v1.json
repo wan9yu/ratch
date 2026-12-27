@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/wan9yu/ratch/main/schema/discovery-describe-v1.json",
+  "title": "ratch describe JSON schema v1",
+  "type": "object",
+  "required": [
+    "schema_version", "ratch_version", "name", "kind", "doc", "signature"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "ratch_version": {"type": "string"},
+    "name": {"type": "string"},
+    "kind": {"type": "string"},
+    "doc": {"type": "string"},
+    "signature": {"type": "string"},
+    "source": {"enum": ["manifest"]}
+  },
+  "additionalProperties": true
+}

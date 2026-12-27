@@ -421,6 +421,7 @@ class PluginRegistry:
             source = ws.read(MANIFEST_NAME)
             module = load_manifest_source(
                 source, "ratch_plugin_registry_manifest",
+                repo_root=getattr(ws, "repo_root", None),
             )
         except Exception as exc:
             return [], [Finding(

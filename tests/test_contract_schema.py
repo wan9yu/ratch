@@ -193,3 +193,46 @@ def contract_schema_should_link_docs_when_read():
     assert "CONTRACT.md" in readme_zh
     assert "schema/diff-v1.json" in readme_zh
     assert "WARN" in contract
+
+
+def discovery_schemas_should_validate_documents_when_checked():
+    list_schema = _load("discovery-list-v1.json")
+    describe_schema = _load("discovery-describe-v1.json")
+    error_schema = _load("discovery-error-v1.json")
+
+    listed = {
+        "schema_version": 1, "ratch_version": "0.3.1",
+        "entries": [
+            {"name": "loc-cap", "kind": "gate", "status": "catalog"},
+            {"name": "local-gate", "kind": "gate", "status": "enabled",
+             "source": "manifest"},
+        ],
+        "manifest_error": "bad manifest",
+    }
+    described = {
+        "schema_version": 1, "ratch_version": "0.3.1",
+        "name": "local-gate", "kind": "gate", "doc": "Local check",
+        "signature": "()", "source": "manifest",
+    }
+    error_doc = {"schema_version": 1, "error": "boom"}
+
+    assert _validate(list_schema, listed, list_schema) == []
+    assert _validate(describe_schema, described, describe_schema) == []
+    assert _validate(error_schema, error_doc, error_schema) == []
+
+
+def discovery_schemas_should_reject_invalid_documents_when_checked():
+    list_schema = _load("discovery-list-v1.json")
+    describe_schema = _load("discovery-describe-v1.json")
+    error_schema = _load("discovery-error-v1.json")
+
+    bad_list = {"schema_version": 2, "ratch_version": "x", "entries": []}
+    bad_describe = {
+        "schema_version": 1, "ratch_version": "x", "name": "n",
+        "kind": "gate", "doc": "d",
+    }
+    bad_error = {"schema_version": 1, "error": 3}
+
+    assert _validate(list_schema, bad_list, list_schema)
+    assert _validate(describe_schema, bad_describe, describe_schema)
+    assert _validate(error_schema, bad_error, error_schema)

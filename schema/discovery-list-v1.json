@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/wan9yu/ratch/main/schema/discovery-list-v1.json",
+  "title": "ratch list JSON schema v1",
+  "type": "object",
+  "required": ["schema_version", "ratch_version", "entries"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "ratch_version": {"type": "string"},
+    "entries": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/entry"}
+    },
+    "manifest_error": {"type": "string"}
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": ["name", "kind", "status"],
+      "properties": {
+        "name": {"type": "string"},
+        "kind": {"type": "string"},
+        "status": {"enum": ["enabled", "catalog", "meta"]},
+        "source": {"enum": ["manifest"]}
+      },
+      "additionalProperties": true
+    }
+  }
+}

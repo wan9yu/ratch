@@ -1,14 +1,15 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.3.0)
-Baseline: ratch 0.3.0, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.3.1)
+Baseline: ratch 0.3.1, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
 
-0.2.x is the forward development line: additive features, soundness
-fixes, labelled breaking cleanups and continuous refactoring are allowed
-in 0.2.x (CHANGELOG labels every can-newly-FAIL, renamed or removed id).
-0.3.0 is reserved for a deliberate redesign. Public manifest-facing import
-paths and constructor kwargs keep compatibility aliases through 0.2.x so
-consumer-shaped anchor trees keep loading; 0.3.0 removes them.
+0.3.x is the forward line for additive features, soundness fixes,
+adoption/distribution and labelled cleanups (CHANGELOG labels every
+can-newly-FAIL). 0.3.1 completes the adoption-ready contract; 0.3.2 is
+reserved for commit-message/waiver visibility/canary; 0.4.0 is the bolder
+gate-integrity + base-rule replay redesign (RFC first). Public
+manifest-facing import paths and constructor kwargs stay compatible until
+the 1.0 promise.
 
 ## North star
 
@@ -188,14 +189,42 @@ breadth. Landed in one atomic release:
 - Deferred until consumer evidence: schema v2, PathScope. 1.0 still requires
   at least one external consumer in the wild; ratch-sarif is maintainer-owned.
 
+### 0.3.1 — Adoption-ready & Safe Hook (shipped)
+
+Root `.pre-commit-hooks.yaml` (`python -m ratch check --staged
+--require-checks`, always_run/pass_filenames false/require_serial/stages);
+hooks/pre-commit aligned; CLI `--require-checks` fails zero-check runs with
+stderr + error JSON + exit 3; index-view history skip for NoAiSignatures /
+NoAutocloseKeywords / ExemptionGrowth (amend deadlock fix; NOT_APPLICABLE
+exit 0, deletes/history deferred to CI); discovery schemas
+(discovery-list/describe/error-v1.json) + conformance tests; load_manifest
+repo-root sys.path for local helpers + repo_root in meta checks;
+make_tmp_repo/conftest GIT_* scrub; PyPI readme/urls metadata; P2 tests
+(signature defaults, removed-anchor ERROR); hook rev check in adopters doc.
+
+### Next — 0.3.2 / 0.4.0 direction
+
+- 0.3.2: `--message-file`/commit-msg hook, used-waiver SHA reporting,
+  linter canary/starter manifest/AGENTS.md recipe, first external adopter
+  acquisition.
+- 0.4.0 (RFC first, bolder): ExemptionGrowth gate-loosening guards (removed
+  check/turned eye/opt-outs/expiry/sample_limited/max_lines/clock_paths) +
+  base-rule replay (`--rules-from REV`) on current tree + optional
+  proof field; remove `_ID_ALIASES` + legacy list tolerance after adopter
+  verification; keep State.WARN; drop PathScope; schema v1 stays additive.
+
 ### 1.0 — after one external consumer
 
-- Stable contract docstring/example, JSON schema v1 and Workspace/check
-  APIs with no pending deprecations.
-- At least one external consumer in the wild (a public gate-running repo or a
-  report-consuming tool). The maintainer report tool `ratch-sarif` v0.1.0 is
-  the first report-consuming tool; external third-party adoption still
-  strengthens the 1.0 claim (registry separates maintainer vs external).
+- Stable contract docstring/example, complete JSON schemas
+  (report/diff/discovery) and Workspace/check APIs with no pending
+  deprecations; stable surface = report JSON, CLI flags/exit codes, trailer
+  grammar, manifest import paths and constructor kwargs (old anchors run
+  under current ratch).
+- At least one non-maintainer repository using ratch to gate CI for 30+
+  days. `ratch-sarif` is maintainer-owned and does not satisfy this gate.
+- A 0.4.x soak period with no breaking changes; if no external adopter
+  arrives, stay on 0.x with a written compatibility promise and a dated
+  review instead of declaring 1.0.
 - No new checks or parameters required for the release; 1.0 is a promise
   about compatibility, not a feature milestone.
 

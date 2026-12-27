@@ -253,6 +253,9 @@ def check_pin(markdown, pyproject_path):
     needle = f"pip install ratch=={version}"
     if needle not in markdown:
         return f"CI snippet pin must contain {needle}"
+    rev = f"rev: v{version}"
+    if rev not in markdown:
+        return f"pre-commit snippet pin must contain {rev}"
     return None
 
 

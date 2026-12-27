@@ -43,6 +43,15 @@ class NoAutocloseKeywords:
         self.rng = rng
 
     def check(self, ws):
+        if getattr(ws, "view", "worktree") == "index":
+            return Result(
+                self.id, State.NOT_APPLICABLE, examined_n=0,
+                skipped_n=ws.skipped_n, findings=[],
+                diagnostic=(
+                    "history scan skipped in index view; "
+                    "CI enforces committed history"
+                ),
+            )
         if ws.is_shallow():
             findings = [Finding(
                 self.id, "<git>", "shallow",
