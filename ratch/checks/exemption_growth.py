@@ -12,6 +12,7 @@ from ratch.exemptions import (
     collect_exemption_records,
     parse_record,
 )
+from ratch.baseline import BaselineError, load_checks_at, validate_rev
 from ratch.registry import load_manifest_source
 from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
@@ -361,6 +362,97 @@ class ExemptionGrowth:
         )
 
     def check(self, ws):
+        rules_from = getattr(ws, "rules_from", None)
+        if rules_from is not None:
+            try:
+                base_sha = validate_rev(ws, rules_from.get("rev"), manifest=self.manifest)
+                base_checks = load_checks_at(ws, base_sha, manifest=self.manifest)
+                base_records = collect_exemption_records(base_checks)
+                anchor_keys = _growth_counts(base_records, self.track_allow_regex)
+                anchor_budgets = _budgets(base_records)
+            except BaselineError as exc:
+                return self._error(str(exc), ws)
+            tracked = set(ws.tracked_files())
+            if self.manifest not in tracked:
+                return self._error(
+                    f"{self.manifest} is absent; cannot compare exemptions", ws,
+                )
+            try:
+                source = ws.read(self.manifest)
+                module = load_manifest_source(
+                    source, "ratch_exemption_growth_current",
+                    repo_root=getattr(ws, "repo_root", None),
+                )
+                current_checks = list(getattr(module, "CHECKS", ()))
+                current_records = collect_exemption_records(current_checks)
+                current_keys = _growth_counts(
+                    current_records, self.track_allow_regex,
+                )
+                current_budgets = _budgets(current_records)
+            except Exception as exc:
+                return self._error(f"current manifest: {exc}", ws)
+            try:
+                (
+                    waived, budget_caps, _reanchors,
+                    waiver_records, budget_records,
+                ) = _waivers(
+                    ws, base_sha, self.waiver_prefix, self.reanchor_prefix,
+                )
+            except Exception as exc:
+                return self._error(str(exc), ws)
+            findings = []
+            used_waivers = []
+            delta = Counter(current_keys) - Counter(anchor_keys)
+            for key in sorted(delta):
+                owner, kind, value = key
+                need = delta[key]
+                available = [
+                    sha for sha, record_key in waiver_records
+                    if record_key == key
+                ]
+                for sha in available[:max(0, min(need, len(available)))]:
+                    used_waivers.append({
+                        "sha": sha, "owner": owner, "kind": kind,
+                        "value": value, "used_n": 1,
+                    })
+                unwaived = need - waived.get(key, 0)
+                if unwaived > 0:
+                    findings.append(Finding(
+                        self.id, self.manifest,
+                        f"{owner}:{kind}:{value}", count=unwaived,
+                        message=(f"unwaived exemption growth: {owner} "
+                                 f"{kind} {value} (+{unwaived})"),
+                    ))
+            for key in sorted(current_budgets):
+                owner, kind, path = key
+                cap = current_budgets[key]
+                anchor_cap = anchor_budgets.get(key)
+                if anchor_cap is not None and cap <= anchor_cap:
+                    continue
+                allowed = budget_caps.get(key)
+                if allowed is not None and cap <= allowed:
+                    candidates = [
+                        rec for rec in budget_records
+                        if rec[1] == key and rec[2] >= cap
+                    ]
+                    if candidates:
+                        sha, _key, _cap, raw_value = candidates[0]
+                        used_waivers.append({
+                            "sha": sha, "owner": owner, "kind": kind,
+                            "value": raw_value, "used_n": 1,
+                        })
+                    continue
+                findings.append(Finding(
+                    self.id, self.manifest,
+                    f"{owner}:{kind}:{path}", count=1,
+                    message=(f"unwaived exemption growth: {owner} "
+                             f"budget {path} (cap {cap})"),
+                ))
+            return Result(
+                self.id, verdict(findings, len(current_checks), self.min_surface),
+                examined_n=len(current_checks), skipped_n=ws.skipped_n,
+                findings=findings, waivers=used_waivers,
+            )
         if self.anchor is None:
             return Result(
                 self.id, State.VACUOUS, examined_n=0,

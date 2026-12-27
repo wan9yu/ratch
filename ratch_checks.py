@@ -7,6 +7,7 @@ runs nothing. Needles that encode this tree are passed explicitly.
 import importlib
 
 from ratch.checks.ai_signatures import NoAiSignatures
+from ratch.checks.gate_integrity import GateIntegrity
 from ratch.checks.circular_import import NoCircularImport
 from ratch.checks.first_person import NoFirstPerson
 from ratch.checks.forbidden_literal import NoForbiddenLiteral
@@ -87,6 +88,7 @@ CHECKS = [
     ManifestPurity(),
     ExemptionLiveness(),
     ExemptionGrowth(anchor="v0.2.11"),
+    GateIntegrity(anchor="v0.3.2"),
     NoConflictMarkers(),
     NoVacuousAssert(),
     BddTestConventions(),

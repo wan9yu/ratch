@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.3.2)
-Baseline: ratch 0.3.2, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.4.0a1 preview)
+Baseline: ratch 0.4.0a1, 29 catalog entry points (26 enabled), Python >= 3.12, gates green.
 
 0.3.x is the forward line for additive features, soundness fixes,
 adoption/distribution and labelled cleanups (CHANGELOG labels every
@@ -202,6 +202,22 @@ repo-root sys.path for local helpers + repo_root in meta checks;
 make_tmp_repo/conftest GIT_* scrub; PyPI readme/urls metadata; P2 tests
 (signature defaults, removed-anchor ERROR); hook rev check in adopters doc.
 
+### 0.4.0a1 — Ruleset as Auditable History preview
+
+Provisional preview for tremor/argus trials: shared rules snapshot/digest/
+directional helpers (rules.py), baseline tag/full-SHA validation/loading
+(baseline.py), JSON Ratch-Gate-Change trailers + pending dedupe
+(trailers.py), opt-in GateIntegrity meta check (catalog 29, anchor self-
+audit, absent-manifest removal, value-bound JSON waivers, forward-only),
+`ratch check --rules-from REV` base-only replay (meta N/A except
+gate-integrity/exemption-growth, compat/migration ERROR, no fallback),
+additive report rules_digest/rules_from/summary/entry rules_digest + sparse
+proof; diff rules_changed/proof_changes additive (never regressions/exit).
+config() declarations, proof/rules_digest are provisional during the alpha
+trial. Remaining 0.4.0 final: full config() declarations + constructor
+coverage, cleanup _ID_ALIASES/legacy tolerance after tremor/aitia check,
+docs/CHANGELOG final, adopter trial feedback, schema/catalog final.
+
 ### 0.3.2 — Pending-message Visibility, API Soundness & Adoption (shipped)
 
 `ratch check --staged --message-file PATH` scans pending commit message and
@@ -279,7 +295,7 @@ distribution remains the external-consumer bottleneck.
 Discipline is mechanical, not a pep talk: small gate-green commits, dead
 metadata removed, contract in tested code rather than prose, an explicit
 refusal list, honest states over green wallpaper, and self-hosting
-(`catalog_n` stays 28). Adopters learn habits through gates: waivers are
+(`catalog_n` stays 29). Adopters learn habits through gates: waivers are
 explicit commit trailers, exemption growth fails net growth, TTL expires
 old passes, teeth decay re-proves plants on today's tree. Enforcement
 teeth are part of the plan: metadata removal leaves a test asserting the

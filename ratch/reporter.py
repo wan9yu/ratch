@@ -178,12 +178,31 @@ def report_to_dict(report, *, ratch_version=None, schema_version=SCHEMA_VERSION)
     version = (
         distribution_version() if ratch_version is None else ratch_version
     )
-    return {
+    entries = list(_report_entries(report))
+    summary = {
+        "pass": 0, "fail": 0, "vacuous": 0,
+        "not_applicable": 0, "error": 0,
+    }
+    for entry in entries:
+        key = entry.result.state.name.lower()
+        if key in summary:
+            summary[key] += 1
+    payload = {
         "schema_version": schema_version,
         "ratch_version": version,
         "view": report.view,
         "exit_code": report.exit_code,
-        "entries": [
+    }
+    rules_digest = getattr(report, "rules_digest", None)
+    if rules_digest is not None:
+        payload["rules_digest"] = rules_digest
+    rules_from = getattr(report, "rules_from", None)
+    if rules_from:
+        payload["rules_from"] = rules_from
+    payload["summary"] = summary
+    proofs = getattr(report, "proofs", {}) or {}
+    entry_digests = getattr(report, "entry_digests", {}) or {}
+    payload["entries"] = [
             {
                 "check_id": entry.check_id,
                 "label": entry.label,
@@ -202,10 +221,18 @@ def report_to_dict(report, *, ratch_version=None, schema_version=SCHEMA_VERSION)
                     {"waivers": list(entry.result.waivers)}
                     if getattr(entry.result, "waivers", None) else {}
                 ),
+                **(
+                    {"rules_digest": entry_digests[entry.label]}
+                    if entry.label in entry_digests else {}
+                ),
+                **(
+                    {"proof": proofs[entry.label]}
+                    if entry.label in proofs else {}
+                ),
             }
-            for entry in _report_entries(report)
-        ],
-    }
+            for entry in entries
+        ]
+    return payload
 
 
 def _version(ratch_version):

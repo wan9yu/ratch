@@ -12,7 +12,7 @@ from ratch.registry import load_manifest
 ROOT = importlib.import_module("tests.repo_root").ROOT
 
 
-def load_manifest_should_return_all_twenty_five_teeth_when_read_from_the_ratch_repo_root():
+def load_manifest_should_return_all_twenty_six_teeth_when_read_from_the_ratch_repo_root():
     checks = load_manifest(ROOT)
 
     ids = {check.id for check in checks}
@@ -26,6 +26,7 @@ def load_manifest_should_return_all_twenty_five_teeth_when_read_from_the_ratch_r
         "manifest-purity",
         "exemption-liveness",
         "exemption-growth",
+        "gate-integrity",
         "no-conflict-markers",
         "no-vacuous-assert",
         "bdd-test-conventions",

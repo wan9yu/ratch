@@ -75,10 +75,12 @@ def _extract_archive(archive, dest):
 
 
 class Workspace:
-    def __init__(self, repo_root, view="worktree", *, pending_message=None):
+    def __init__(self, repo_root, view="worktree", *, pending_message=None,
+                 rules_from=None):
         self.repo_root = pathlib.Path(repo_root)
         self.view = view
         self.pending_message = pending_message
+        self.rules_from = rules_from
         self.skipped_n = 0
         self.unparseable_n = 0
         self._read_cache = {}

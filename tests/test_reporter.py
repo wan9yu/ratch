@@ -148,6 +148,10 @@ def render_json_should_match_the_schema_v1_snapshot_when_given_a_fixture_report(
         "ratch_version": "0.0.0-test",
         "view": "worktree",
         "exit_code": 1,
+        "summary": {
+            "pass": 1, "fail": 1, "vacuous": 0,
+            "not_applicable": 0, "error": 0,
+        },
         "entries": [
             {
                 "check_id": "check",

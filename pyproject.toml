@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ratch"
-version = "0.3.2"
+version = "0.4.0a1"
 description = "The ratchet only turns one way: code is the single source of truth."
 license = {text = "Apache-2.0"}
 readme = "README.md"
@@ -53,6 +53,7 @@ no-autoclose-keywords-in-commits = "ratch.checks.autoclose:NoAutocloseKeywords"
 value-parity = "ratch.checks.value_parity:ValueParity"
 exemption-liveness = "ratch.checks.exemption_liveness:ExemptionLiveness"
 exemption-growth = "ratch.checks.exemption_growth:ExemptionGrowth"
+gate-integrity = "ratch.checks.gate_integrity:GateIntegrity"
 
 [tool.setuptools.packages.find]
 include = ["ratch*"]

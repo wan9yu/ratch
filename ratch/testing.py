@@ -32,7 +32,8 @@ class FakeWorkspace:
     def __init__(self, files, view="worktree", run_table=None, git_log_text="",
                  identity=None, today=None, plugin_classes=None,
                  shallow=False, is_ancestor=True, repo_root=None,
-                 history=None, pending_message=None, commit_bodies=None):
+                 history=None, pending_message=None, commit_bodies=None,
+                 rules_from=None):
         self.files = dict(files)
         self.view = view
         self.shallow = shallow
@@ -47,6 +48,7 @@ class FakeWorkspace:
         self._is_ancestor = is_ancestor
         self.repo_root = repo_root
         self.pending_message = pending_message
+        self.rules_from = rules_from
         self._commit_bodies = list(commit_bodies or [])
         self._history = {
             rev: dict(files) for rev, files in (history or {}).items()

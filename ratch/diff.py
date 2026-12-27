@@ -116,7 +116,7 @@ def _parse_entries(entries, path):
     return parsed, findings
 
 
-def diff_entries(base_entries, head_entries):
+def diff_entries(base_entries, head_entries, base_report=None, head_report=None):
     base, base_findings = _parse_entries(base_entries, "base")
     head, head_findings = _parse_entries(head_entries, "head")
     new_items = []
@@ -221,6 +221,25 @@ def diff_entries(base_entries, head_entries):
             or STATE_RANK[new["state"]] > STATE_RANK[old["state"]]
         ):
             regressions = True
+    base_digest = (base_report or {}).get("rules_digest")
+    head_digest = (head_report or {}).get("rules_digest")
+    proof_changes = []
+    raw_base = {e.get("label"): e for e in base_entries if isinstance(e, dict)}
+    raw_head = {e.get("label"): e for e in head_entries if isinstance(e, dict)}
+    for label in sorted(
+        label for label in set(raw_base) & set(raw_head)
+        if isinstance(label, str)
+    ):
+        old_proof = raw_base[label].get("proof") or {}
+        new_proof = raw_head[label].get("proof") or {}
+        old_test = old_proof.get("self_test") if isinstance(old_proof, dict) else None
+        new_test = new_proof.get("self_test") if isinstance(new_proof, dict) else None
+        if old_test != new_test:
+            proof_changes.append({
+                "label": label,
+                "from_self_test": old_test,
+                "to_self_test": new_test,
+            })
     return {
         "schema_version": SCHEMA_VERSION,
         "ratch_version": distribution_version(),
@@ -230,11 +249,39 @@ def diff_entries(base_entries, head_entries):
         "state_changes": state_changes,
         "vanished": vanished,
         "eyes": eyes,
+        "rules_changed": {
+            "base_digest": base_digest,
+            "head_digest": head_digest,
+            "changed": base_digest != head_digest,
+        },
+        "proof_changes": proof_changes,
     }
 
 
+def _load_report(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except OSError as exc:
+        raise ValueError(f"cannot read {path}: {exc}") from exc
+    except ValueError as exc:
+        raise ValueError(f"{path}: invalid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: report is not an object")
+    return data
+
+
 def diff_files(base_path, head_path):
-    return diff_entries(_load_entries(base_path), _load_entries(head_path))
+    base_entries = _load_entries(base_path)
+    head_entries = _load_entries(head_path)
+    base_report = _load_report(base_path)
+    head_report = _load_report(head_path)
+    return diff_entries(
+        base_entries,
+        head_entries,
+        base_report=base_report,
+        head_report=head_report,
+    )
 
 
 def render_diff_json(result):
@@ -252,6 +299,17 @@ def render_diff_text(result):
         lines.append(
             f"RESOLVED {item['label']} {item['rule_id']} {item['path']} "
             f"{item['anchor']} ({item['count_delta']})"
+        )
+    rules_changed = result.get("rules_changed") or {}
+    if rules_changed.get("changed"):
+        lines.append(
+            f"RULES_CHANGED {rules_changed.get('base_digest')} -> "
+            f"{rules_changed.get('head_digest')}"
+        )
+    for change in result.get("proof_changes", []):
+        lines.append(
+            f"PROOF_CHANGED {change['label']} "
+            f"{change.get('from_self_test')} -> {change.get('to_self_test')}"
         )
     for label in result["vanished"]:
         lines.append(f"VANISHED {label}")

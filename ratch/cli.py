@@ -13,7 +13,8 @@ from contextlib import redirect_stdout
 
 from ratch import distribution_version
 from ratch.diff import diff_files, render_diff_json, render_diff_text
-from ratch.result import resolve_labels
+from ratch.result import Result, State, resolve_labels
+from ratch.baseline import BaselineError, load_checks_at, validate_rev
 from ratch.registry import (
     MANIFEST_NAME, discover, load_manifest, resolve_root,
 )
@@ -48,6 +49,7 @@ def build_parser():
     check.add_argument("--compact", action="store_true")
     check.add_argument("--require-checks", action="store_true")
     check.add_argument("--message-file", default=None, metavar="PATH")
+    check.add_argument("--rules-from", default=None, metavar="REV")
     check.add_argument("--format", choices=("text", "json"), default="text")
     check.add_argument("--only", action="append", default=[], metavar="ID")
     list_parser = sub.add_parser("list")
@@ -261,11 +263,66 @@ def _select_checks(checks, only):
     return selected, unknown
 
 
+class _ReplayNotApplicable:
+    def __init__(self, inner):
+        self.inner = inner
+        self.id = inner.id
+        self.kind = getattr(inner, "kind", "gate")
+        self.min_surface = getattr(inner, "min_surface", 1)
+        if hasattr(inner, "label"):
+            self.label = inner.label
+
+    def check(self, ws):
+        return Result(
+            self.id, State.NOT_APPLICABLE,
+            diagnostic="meta check not applicable under --rules-from",
+        )
+
+
+def _prepare_replay_checks(checks):
+    kept = []
+    for check in checks:
+        if (
+            getattr(check, "kind", "gate") == "meta"
+            and getattr(check, "id", None) not in {
+                "gate-integrity", "exemption-growth",
+            }
+        ):
+            kept.append(_ReplayNotApplicable(check))
+        else:
+            kept.append(check)
+    return kept
+
+
+def _load_replay(args, root):
+    view = "index" if args.staged else "worktree"
+    ws = Workspace(root, view, pending_message=getattr(args, "_pending_message", None))
+    try:
+        if ws.is_shallow():
+            raise BaselineError(
+                "shallow clone; history is incomplete; use fetch-depth: 0"
+            )
+        sha = validate_rev(ws, args.rules_from)
+        checks = _prepare_replay_checks(
+            load_checks_at(ws, sha),
+        )
+    except BaselineError as exc:
+        return None, None, str(exc)
+    return checks, {"spec": args.rules_from, "rev": sha}, None
+
+
 def _run_text(args, root, only):
     view = "index" if args.staged else "worktree"
-    checks, _error = _load_checks(root)
-    if checks is None:
-        return 3
+    rules_from = None
+    if getattr(args, "rules_from", None):
+        checks, rules_from, replay_error = _load_replay(args, root)
+        if replay_error is not None:
+            print(f"ratch: {replay_error}", file=sys.stderr)
+            return 3
+    else:
+        checks, _error = _load_checks(root)
+        if checks is None:
+            return 3
     if only:
         checks, unknown = _select_checks(checks, only)
     else:
@@ -280,6 +337,7 @@ def _run_text(args, root, only):
             return 3
     ws = Workspace(
         root, view, pending_message=getattr(args, "_pending_message", None),
+        rules_from=rules_from,
     )
     report = Runner(use_nice=True).run(checks, ws)
     print(render_text(report))
@@ -292,8 +350,15 @@ def _run_json(args, root, only):
     report = None
     error = None
     with redirect_stdout(captured):
-        checks, error = _load_checks(root)
-        if checks is not None:
+        rules_from = None
+        if getattr(args, "rules_from", None):
+            checks, rules_from, replay_error = _load_replay(args, root)
+            if replay_error is not None:
+                error = replay_error
+                print(f"ratch: {error}", file=sys.stderr)
+        else:
+            checks, error = _load_checks(root)
+        if checks is not None and error is None:
             if only:
                 checks, unknown = _select_checks(checks, only)
             else:
@@ -315,6 +380,7 @@ def _run_json(args, root, only):
                             pending_message=getattr(
                                 args, "_pending_message", None,
                             ),
+                            rules_from=rules_from,
                         )
                         report = Runner(use_nice=True).run(checks, ws)
                     except Exception as exc:

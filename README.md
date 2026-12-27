@@ -106,6 +106,7 @@ claim "gates proven".
 - `value-parity` — one source regex capture pinned to target captures across tracked files; a mismatch or missing target FAILs, a broken source is ERROR; `multiline=True` matches targets with `re.MULTILINE` (anchors include the pattern, line from capture); optional target selector `(path, regex, {"first": True})` compares only the first match (anchor appends `:first`; default compares all)
 - `exemption-liveness` — path-glob exclusions (exclude_paths / allow_paths / attr_allow_paths) must match a tracked path; allow_regex, identity_allow_regex and budget entries are skipped and not counted; dated entries (`until(...)`) expire (expired FAIL, malformed ERROR, nearest expiry measured); `check_scopes=True` (default; `check_scopes=False` opts out) validates declared `paths=`/`files=` selectors via `scopes()` (paths globs, files exact); zero entries is NOT_APPLICABLE (meta)
 - `exemption-growth` — path exclusions, allow/identity regexes and budgets grow only with a waiver trailer; budgets are directional (new or raised cap FAILs, lowered/removed passes); anchor HEAD by default, shallow/missing/non-ancestor anchor ERROR, anchor=None VACUOUS; re-anchoring requires a `Ratch-Reanchor: <old> -> <new>` commit trailer when the anchor manifest recorded an older anchor (missing FAIL, malformed ERROR; first adoption needs none; no writer/auto-renewal) (meta)
+- `gate-integrity` — compare pinned anchor (full SHA or tag) rule config/check membership with current manifest; normalized config + directional helpers (exact path sets, superset/subset/at_least/at_most); value-bound JSON `Ratch-Gate-Change:` trailers; Ratch-Reanchor coordinated anchor moves; absent manifest removal FAIL; opaque local checks; forward-only, no baseline file (meta)
 - `docs-equal-fresh-render` — the generated region matches a live render (meta)
 - `tests-repo-root-ssot` — tests import one ROOT helper, not `__file__` chains climbing to the repo root (depth-aware AST; nested fixture walks pass); `paths=` / `exclude_paths=`; `ssot=` is the single exemption
 - `injected-clock` — raw `time` / `asyncio` / `datetime` reads outside the seam, called or captured; `strftime` and the argument-free conversions are arity gated, a literal-zero sleep yields instead of reading; `extra_time_attrs=` / `extra_dt_attrs=`;
@@ -179,7 +180,7 @@ can prove.
 <!-- ratch:authored:end -->
 
 <!-- ratch:generated:checks -->
-catalog_n=28
+catalog_n=29
 <!-- ratch:generated:checks:end -->
 
 ## License

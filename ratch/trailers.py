@@ -99,3 +99,37 @@ def collect_gate_changes(ws, anchor):
             )
         ]
     return head_items + pending_items
+
+
+REANCHOR_PREFIX = "Ratch-Reanchor:"
+
+
+def parse_reanchors(body):
+    pairs = []
+    for raw_line in body.splitlines():
+        line = raw_line.strip()
+        if not line.startswith(REANCHOR_PREFIX):
+            continue
+        rest = line[len(REANCHOR_PREFIX):].strip()
+        parts = rest.split("->")
+        if len(parts) != 2:
+            raise TrailerError(f"malformed reanchor trailer: {line}")
+        old, new = parts[0].strip(), parts[1].strip()
+        if not old or not new or any(len(part.split()) != 1 for part in (old, new)):
+            raise TrailerError(f"malformed reanchor trailer: {line}")
+        pairs.append((old, new))
+    return pairs
+
+
+def collect_reanchors(ws, anchor):
+    raw = ws.git_log(fmt="%H%x00%B%x1e", rng=f"{anchor}..HEAD")
+    head_pairs = []
+    for _sha, body in log_records(raw):
+        head_pairs.extend(parse_reanchors(body))
+    pending = getattr(ws, "pending_message", None)
+    pending_pairs = []
+    if pending is not None:
+        pending_pairs = dedupe_pending(
+            head_pairs, parse_reanchors(pending), key=lambda pair: pair,
+        )
+    return head_pairs + pending_pairs

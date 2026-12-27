@@ -155,12 +155,24 @@ def effective_config(check):
     return None
 
 
+def _class_name(check):
+    module = type(check).__module__
+    for prefix in (
+        "ratch_baseline_", "ratch_gate_integrity_", "ratch_checks_purity_",
+        "ratch_exemption_", "ratch_plugin_registry_manifest",
+    ):
+        if module.startswith(prefix):
+            module = "<manifest>"
+            break
+    return f"{module}.{type(check).__qualname__}"
+
+
 def snapshot_check(label, check: Any) -> dict:
     config = effective_config(check)
     return {
         "label": label,
         "id": getattr(check, "id", type(check).__name__),
-        "class": f"{type(check).__module__}.{type(check).__qualname__}",
+        "class": _class_name(check),
         "kind": getattr(check, "kind", "gate"),
         "min_surface": getattr(check, "min_surface", 1),
         "tolerates_unparseable": bool(

@@ -95,6 +95,8 @@ def _instantiate(cls):
 
 
 def _idle_constructor(inst):
+    if hasattr(inst, "anchor") and getattr(inst, "anchor") is None:
+        return True
     clean = inst.fixture(None)
     return (
         not list(inst.plants(clean))
@@ -327,7 +329,8 @@ class PluginRegistry:
         self.configured = configured
 
     def _inspect_contract(self, name, cls, inst, floor, *,
-                          idle_escape, check_self_test, notes=None):
+                          idle_escape, check_self_test, notes=None,
+                          proofs=None):
         findings = []
         target = inst if inst is not None else cls
         if _headings_present(cls.__doc__) != list(_HEADINGS):
@@ -372,6 +375,8 @@ class PluginRegistry:
             note = f"{name}: self_test sample: {reason}"
             if notes is not None and note not in notes:
                 notes.append(note)
+            if proofs is not None:
+                proofs[name] = {"self_test": "sample", "reason": reason}
 
         if check_self_test:
             self_test = getattr(
@@ -401,6 +406,9 @@ class PluginRegistry:
                     findings.append(Finding(
                         self.id, name, "assert_bites",
                         message=f"{name}: assert_bites: {exc}"))
+            else:
+                if proofs is not None:
+                    proofs.setdefault(name, {"self_test": "config"})
         return findings
 
     def _inspect(self, name, cls):
@@ -408,10 +416,11 @@ class PluginRegistry:
             name, cls, None, _min_surface_of(cls),
             idle_escape=True, check_self_test=False)
 
-    def _inspect_local(self, name, inst, notes=None):
+    def _inspect_local(self, name, inst, notes=None, proofs=None):
         return self._inspect_contract(
             name, type(inst), inst, getattr(inst, "min_surface", 1),
-            idle_escape=False, check_self_test=self.configured, notes=notes)
+            idle_escape=False, check_self_test=self.configured, notes=notes,
+            proofs=proofs)
 
     def _manifest_entries(self, ws):
         tracked = set(ws.tracked_files())
@@ -456,14 +465,15 @@ class PluginRegistry:
         entries, manifest_findings = self._manifest_entries(ws)
         findings.extend(manifest_findings)
         notes = []
+        proofs = {}
         for name, inst in entries:
             examined_n += 1
-            findings.extend(self._inspect_local(name, inst, notes))
+            findings.extend(self._inspect_local(name, inst, notes, proofs))
         return Result(
             self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=0, findings=findings,
-            diagnostic="; ".join(notes),
+            diagnostic="; ".join(notes), proofs=proofs,
         )
 
     def plants(self, ws):

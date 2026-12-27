@@ -67,7 +67,7 @@ soundness fixes, adoption/distribution and labelled cleanups. 0.3.0 landed
 liveness-by-default defaults with explicit opt-outs; 0.3.1 adds the safe
 pre-commit hook, --require-checks, discovery schemas and metadata; 0.4.0 is
 the RFC-first gate-integrity + base-rule replay release. Schema v1 and
-catalog 28/25 stay; schema v2/PathScope remain deferred. Finding identity is
+catalog 29 stay; schema v2/PathScope remain deferred. Finding identity is
 (label, rule_id, path, anchor); line and message are display-only.
 
 API philosophy: simple to use, functional inside, synchronous public

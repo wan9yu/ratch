@@ -94,7 +94,7 @@ already cover I/O; coroutines would spread into plants/tests/plugins).
 0.3.0 landed liveness-by-default defaults; 0.3.1 safe pre-commit hook +
 discovery schemas; 0.3.2 pending-message/waiver visibility + API soundness;
 0.4.0 is the RFC-first gate-integrity + base-rule replay release. Schema v1
-and catalog 28 stay; schema v2/PathScope remain deferred. 1.0 requires a
+and catalog 29 stay; schema v2/PathScope remain deferred. 1.0 requires a
 non-maintainer repo gating CI for 30+ days, complete schemas, a stable
 surface and a 0.4.x no-breaking soak; ratch-sarif is maintainer-owned and does
 not satisfy the external gate.

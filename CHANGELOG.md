@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.4.0a1
+
+### Preview (provisional; trial on tremor/argus)
+
+- GateIntegrity meta check (catalog 29): normalized rule snapshots from
+  effective constructor config/declarations, directional helpers, anchor
+  self-audit (resolved SHA), absent-manifest removal FAIL, tag/full-SHA
+  anchors, value-bound single-line JSON `Ratch-Gate-Change:` trailers with
+  pending/amend dedupe, Ratch-Reanchor coordinated moves, opaque local
+  fallback, strong fail-closed config errors.
+- `ratch check --rules-from REV`: base-only replay on current tree; meta
+  checks N/A except gate-integrity/exemption-growth (head vs base); removed/
+  unloadable base manifests ERROR + migration recipe (no silent fallback);
+  REV tag/full-SHA validation; labels unchanged; rules_from report metadata;
+  blocking vs advisory CI recipes documented in RFC.
+- Provenance additive schema v1: top-level rules_digest/rules_from/summary,
+  per-entry rules_digest/proof (PluginRegistry proof map); diff
+  rules_changed/proof_changes (never regressions/exit).
+- Shared rules.py/baseline.py/trailers.py; ratch_checks enables
+  GateIntegrity anchor v0.3.2 dogfood (enabled 26 / catalog 29).
+- config() declarations, proof/rules_digest remain provisional in alpha;
+  full 0.4.0 adds declarations/coverage, cleanup and docs.
+
 ## 0.3.2
 
 ### Added

@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from ratch.result import (
     Finding, Result, State, resolve_labels, run_exit_code, verdict,
 )
+from ratch.rules import RuleConfigError, snapshot_checks, snapshot_digest
 
 
 def derive_state(raw, examined_n, unparseable_n, tolerates_unparseable,
@@ -73,6 +74,10 @@ class RunReport:
     results: dict
     exit_code: int
     entries: list = field(default_factory=list)
+    rules_digest: str | None = None
+    rules_from: dict | None = None
+    entry_digests: dict = field(default_factory=dict)
+    proofs: dict = field(default_factory=dict)
 
 
 class Runner:
@@ -112,9 +117,25 @@ class Runner:
             )
             for label, (check, result) in zip(labels, pairs)
         ]
+        entry_digests = {}
+        rules_digest = None
+        try:
+            snapshots = snapshot_checks(checks)
+            rules_digest = snapshot_digest(snapshots)
+            for entry in snapshots:
+                if not entry.get("opaque"):
+                    entry_digests[entry["label"]] = snapshot_digest([entry])
+        except RuleConfigError:
+            entry_digests = {}
+        proofs = {}
+        for _check, result in pairs:
+            if getattr(result, "proofs", None):
+                proofs.update(result.proofs)
         return RunReport(
             view=ws.view, results=results, exit_code=exit_code,
-            entries=entries,
+            entries=entries, rules_digest=rules_digest,
+            rules_from=getattr(ws, "rules_from", None),
+            entry_digests=entry_digests, proofs=proofs,
         )
 
     def _run_one(self, check, ws):
@@ -168,9 +189,13 @@ class Runner:
             updates = {
                 "state": state, "diagnostic": diagnostic,
                 "findings": findings, "waivers": list(r.waivers),
+                "proofs": dict(getattr(r, "proofs", {})),
             }
             r = dataclasses.replace(r, **updates)
-        elif r.waivers:
-            r = dataclasses.replace(r, waivers=list(r.waivers))
+        elif r.waivers or getattr(r, "proofs", None):
+            r = dataclasses.replace(
+                r, waivers=list(r.waivers),
+                proofs=dict(getattr(r, "proofs", {})),
+            )
         return check, r
 
