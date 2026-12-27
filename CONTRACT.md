@@ -120,6 +120,12 @@ and `_ID_ALIASES` remain until adopters finish re-anchoring.
   with `comparable` (missing digest is not comparable) and proof_changes
   only when both reports carry provenance; neither changes regressions/exit.
 
+- `--rules-from` live gate execution uses current-tree helpers (it pins
+  declarations, not helper code; protect manifest helper modules with
+  CODEOWNERS/review). Archived snapshots come from `git archive` (ignored/
+  submodule/LFS/export-ignore content is not represented); failed snapshot
+  loads are ERROR with no fallback; retest from clean clones.
+
 ## Versioning
 
 0.3.x/0.4.x are the forward line for additive features, soundness fixes,
