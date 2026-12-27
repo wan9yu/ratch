@@ -101,9 +101,9 @@ argus-redact、tremor，以及独立报告转换器
 **配方**
 
 pre-commit hook：`.pre-commit-hooks.yaml` 提供 `ratch`
-（`python -m ratch check --staged --require-checks`；需要完整 git 历史与
-Python >=3.12；hook 可被 `--no-verify` 跳过，required CI check 仍是权威；
-manifest 是可执行代码）。隔离环境缺少项目依赖时可用 local/system hook：
+（`python -m ratch check --staged --require-checks`；Python >=3.12；index 视图
+跳过已提交历史，CI 仍需 `fetch-depth: 0`；hook 可被 `--no-verify` 跳过，
+required CI check 仍是权威；manifest 是可执行代码）。远程片段：
 
 ```yaml
 repos:
@@ -111,6 +111,20 @@ repos:
     rev: v0.3.1
     hooks:
       - id: ratch
+```
+
+隔离环境缺少项目依赖时可用 local/system hook：
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: ratch
+        name: ratch
+        entry: python -m ratch check --staged --require-checks
+        language: system
+        pass_filenames: false
+        always_run: true
 ```
 
 

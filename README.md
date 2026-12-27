@@ -117,10 +117,10 @@ claim "gates proven".
 **Recipes**
 
 Pre-commit hook: `.pre-commit-hooks.yaml` exposes `ratch` (`python -m ratch
-check --staged --require-checks`; requires full git history and Python >=3.12;
-the hook can be bypassed with `--no-verify`, so a required CI check remains
-authoritative; the manifest is executable code). In an isolated hook env
-without project dependencies, use a local/system hook:
+check --staged --require-checks`; Python >=3.12; index view skips committed
+history, so CI needs `fetch-depth: 0` for history checks; the hook can be
+bypassed with `--no-verify`, so a required CI check remains authoritative;
+the manifest is executable code). Remote snippet:
 
 ```yaml
 repos:
@@ -128,6 +128,20 @@ repos:
     rev: v0.3.1
     hooks:
       - id: ratch
+```
+
+In an isolated hook env without project dependencies, use a local/system hook:
+
+```yaml
+repos:
+  - repo: local
+    hooks:
+      - id: ratch
+        name: ratch
+        entry: python -m ratch check --staged --require-checks
+        language: system
+        pass_filenames: false
+        always_run: true
 ```
 
 

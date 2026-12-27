@@ -77,7 +77,8 @@ run ratch on untrusted pull requests with secrets. manifest-purity is
 not a sandbox.
 
 Empty runs: no manifest or no enabled checks exits 0 by design and
-prints a stderr line; per-check empty surfaces remain VACUOUS or
+prints a stderr line; `--require-checks` turns an empty run into exit 3;
+per-check empty surfaces remain VACUOUS or
 NOT_APPLICABLE.
 """
 

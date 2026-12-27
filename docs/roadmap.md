@@ -121,8 +121,8 @@ NoAiSignatures (allow/identity_allow/fail_stale log/files), DocCountsMatchSSot
 (custom pins with visible ValueError on unsynthesizable configs).
 PluginRegistry `_inspect`/`_inspect_local` share `_inspect_contract`
 (catalog idle-constructor escape + construct finding preserved; local
-self_test/eyes/config rules preserved). 0.3.0 remains the redesign line
-(alias removal, configured default flip, schema v2/CONTRACT).
+self_test/eyes/config rules preserved). 0.3.0 landed the default flips and
+legacy removals described below.
 
 ### 0.2.10 — Consumer Contract & Audit Cleanup (shipped)
 

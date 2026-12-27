@@ -104,7 +104,7 @@ def cli_should_emit_error_json_when_require_checks_and_no_checks(tmp_path, monke
     assert "0 checks enabled" in captured.err
 
 
-def load_manifest_should_import_local_helpers_from_nested_cwd(tmp_path, monkeypatch):
+def load_manifest_should_import_local_helpers_when_cwd_is_nested(tmp_path, monkeypatch):
     repo = make_tmp_repo(tmp_path, {
         "helpermod.py": "MARK = 1\n",
         "ratch_checks.py": (
@@ -151,13 +151,15 @@ def make_tmp_repo_should_scrub_git_index_env_when_creating(tmp_path, monkeypatch
 def defaults_should_pin_contract_when_signatures_are_read():
     assert inspect.signature(
         PluginRegistry.__init__).parameters["configured"].default is True
+
     assert inspect.signature(
         ExemptionLiveness.__init__).parameters["check_scopes"].default is True
+
     assert inspect.signature(
         NoAiSignatures.__init__).parameters["fail_stale"].default is True
 
 
-def anchor_manifest_importing_removed_no_pytest_skip_should_error(tmp_path):
+def anchor_manifest_should_error_when_it_imports_removed_no_pytest_skip(tmp_path):
     old = (
         "from ratch.checks.pytest_skip import NoPytestSkip\n"
         "CHECKS = [NoPytestSkip()]\n"
@@ -192,8 +194,12 @@ def hook_rev_should_be_pinned_in_adopters_doc_when_checked():
     import tools.adopters as adopters_tool
 
     markdown = (ROOT / "docs" / "adopters.md").read_text(encoding="utf-8")
+    import tomllib
+    version = tomllib.loads(
+        (ROOT / "pyproject.toml").read_text(encoding="utf-8"),
+    )["project"]["version"]
 
-    assert "rev: v0.3.1" in markdown
+    assert f"rev: v{version}" in markdown
     assert adopters_tool.check_pin(
         markdown, ROOT / "pyproject.toml",
     ) is None

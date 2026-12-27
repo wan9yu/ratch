@@ -10,8 +10,9 @@
   aligned; README EN/ZH hook recipe with full-history/isolated-env/trust/CI
   authoritative caveats; adopters doc pre-commit snippet with rev pin
   validated by `tools/adopters.py`.
-- CLI `--require-checks`: zero enabled checks fails with stderr line, error
-  JSON document and exit 3 (without the flag empty-run behavior stays exit 0).
+- CLI `--require-checks`: zero enabled checks fails with stderr line and exit
+  3 (JSON mode also emits error document); without the flag empty-run behavior
+  stays exit 0.
 - Discovery schemas `schema/discovery-list-v1.json`,
   `schema/discovery-describe-v1.json`, `schema/discovery-error-v1.json` with
   conformance and negative tests; CONTRACT pointers.
