@@ -183,6 +183,10 @@ class NoSkippedTests:
         self.frameworks = frameworks
         self._allow_rules = tuple(rules)
 
+    @property
+    def allow(self):
+        return tuple((kind, value) for kind, value, _rx in self._allow_rules)
+
     def check(self, ws):
         findings = []
         examined_n = 0

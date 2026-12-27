@@ -6,6 +6,7 @@ import pytest
 
 from ratch.baseline import BaselineError, load_checks_at, validate_rev
 from ratch.checks.forbidden_literal import NoForbiddenLiteral
+from ratch.checks.skipped_tests import NoSkippedTests
 from ratch.rules import (
     RuleConfigError,
     at_least,
@@ -72,6 +73,20 @@ def config_errors_should_raise_when_config_is_invalid():
             errors.append(str(exc))
 
     assert len(errors) == 2
+
+
+def snapshots_should_track_skip_allowances_when_rules_change():
+    rules = (("importorskip", "mcp"), ("skipif_reason", "^POSIX"))
+
+    base = snapshot_checks([NoSkippedTests(allow=rules[:1])])
+    head = snapshot_checks([NoSkippedTests(allow=rules)])
+
+    assert head[0]["config"]["allow"] == [
+        ["importorskip", "mcp"], ["skipif_reason", "^POSIX"],
+    ]
+    assert snapshot_digest(base) != snapshot_digest(head)
+    assert any(change["key"] == "allow" for change in compare_snapshots(base, head))
+    assert any(change["key"] == "allow" for change in compare_snapshots(head, base))
 
 
 def compare_should_detect_config_removed_when_changed():
