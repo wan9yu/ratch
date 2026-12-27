@@ -217,19 +217,26 @@ class NoAiSignatures:
                     identity_used, 0,
                 )
         if index_view:
+            history_note = (
+                "history scan skipped in index view; "
+                "CI enforces committed history"
+            )
             if "log" in self.sources and examined_n == 0:
                 return Result(
                     self.id, State.NOT_APPLICABLE, examined_n=0,
                     skipped_n=ws.skipped_n, findings=[],
-                    diagnostic=(
-                        "history scan skipped in index view; "
-                        "CI enforces committed history"
-                    ),
+                    diagnostic=history_note,
                 )
+            state = (
+                State.FAIL if findings else
+                State.PASS if "log" in self.sources else
+                verdict(findings, examined_n, self.min_surface)
+            )
             return Result(
-                self.id, verdict(findings, examined_n, self.min_surface),
+                self.id, state,
                 examined_n=examined_n, skipped_n=ws.skipped_n,
                 unparseable_n=0, findings=findings,
+                diagnostic=history_note if "log" in self.sources else "",
             )
         if (
             "log" in self.sources
