@@ -17,9 +17,11 @@
   deprecation warnings/tests for those APIs removed with them. Pre-0.2.3
   anchor manifests importing `NoPytestSkip` fail with anchor ERROR until
   re-anchored with a `Ratch-Reanchor` trailer.
-- `_ID_ALIASES` retained because argus-redact's anchor manifest predates the
-  rename and still imports `NoPytestSkip`/old ids; legacy list tolerance and
-  `State.WARN` (reserved, coerced to ERROR) retained.
+- `_ID_ALIASES` retained for legacy `no-pytest-skip` waiver trailers and
+  hook ids in `anchor..HEAD`; argus-redact (pinned 0.2.11) must re-anchor its
+  pre-rename `1483163` anchor on upgrade (such anchors error until
+  re-anchored). Legacy list tolerance and `State.WARN` (reserved, coerced to
+  ERROR) retained.
 - `docs/migration-0.3.0.md` added; roadmap/CONTRACT/README EN/ZH/check.py
   updated; schema v1 and catalog 28 / enabled 25 unchanged; schema v2 and
   PathScope remain deferred.

@@ -168,29 +168,25 @@ no removals, schema v1 / catalog 28/25 unchanged.
 ### 0.3.0 — Liveness-by-default (shipped)
 
 Unique value: proof-of-liveness as the out-of-box contract, not rule
-breadth. ratch must make stale exemptions, broken proof, and anchor drift
-fail without opting in, and keep every relaxation visible and ratcheted.
+breadth. Landed in one atomic release:
 
-- Flip already-validated strict defaults to on (explicit opt-outs stay
-  available): `PluginRegistry(configured=True)` (dogfooded since 0.2.7,
-  synthesis fixed 0.2.11), `ExemptionLiveness(check_scopes=True)` (dogfooded
-  in 0.2.12), `NoAiSignatures(fail_stale=True)` (only bites explicit allow=
-  relaxations). Flip gate: adopter omit-kwargs/configured audit must be
-  completed before landing (read-only clones; no edits to adopter repos).
-- Remove already-warned legacy: `NoPytestSkip` module/id,
-  `collect_exemptions`, `examples/new_code_diff.py`; `_ID_ALIASES` only
-  after adopter anchors move past post-0.2.3 manifests with old ids,
-  exemptions, or no-pytest-skip waivers in anchor..HEAD (ratch re-anchors in
-  0.2.12; adopters must re-anchor with a Ratch-Reanchor trailer before 0.3.0).
-  Keep `State.WARN` (reserved and coerced to ERROR, never emitted) and the
-  legacy list tolerance in anchor script parsing.
-- Schema v1 report/diff/discovery stays byte-compatible; catalog 28/25
-  unchanged; single atomic release; CHANGELOG labels every removed id and
-  can-newly-FAIL; migration guide (upgrade >=0.2.12, re-anchor, run strict
-  defaults on consumers, then 0.3.0).
-- Deferred until consumer evidence: schema v2, PathScope.
-- 1.0 still requires at least one external consumer in the wild; ratch-sarif
-  is maintainer-owned, so external gate/report usage remains the adoption gap.
+- Strict defaults are on with explicit opt-outs: `PluginRegistry(configured=True)`,
+  `ExemptionLiveness(check_scopes=True)`, `NoAiSignatures(fail_stale=True)`
+  (inert without allow=). ratch's own manifest runs bare defaults plus an
+  explicit `NoSkippedTests` path scope as dogfood; adopters already opted into
+  these modes before the flip.
+- Already-warned legacy removed: `NoPytestSkip` module/id,
+  `collect_exemptions`, `examples/new_code_diff.py`. `_ID_ALIASES` kept for
+  legacy `no-pytest-skip` waiver trailers/hook ids in `anchor..HEAD` while
+  adopters re-anchor; pre-0.2.3 anchors importing removed APIs error until
+  re-anchored (argus-redact anchor `1483163` predates the rename and must be
+  re-anchored on upgrade). Legacy anchor list tolerance and `State.WARN`
+  (reserved/coerced, never emitted) kept.
+- Schema v1 report/diff/discovery unchanged; catalog 28/25 unchanged;
+  migration guide `docs/migration-0.3.0.md`; CHANGELOG labels removed ids and
+  can-newly-FAIL defaults.
+- Deferred until consumer evidence: schema v2, PathScope. 1.0 still requires
+  at least one external consumer in the wild; ratch-sarif is maintainer-owned.
 
 ### 1.0 — after one external consumer
 
