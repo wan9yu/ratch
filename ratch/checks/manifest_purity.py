@@ -1,6 +1,8 @@
 """Manifest-purity check."""
 from __future__ import annotations
 
+from ratch import rules
+
 import ast
 import dataclasses
 import pathlib
@@ -143,6 +145,9 @@ class ManifestPurity:
         if root is not None and (pathlib.Path(root) / MANIFEST_NAME).is_file():
             return "ratch_checks.py is not tracked; git add ratch_checks.py"
         return "ratch_checks.py is absent; create it at the repo root"
+
+    def config(self):
+        return {}
 
     def check(self, ws):
         if MANIFEST_NAME not in ws.tracked_files():

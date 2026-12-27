@@ -1,6 +1,8 @@
 """No-circular-import check."""
 from __future__ import annotations
 
+from ratch import rules
+
 import pathlib
 import sys
 import tempfile
@@ -74,6 +76,9 @@ class NoCircularImport:
     def __init__(self, package, interpreter=None):
         self.package = package
         self.interpreter = interpreter
+
+    def config(self):
+        return {"package": self.package, "interpreter": self.interpreter}
 
     def check(self, ws):
         interp = self.interpreter or sys.executable

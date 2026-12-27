@@ -1,4 +1,5 @@
 """docs-equal-fresh-render check."""
+from ratch import rules
 from ratch.check import Plant
 from ratch.checks.doc_counts import render_checks_region
 from ratch.result import Finding, Result, State, verdict
@@ -44,6 +45,9 @@ class DocsEqualFreshRender:
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
+
+    def config(self):
+        return {}
 
     def check(self, ws):
         if _README not in ws.tracked_files():

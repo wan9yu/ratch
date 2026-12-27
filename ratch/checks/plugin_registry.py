@@ -1,6 +1,8 @@
 """Plugin-registry meta-check."""
 from __future__ import annotations
 
+from ratch import rules
+
 import inspect
 
 from ratch.check import Plant
@@ -454,6 +456,13 @@ class PluginRegistry:
                 continue
             entries.append((label, inst))
         return entries, []
+
+    def config(self):
+        return {
+            "configured": rules.at_least(
+                self.configured, order=(False, True),
+            ),
+        }
 
     def check(self, ws):
         catalog = ws.plugin_classes()

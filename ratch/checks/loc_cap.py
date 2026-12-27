@@ -1,4 +1,5 @@
 """loc-cap check."""
+from ratch import rules
 from ratch.check import Plant
 from ratch.checks import (
     budget_missing_finding, budget_stale_finding, match_globs, path_scopes,
@@ -54,6 +55,12 @@ class LocCap:
                     or cap < max_lines):
                 raise ValueError("budgets must be ints >= max_lines")
             self.budgets[str(path)] = cap
+
+    def config(self):
+        return {
+            "max_lines": rules.at_most(self.max_lines),
+            "paths": None if self.paths is None else sorted(self.paths),
+        }
 
     def check(self, ws):
         findings = []

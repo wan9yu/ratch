@@ -115,6 +115,22 @@ claim "gates proven".
 - `doc-cli-examples-valid` — documented ratch commands in shell fences and inline spans parse; extracted command count is examined, zero commands is VACUOUS; `inline=` toggles inline spans; custom `parser=` fixtures derive a clean command (`check`/`--help`/`-h`) or record a diagnostic sample limitation; usage synopses belong in `text` or bare fences (not parsed)
 - `no-autoclose-keywords-in-commits` — commit messages that would auto-close issues; `rng=` anchors the scan; a shallow clone FAILs (use `fetch-depth: 0`)
 
+
+0.4.0 preview (`GateIntegrity`, `--rules-from`): per-check `config()`
+declarations normalize sets and directional limits; exemptions stay owned by
+`exemption-growth` (so an exemption change needs one waiver, not two).
+GateIntegrity findings print a copy-paste `Ratch-Gate-Change:` single-line
+JSON trailer; multiple changes need multiple trailer lines. `--rules-from
+$BASE` replays base rules on the current tree (base-only; archived snapshots
+use the archived tree's manifest and helpers); blocking CI uses
+`--rules-from $BASE --only gate-integrity --only exemption-growth
+--require-checks` after a two-PR bootstrap (first land a 0.3+ compatible
+manifest containing the checks, then add the blocking step). `proof.config`
+means the configured self-test ran; `proof.sample` means the configured bite
+was not run; null/absent is not attested. Local checks should implement
+`config()` or appear in the opaque diagnostic. `rules_digest` and diff
+`rules_changed`/`proof_changes` are additive schema-v1 metadata.
+
 **Recipes**
 
 Pre-commit hook: `.pre-commit-hooks.yaml` exposes `ratch` (`python -m ratch

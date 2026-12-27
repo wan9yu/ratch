@@ -1,4 +1,5 @@
 """catalog-size eye."""
+from ratch import rules
 from ratch.result import MeasuredValue, MState, Result, State
 from ratch.testing import FakeWorkspace
 
@@ -33,6 +34,9 @@ class CatalogSize:
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
+
+    def config(self):
+        return {}
 
     def check(self, ws):
         catalog_n = len(ws.plugin_classes())

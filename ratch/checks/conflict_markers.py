@@ -1,6 +1,8 @@
 """No-conflict-markers check."""
 from __future__ import annotations
 
+from ratch import rules
+
 from ratch.check import Plant
 from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
@@ -38,6 +40,9 @@ class NoConflictMarkers:
         if min_surface < 1:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
+
+    def config(self):
+        return {}
 
     def check(self, ws):
         findings = []

@@ -5,16 +5,18 @@ import json
 import re
 import types
 
-from ratch.baseline import BaselineError, load_checks_at, validate_rev
+from ratch.baseline import BaselineError, archived_payload, validate_rev
 from ratch.check import Plant
 from ratch.registry import MANIFEST_NAME, load_manifest_source
 from ratch.result import Finding, Result, State, verdict
 from ratch.rules import (
     RuleConfigError,
+    _match_entries,
     compare_snapshots,
     normalize,
     snapshot_checks,
 )
+from ratch.exemptions import REGEX_KINDS
 from ratch.testing import FakeWorkspace
 from ratch.trailers import (
     TrailerError,
@@ -38,7 +40,7 @@ def _plain(value):
 
 def _accept_line(change):
     payload = {"label": change["label"], "key": change["key"]}
-    if change["new"] is None:
+    if change["kind"] == "removed":
         payload["removed"] = True
     else:
         payload["value"] = _plain(change["new"])
@@ -47,21 +49,142 @@ def _accept_line(change):
     )
 
 
+def _same_config_value(left, right):
+    one = normalize(left)
+    two = normalize(right)
+    if isinstance(one, list) and isinstance(two, list):
+        return sorted(one, key=lambda x: json.dumps(x, sort_keys=True)) == \
+            sorted(two, key=lambda x: json.dumps(x, sort_keys=True))
+    return one == two
+
+
 def _waiver_matches(change, waiver):
     if waiver.get("label") != change["label"]:
         return False
     if waiver.get("key") != change["key"]:
         return False
     if waiver.get("removed") is True:
-        return change["new"] is None
+        return change["kind"] == "removed"
     if "old" in waiver and "new" in waiver:
         return (
-            normalize(waiver["old"]) == normalize(_plain(change["old"]))
-            and normalize(waiver["new"]) == normalize(_plain(change["new"]))
+            _same_config_value(waiver["old"], _plain(change["old"]))
+            and _same_config_value(waiver["new"], _plain(change["new"]))
         )
     if "value" in waiver:
-        return normalize(waiver["value"]) == normalize(_plain(change["new"]))
+        return _same_config_value(waiver["value"], _plain(change["new"]))
     return False
+
+
+def _change_detail(change):
+    old = _plain(change["old"])
+    new = _plain(change["new"])
+    if isinstance(old, list) and isinstance(new, list):
+        old_keys = {json.dumps(x, sort_keys=True): x for x in old}
+        new_keys = {json.dumps(x, sort_keys=True): x for x in new}
+        added = [new_keys[k] for k in sorted(set(new_keys) - set(old_keys))]
+        removed = [old_keys[k] for k in sorted(set(old_keys) - set(new_keys))]
+        if added or removed:
+            return f"added={added!r} removed={removed!r}"
+    return f"new={new!r}"
+
+
+def _snapshot_anchor(entries):
+    for entry in entries:
+        if entry.get("id") == "gate-integrity":
+            config = entry.get("config") or {}
+            anchor = config.get("anchor")
+            if isinstance(anchor, dict) and "__direction__" in anchor:
+                return anchor.get("value")
+            return anchor
+    return None
+
+
+def _snapshot_anchor_exists(entries):
+    return any(entry.get("id") == "gate-integrity" for entry in entries)
+
+
+def _current_eg_state(checks):
+    found = [c for c in checks if getattr(c, "id", None) == "exemption-growth"]
+    if not found:
+        return {"present": False, "pinned": False, "track_regex": False}
+    anchors = [getattr(c, "anchor", None) for c in found]
+    pinned = any(a is not None and a != "HEAD" for a in anchors)
+    track = any(bool(getattr(c, "track_allow_regex", True)) for c in found)
+    return {"present": True, "pinned": pinned, "track_regex": track}
+
+
+def _base_eg_state(entries):
+    found = [e for e in entries if e.get("id") == "exemption-growth"]
+    if not found:
+        return {"present": False, "pinned": False, "track_regex": False}
+    track = True
+    for entry in found:
+        cfg = entry.get("config") or {}
+        value = _plain(cfg.get("track_allow_regex", True))
+        if value is False:
+            track = False
+    return {"present": True, "pinned": True, "track_regex": track}
+
+
+def _ex_kind(record):
+    value = record.get("kind")
+    return value if isinstance(value, str) else ""
+
+
+def _ex_key(record):
+    return json.dumps(record, sort_keys=True, ensure_ascii=False)
+
+
+def _exemption_changes(base_snapshot, head_snapshot, eg_owned_kinds):
+    """Return label-transfer/GI-owned exemption addition changes."""
+    pairs, _removed, _added = _match_entries(base_snapshot, head_snapshot)
+    base_by_label = {e["label"]: e for e in base_snapshot}
+    head_by_label = {e["label"]: e for e in head_snapshot}
+    changes = []
+    # id-level totals for EG-owned kinds (label-transfer detection)
+    id_totals = {}
+    for label, entries in (("base", base_snapshot), ("head", head_snapshot)):
+        pass
+    def totals(snapshot):
+        out = {}
+        for entry in snapshot:
+            key = (entry["id"], entry["class"])
+            bucket = out.setdefault(key, {})
+            for record in entry.get("exemptions", []):
+                kind = _ex_kind(record)
+                if kind in eg_owned_kinds:
+                    bucket[_ex_key(record)] = bucket.get(_ex_key(record), 0) + 1
+        return out
+    base_totals = totals(base_snapshot)
+    head_totals = totals(head_snapshot)
+    for base_item, head_item in pairs:
+        label = head_item["label"]
+        base_ex = base_item.get("exemptions", [])
+        head_ex = head_item.get("exemptions", [])
+        base_counts = {}
+        head_counts = {}
+        for record in base_ex:
+            base_counts[_ex_key(record)] = base_counts.get(_ex_key(record), 0) + 1
+        for record in head_ex:
+            head_counts[_ex_key(record)] = head_counts.get(_ex_key(record), 0) + 1
+        id_key = (head_item["id"], head_item["class"])
+        base_id = base_totals.get(id_key, {})
+        head_id = head_totals.get(id_key, {})
+        for record in head_ex:
+            kind = _ex_kind(record)
+            key = _ex_key(record)
+            gain = head_counts[key] - base_counts.get(key, 0)
+            if gain <= 0:
+                continue
+            if kind in eg_owned_kinds:
+                if head_id.get(key, 0) > base_id.get(key, 0):
+                    continue
+            changes.append({
+                "label": label, "key": "exemptions",
+                "kind": "changed", "old": None, "new": record,
+                "direction": "loosened",
+            })
+    return changes
 
 
 class GateIntegrity:
@@ -120,6 +243,9 @@ class GateIntegrity:
             diagnostic=message,
         )
 
+    def config(self):
+        return {"anchor": self.anchor, "manifest": self.manifest}
+
     def check(self, ws):
         rules_from = getattr(ws, "rules_from", None)
         index_view = getattr(ws, "view", "worktree") == "index"
@@ -147,7 +273,10 @@ class GateIntegrity:
         if rules_from is not None:
             base_rev = rules_from.get("rev")
             try:
-                base_sha = validate_rev(ws, base_rev, manifest=self.manifest)
+                base_sha = validate_rev(
+                    ws, base_rev, manifest=self.manifest,
+                    option="--rules-from",
+                )
             except BaselineError as exc:
                 return self._error(str(exc), ws)
             base_rules_from = True
@@ -162,12 +291,12 @@ class GateIntegrity:
                 f"base revision is not an ancestor of HEAD: {base_sha}", ws,
             )
         try:
-            base_checks = load_checks_at(ws, base_sha, manifest=self.manifest)
+            payload = archived_payload(ws, base_sha, manifest=self.manifest)
         except BaselineError as exc:
             return self._error(str(exc), ws)
+        base_snapshot = payload["snapshot"]
         tracked = set(ws.tracked_files())
         if self.manifest not in tracked:
-            base_snapshot = snapshot_checks(base_checks)
             findings = [
                 Finding(
                     self.id, self.manifest, f"{entry['label']}:check",
@@ -198,7 +327,6 @@ class GateIntegrity:
                 f"current manifest: {type(exc).__name__}: {exc}", ws,
             )
         try:
-            base_snapshot = snapshot_checks(base_checks)
             current_snapshot = snapshot_checks(current_checks)
         except RuleConfigError as exc:
             return self._error(str(exc), ws)
@@ -212,33 +340,65 @@ class GateIntegrity:
         reanchor_pairs = set(reanchors)
         findings = []
         if not base_rules_from:
-            base_gi_anchor = _fix_anchor(base_checks)
-            current_gi_anchor = _fix_anchor(current_checks)
-            if base_gi_anchor is not None and current_gi_anchor is not None:
-                try:
-                    base_gi_sha = validate_rev(
-                        ws, base_gi_anchor, manifest=self.manifest,
-                    )
-                    current_gi_sha = validate_rev(
-                        ws, current_gi_anchor, manifest=self.manifest,
-                    )
-                except BaselineError as exc:
-                    return self._error(str(exc), ws)
-                if base_gi_sha != current_gi_sha:
-                    allowed = (
-                        (base_gi_sha, current_gi_sha) in reanchor_pairs
-                        or (base_gi_anchor, current_gi_anchor) in reanchor_pairs
-                    )
-                    if not allowed:
-                        findings.append(Finding(
-                            self.id, self.manifest, "gate-integrity:anchor",
-                            message=(
-                                "missing reanchor trailer: "
-                                f"Ratch-Reanchor: {base_gi_sha} -> "
-                                f"{current_gi_sha}"
-                            ),
-                        ))
+            base_gi_anchor = _snapshot_anchor(base_snapshot)
+            current_gi_anchor = _snapshot_anchor(current_snapshot)
+            if (
+                _snapshot_anchor_exists(base_snapshot)
+                and _snapshot_anchor_exists(current_snapshot)
+            ):
+                if base_gi_anchor is not None and current_gi_anchor is not None:
+                    try:
+                        base_gi_sha = validate_rev(
+                            ws, base_gi_anchor, manifest=self.manifest,
+                        )
+                        current_gi_sha = validate_rev(
+                            ws, current_gi_anchor, manifest=self.manifest,
+                        )
+                    except BaselineError as exc:
+                        return self._error(str(exc), ws)
+                    if base_gi_sha != current_gi_sha:
+                        allowed = (
+                            (base_gi_sha, current_gi_sha) in reanchor_pairs
+                            or (base_gi_anchor, current_gi_anchor) in reanchor_pairs
+                        )
+                        if not allowed:
+                            findings.append(Finding(
+                                self.id, self.manifest, "gate-integrity:anchor",
+                                message=(
+                                    "missing reanchor trailer: "
+                                    f"Ratch-Reanchor: {base_gi_sha} -> "
+                                    f"{current_gi_sha}"
+                                ),
+                            ))
+                elif base_gi_anchor != current_gi_anchor:
+                    findings.append(Finding(
+                        self.id, self.manifest, "gate-integrity:anchor",
+                        message=(
+                            "gate-integrity anchor disabled or changed: "
+                            f"{base_gi_anchor!r} -> {current_gi_anchor!r}"
+                        ),
+                    ))
         changes = compare_snapshots(base_snapshot, current_snapshot)
+        eg_state = (
+            _base_eg_state(base_snapshot) if base_rules_from
+            else _current_eg_state(current_checks)
+        )
+        eg_owned = set()
+        if eg_state["present"] and eg_state["pinned"]:
+            eg_owned.update({"exclude_paths", "allow_paths",
+                             "attr_allow_paths", "budget"})
+            if eg_state["track_regex"]:
+                eg_owned.update(REGEX_KINDS)
+            gi_owned = set(REGEX_KINDS) - eg_owned
+        else:
+            eg_owned = set()
+            gi_owned = {"exclude_paths", "allow_paths",
+                        "attr_allow_paths", "budget", *REGEX_KINDS}
+        if gi_owned or eg_owned:
+            changes.extend(_exemption_changes(
+                base_snapshot, current_snapshot, eg_owned,
+            ))
+        used_waivers = []
         for change in changes:
             if change.get("direction") in {"tightened"}:
                 continue
@@ -261,12 +421,34 @@ class GateIntegrity:
                     except BaselineError:
                         old_sha = old_anchor
                         new_sha = new_anchor
-                    if old_sha == new_sha or (old_sha, new_sha) in reanchor_pairs or (old_anchor, new_anchor) in reanchor_pairs:
+                    if (
+                        old_sha == new_sha
+                        or (old_sha, new_sha) in reanchor_pairs
+                        or (old_anchor, new_anchor) in reanchor_pairs
+                    ):
                         continue
-            if any(
-                _waiver_matches(change, waiver)
-                for _sha, waiver in gate_changes
-            ):
+            matched = None
+            for sha, waiver in gate_changes:
+                if _waiver_matches(change, waiver):
+                    matched = (sha, waiver)
+                    break
+            if matched is not None:
+                sha, _waiver = matched
+                plain_new = _plain(change["new"])
+                if change["kind"] == "removed":
+                    value = "removed"
+                else:
+                    value = json.dumps(
+                        plain_new, sort_keys=True, ensure_ascii=False,
+                        separators=(",", ":"),
+                    )
+                entry = {
+                    "sha": sha, "owner": change["label"],
+                    "kind": change["key"], "value": value, "used_n": 1,
+                }
+                if change["kind"] == "removed":
+                    entry["removed"] = True
+                used_waivers.append(entry)
                 continue
             anchor = f"{change['label']}:{change['key']}"
             findings.append(Finding(
@@ -274,15 +456,25 @@ class GateIntegrity:
                 message=(
                     f"rule config changed: {change['label']} "
                     f"{change['key']} {_plain(change['old'])!r} -> "
-                    f"{_plain(change['new'])!r}; "
+                    f"{_plain(change['new'])!r} ({_change_detail(change)}); "
                     f"accept: {_accept_line(change)}"
                 ),
             ))
-        examined_n = max(len(base_snapshot), 1) if base_snapshot or current_snapshot else 1
+        examined_n = max(len(base_snapshot), len(current_snapshot), 1)
+        opaque_labels = sorted(
+            entry["label"] for entry in current_snapshot
+            if entry.get("opaque")
+        )
+        diagnostic = (
+            "opaque checks (implement config() for config comparison): "
+            + ", ".join(opaque_labels)
+            if opaque_labels else ""
+        )
         return Result(
             self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=0, findings=findings,
+            waivers=used_waivers, diagnostic=diagnostic,
         )
 
     def _test_anchor(self):

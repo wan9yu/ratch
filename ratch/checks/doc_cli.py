@@ -1,4 +1,5 @@
 """doc-cli-examples-valid check."""
+from ratch import rules
 import argparse
 import re
 import shlex
@@ -144,6 +145,15 @@ class DocCliExamplesValid:
                         )
                         break
         return candidates
+
+    def config(self):
+        parser = getattr(self, "_parser", None)
+        return {
+            "parser": parser,
+            "prog": self.prog,
+            "paths": None if self.paths is None else sorted(self.paths),
+            "inline": rules.at_least(self.inline, order=(False, True)),
+        }
 
     def check(self, ws):
         parser = _quiet(self._parser())

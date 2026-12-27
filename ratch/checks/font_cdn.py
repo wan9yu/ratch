@@ -1,6 +1,8 @@
 """No-external-font-cdn check."""
 from __future__ import annotations
 
+from ratch import rules
+
 from ratch.check import Plant
 from ratch.result import Finding, Result, verdict
 from ratch.testing import FakeWorkspace
@@ -45,6 +47,9 @@ class NoExternalFontCdn:
         return verdict(
             findings, examined_n, self.min_surface, not_applicable=True,
         )
+
+    def config(self):
+        return {}
 
     def check(self, ws):
         findings = []

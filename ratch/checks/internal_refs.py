@@ -1,4 +1,5 @@
 """no-internal-refs check."""
+from ratch import rules
 from ratch.check import Plant
 from ratch.checks import in_scope, sample_path, path_scopes
 from ratch.result import Finding, Result, State, verdict
@@ -46,6 +47,12 @@ class NoInternalRefs:
         self.needles = tuple(needles)
         self.paths = None if paths is None else tuple(paths)
         self.exclude_paths = tuple(exclude_paths)
+
+    def config(self):
+        return {
+            "needles": rules.superset(self.needles),
+            "paths": None if self.paths is None else sorted(self.paths),
+        }
 
     def check(self, ws):
         if not self.needles:

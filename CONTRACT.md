@@ -84,10 +84,47 @@ re-anchor with a Ratch-Reanchor trailer to a post-0.2.3 commit/tag before
 upgrading (see `docs/migration-0.3.0.md`). Legacy anchor parsing tolerance
 and `_ID_ALIASES` remain until adopters finish re-anchoring.
 
+
+## 0.4.0 rule integrity, replay, and provenance (0.4.0b1)
+
+- Ownership: values returned by `exemptions()` are ratcheted by
+  `exemption-growth`; all other constructor configuration, check membership,
+  class/kind metadata are compared by `gate-integrity` through per-check
+  `config()` declarations. Gate-integrity ignores exemption config keys
+  except when ExemptionGrowth is absent, anchored to None/HEAD, or has
+  `track_allow_regex=False` (then it owns regex-kind exemptions); sibling
+  label transfers are reported only when the id-level total did not grow.
+- Archived snapshots: base snapshots are built in a subprocess from the
+  archived tree (manifest + archived helpers) while importing the current
+  ratch first; `--rules-from` live gate execution uses current-tree helpers
+  and docs describe the split. Anchor/tag/full-SHA validation rejects HEAD,
+  relative refs, branches and unknown commits (`unknown commit <sha>`).
+- `--rules-from REV`: base-only replay; meta checks NOT_APPLICABLE except
+  gate-integrity/exemption-growth (head vs base, no re-anchor audit);
+  first-adoption bootstrap is two PRs (base must contain the checks before
+  the blocking `--only` recipe); missing manifest at a known SHA is
+  distinct from unknown commit; `--only` errors name the base manifest at
+  REV; no silent fallback.
+- Waivers: `Ratch-Gate-Change:` is a single-line JSON object `{label, key,
+  value|removed|old+new}`; accepted changes populate entry-level `waivers`
+  with `{sha, owner: label, kind: key, value: canonical JSON string,
+  used_n}` (pending sha null; removal adds `removed: true`); set matching
+  is order-insensitive; malformed JSON/shape is ERROR.
+- Proof/digest: `rules_digest` hashes normalized manifest/check snapshots
+  (sorted canonical JSON, generated labels stripped at top level, regexes as
+  pattern+flags, loader module names normalized); `proof.config` means the
+  configured synthetic plant bit in this run; `proof.sample` means the
+  configured bite was not run (reason included); absent/null is not
+  attested and does not by itself mean unsafe; opaque local checks are
+  listed in GateIntegrity's diagnostic. report diff emits rules_changed
+  with `comparable` (missing digest is not comparable) and proof_changes
+  only when both reports carry provenance; neither changes regressions/exit.
+
 ## Versioning
 
-0.3.x is the forward line for additive features, soundness fixes,
-adoption/distribution and labelled cleanups. API philosophy: simple to use,
+0.3.x/0.4.x are the forward line for additive features, soundness fixes,
+adoption/distribution and labelled cleanups; 0.4.0b1 is the trial-feedback
+fix preview before 0.4.0 final. API philosophy: simple to use,
 functional inside (frozen data values, immutable-by-default runner results),
 synchronous public `check(ws)` API; async is explicitly rejected (threads
 already cover I/O; coroutines would spread into plants/tests/plugins).

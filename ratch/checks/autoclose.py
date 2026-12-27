@@ -1,4 +1,5 @@
 """no-autoclose-keywords-in-commits check."""
+from ratch import rules
 import re
 
 from ratch.check import Plant
@@ -41,6 +42,9 @@ class NoAutocloseKeywords:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
         self.rng = rng
+
+    def config(self):
+        return {"rng": self.rng}
 
     def check(self, ws):
         if getattr(ws, "view", "worktree") == "index":

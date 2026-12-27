@@ -66,7 +66,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install ratch==0.4.0a1
+      - run: pip install ratch==0.4.0b1
       - run: python -m ratch check --compact
 ```
 
@@ -75,7 +75,7 @@ Pre-commit hook snippet:
 ```yaml
 repos:
   - repo: https://github.com/wan9yu/ratch
-    rev: v0.4.0a1
+    rev: v0.4.0b1
     hooks:
       - id: ratch
 ```

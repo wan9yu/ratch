@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.4.0b1
+
+### Preview fixes (alpha trial #47–#50 + aitia feedback)
+
+- Archived snapshot loader (subprocess from archived tree, current ratch
+  imported first, cached by revision): helper-module edits and archived
+  manifests are compared with archived helpers; ExemptionGrowth replay base
+  uses archived snapshots too.
+- All 29 shipped checks implement explicit `config()` declarations (no
+  signature fallback): sorted set semantics, directional helpers, raw vs
+  effective values (first-person raw paths/tokens, InjectedClock clock_attrs
+  effective superset, skipped-tests self.allow stored but omitted from
+  GateIntegrity), ValueParity re.MULTILINE bit masked out of targets,
+  DocCounts pins superset, ConfinedImport attr_exemption_mode; loader
+  module-name normalization for callables/partials/state and address-repr
+  errors; constructor coverage tests assert no opaque shipped check.
+- Exemption ownership: ExemptionGrowth remains id-keyed; GateIntegrity
+  ignores EG-owned exemption config, owns exemptions when EG is absent or
+  anchored None/HEAD or for regex kinds when track_allow_regex=False, and
+  detects sibling label transfer only when id-level total did not grow
+  (fixes #48/#50 and aitia double waiver).
+- GateIntegrity: waiver metadata (sha/owner/kind/value/used_n, pending null,
+  removed flag, order-insensitive set matching, added/removed details),
+  None-vs-removed fix, opaque-check diagnostic, replay anchor-disable
+  regression; manifest-order snapshot labels/matching and generated-label-
+  free top digest; compare layer eye/gate, tolerates, min_surface, opaque.
+- `--rules-from`: archived base snapshots for GateIntegrity/ExemptionGrowth;
+  `--rules-from` wording, unknown-commit detection, "not defined in
+  manifest at REV" only errors, two-PR bootstrap/merge-base docs.
+- Diff: `rules_changed.comparable`; missing digest not comparable/changed;
+  proof_changes suppressed unless both reports have provenance.
+- Proof docs: config=self-test ran; sample=bite not run; null/absent not
+  attested. Opaque local checks should implement config().
+
 ## 0.4.0a1
 
 ### Preview (provisional; trial on tremor/argus)

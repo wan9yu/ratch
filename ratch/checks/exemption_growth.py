@@ -1,4 +1,5 @@
 """Exemption-growth meta-check."""
+from ratch import rules
 import json
 import shutil
 import subprocess
@@ -12,7 +13,7 @@ from ratch.exemptions import (
     collect_exemption_records,
     parse_record,
 )
-from ratch.baseline import BaselineError, load_checks_at, validate_rev
+from ratch.baseline import BaselineError, archived_payload, load_checks_at, validate_rev
 from ratch.registry import load_manifest_source
 from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
@@ -88,34 +89,13 @@ _WITH = (
 
 
 def _manifest_exemptions_at(ws, anchor, manifest):
-    tree = ws.tmp_tree_at(anchor)
-    try:
-        proc = subprocess.run(
-            [sys.executable, "-c", _ANCHOR_SCRIPT, str(tree), manifest],
-            cwd=str(tree),
-            capture_output=True,
-            text=True,
-        )
-    finally:
-        shutil.rmtree(tree, ignore_errors=True)
-    if proc.returncode != 0:
-        detail = proc.stderr.strip() or proc.stdout.strip()
-        raise RuntimeError(detail or "anchor manifest failed")
-    try:
-        raw = json.loads(proc.stdout or "[]")
-    except ValueError as exc:
-        raise RuntimeError(f"anchor manifest output: {exc}") from exc
-    if isinstance(raw, list):
-        rows, anchors = raw, []
-    elif isinstance(raw, dict):
-        rows = raw.get("rows", [])
-        anchors = raw.get("growth_anchors", [])
-        if not isinstance(rows, list) or not isinstance(anchors, list):
-            raise RuntimeError("anchor manifest output shape invalid")
-        if not all(isinstance(a, str) and a for a in anchors):
-            raise RuntimeError("anchor manifest growth_anchors invalid")
-    else:
-        raise RuntimeError("anchor manifest output is not an object")
+    payload = archived_payload(ws, anchor, manifest)
+    rows = payload["rows"]
+    anchors = payload["growth_anchors"]
+    if not isinstance(rows, list) or not isinstance(anchors, list):
+        raise RuntimeError("anchor manifest output shape invalid")
+    if not all(isinstance(a, str) and a for a in anchors):
+        raise RuntimeError("anchor manifest growth_anchors invalid")
     records = []
     for row in rows:
         if not isinstance(row, list) or len(row) < 2:
@@ -361,6 +341,17 @@ class ExemptionGrowth:
             diagnostic=message,
         )
 
+    def config(self):
+        return {
+            "anchor": self.anchor,
+            "manifest": self.manifest,
+            "waiver_prefix": self.waiver_prefix,
+            "reanchor_prefix": self.reanchor_prefix,
+            "track_allow_regex": rules.at_least(
+                self.track_allow_regex, order=(False, True),
+            ),
+        }
+
     def check(self, ws):
         rules_from = getattr(ws, "rules_from", None)
         if rules_from is not None:
@@ -376,11 +367,14 @@ class ExemptionGrowth:
                         f"base revision is not an ancestor of HEAD: {base_sha}",
                         ws,
                     )
-                base_checks = load_checks_at(ws, base_sha, manifest=self.manifest)
-                base_records = collect_exemption_records(base_checks)
+                payload = archived_payload(ws, base_sha, manifest=self.manifest)
+                base_records = [
+                    parse_record(row[0], row[1:])
+                    for row in payload["rows"]
+                ]
                 anchor_keys = _growth_counts(base_records, self.track_allow_regex)
                 anchor_budgets = _budgets(base_records)
-            except BaselineError as exc:
+            except Exception as exc:
                 return self._error(str(exc), ws)
             tracked = set(ws.tracked_files())
             if self.manifest not in tracked:

@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.4.0a1 preview)
-Baseline: ratch 0.4.0a1, 29 catalog entry points (26 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.4.0b1 preview)
+Baseline: ratch 0.4.0b1, 29 catalog entry points (26 enabled), Python >= 3.12, gates green.
 
 0.3.x is the forward line for additive features, soundness fixes,
 adoption/distribution and labelled cleanups (CHANGELOG labels every
@@ -201,6 +201,26 @@ exit 0, deletes/history deferred to CI); discovery schemas
 repo-root sys.path for local helpers + repo_root in meta checks;
 make_tmp_repo/conftest GIT_* scrub; PyPI readme/urls metadata; P2 tests
 (signature defaults, removed-anchor ERROR); hook rev check in adopters doc.
+
+### 0.4.0b1 — Trial-feedback fixes (preview)
+
+Addresses alpha feedback #47–#50 + aitia: archived-tree snapshot subprocess
+(manifest + archived helpers; current ratch imported first; helper-module
+edits detected); per-check `config()` declarations for all 29 shipped
+checks with set normalization + directional helpers/digest stability,
+loader module normalization for callables/partials/state, manifest-order
+labels/matching, eye/min_surface/tolerates/opaque comparison rules;
+preserves raw constructor paths/tokens for first-person and raw allow for
+skipped-tests; ValueParity multiline bit masking; InjectedClock effective
+clock_attrs superset; ConfinedImport attr_exemption_mode; exemption
+ownership per kind (ExemptionGrowth id keys, GateIntegrity owns only
+unratcheted/transfer surfaces; one waiver per change); GateIntegrity
+waiver metadata (sha/owner/kind/value/used_n, pending null, removed flag,
+order-insensitive set matching, added/removed details), None-vs-removed
+fix, opaque-check diagnostic; `--rules-from` UX/bootstrap/unknown-commit
+messages and archived EG base snapshots; diff comparable/proof suppression
+rules; proof/digest docs; 891 tests. Final 0.4.0 still pending retest,
+cleanup `_ID_ALIASES`/legacy tolerance, full docs/final audit.
 
 ### 0.4.0a1 — Ruleset as Auditable History preview
 

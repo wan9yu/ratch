@@ -1,4 +1,5 @@
 """commit-heatmap eye: directory groups, file rows, time columns."""
+from ratch import rules
 import os
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
@@ -219,6 +220,9 @@ class CommitHeatmap:
         self.min_surface = min_surface
         self.max_dirs = max_dirs
         self.max_files = max_files
+
+    def config(self):
+        return {"max_dirs": self.max_dirs, "max_files": self.max_files}
 
     def check(self, ws):
         commits = _parse_log(

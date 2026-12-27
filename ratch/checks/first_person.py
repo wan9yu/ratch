@@ -1,6 +1,8 @@
 """No-first-person check."""
 from __future__ import annotations
 
+from ratch import rules
+
 import re
 
 from ratch.astscan import docstring_expressions
@@ -74,6 +76,9 @@ class NoFirstPerson:
         self.polarity = polarity
         self.docstrings = docstrings
         self._paths_explicit = paths is not None
+        self._config_paths = None if paths is None else tuple(paths)
+        self._raw_tokens_en = tuple(tokens_en)
+        self._raw_tokens_cjk = tuple(tokens_cjk)
         if paths is None:
             self.paths = ("*.md", "*.py") if docstrings else ("*.md",)
         else:
@@ -119,6 +124,21 @@ class NoFirstPerson:
             (self._en_rx and self._en_rx.search(line))
             or (self._cjk_rx and self._cjk_rx.search(line))
         )
+
+    def config(self):
+        return {
+            "polarity": rules.at_least(
+                self.polarity, order=("allow-team-we", "forbid-all"),
+            ),
+            "tokens_en": rules.superset(self._raw_tokens_en),
+            "tokens_cjk": rules.superset(self._raw_tokens_cjk),
+            "paths": (
+                None if self._config_paths is None
+                else sorted(self._config_paths)
+            ),
+            "strip_code": rules.at_least(self.strip_code, order=(True, False)),
+            "docstrings": self.docstrings,
+        }
 
     def check(self, ws):
         files = [p for p in ws.tracked_files()

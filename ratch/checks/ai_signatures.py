@@ -1,6 +1,8 @@
 """No-AI-signatures check."""
 from __future__ import annotations
 
+from ratch import rules
+
 import re
 
 from ratch.check import Plant
@@ -146,6 +148,17 @@ class NoAiSignatures:
                     Finding(self.id, path, anchor,
                             message=f"provenance leak {anchor}")
                 )
+
+    def config(self):
+        return {
+            "patterns": rules.superset(self.patterns),
+            "sources": rules.superset(self.sources),
+            "files": rules.superset(self.files),
+            "rng": self.rng,
+            "fail_stale": rules.at_least(
+                self.fail_stale, order=(False, True),
+            ),
+        }
 
     def check(self, ws):
         findings = []

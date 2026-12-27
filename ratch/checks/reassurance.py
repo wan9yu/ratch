@@ -1,4 +1,5 @@
 """no-reassurance-words check."""
+from ratch import rules
 from ratch.check import Plant
 from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
@@ -40,6 +41,13 @@ class NoReassuranceWords:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
         self.phrases = _WORDS if phrases is None else tuple(phrases)
+
+    def config(self):
+        return {
+            "phrases": (
+                None if self.phrases is None else rules.superset(self.phrases)
+            ),
+        }
 
     def check(self, ws):
         findings = []

@@ -1,4 +1,5 @@
 """value-parity check."""
+from ratch import rules
 import re
 
 from ratch.check import Plant
@@ -127,6 +128,17 @@ class ValueParity:
     def _anchor(kind, rx, multiline, first=False):
         base = f"{kind}:{rx.pattern}" if multiline else kind
         return f"{base}:first" if first else base
+
+    def config(self):
+        targets = []
+        for path, rx, first in self.targets:
+            masked = re.compile(rx.pattern, rx.flags & ~re.MULTILINE)
+            targets.append((path, masked, first))
+        return {
+            "source": self.source,
+            "targets": rules.superset(targets),
+            "multiline": rules.at_least(self.multiline, order=(False, True)),
+        }
 
     def check(self, ws):
         if not self.targets:

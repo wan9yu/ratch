@@ -266,6 +266,7 @@ def _select_checks(checks, only):
 class _ReplayNotApplicable:
     def __init__(self, inner):
         self.inner = inner
+        self._snapshot_target = inner
         self.id = inner.id
         self.kind = getattr(inner, "kind", "gate")
         self.min_surface = getattr(inner, "min_surface", 1)
@@ -302,13 +303,24 @@ def _load_replay(args, root):
             raise BaselineError(
                 "shallow clone; history is incomplete; use fetch-depth: 0"
             )
-        sha = validate_rev(ws, args.rules_from)
+        sha = validate_rev(
+            ws, args.rules_from, option="--rules-from",
+        )
         checks = _prepare_replay_checks(
             load_checks_at(ws, sha),
         )
     except BaselineError as exc:
         return None, None, str(exc)
     return checks, {"spec": args.rules_from, "rev": sha}, None
+
+
+def _unknown_message(unknown, rules_from):
+    suffix = ""
+    if rules_from is not None:
+        suffix = (
+            f" (not defined in {MANIFEST_NAME} at {rules_from.get('rev')})"
+        )
+    return f"unknown check id: {', '.join(unknown)}{suffix}"
 
 
 def _run_text(args, root, only):
@@ -328,7 +340,7 @@ def _run_text(args, root, only):
     else:
         unknown = []
     if unknown:
-        print(f"ratch: unknown check id: {', '.join(unknown)}",
+        print(f"ratch: {_unknown_message(unknown, rules_from)}",
               file=sys.stderr)
         return 3
     if not checks:
@@ -364,7 +376,7 @@ def _run_json(args, root, only):
             else:
                 unknown = []
             if unknown:
-                error = f"unknown check id: {', '.join(unknown)}"
+                error = _unknown_message(unknown, rules_from)
                 print(f"ratch: {error}", file=sys.stderr)
             else:
                 if not checks:

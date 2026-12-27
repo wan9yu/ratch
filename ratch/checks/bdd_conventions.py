@@ -1,6 +1,8 @@
 """BDD test-naming check."""
 from __future__ import annotations
 
+from ratch import rules
+
 import ast
 import io
 import tokenize
@@ -273,6 +275,16 @@ class BddTestConventions:
         self.forbid_comment_labels = frozenset(
             label.lower() for label in forbid_comment_labels
         )
+
+    def config(self):
+        return {
+            "prefix": self.prefix,
+            "blank_blocks": self.blank_blocks,
+            "forbid_comment_labels": rules.superset(self.forbid_comment_labels),
+            "require_when": rules.at_least(self.require_when, order=(False, True)),
+            "paths": None if self.paths is None else sorted(self.paths),
+            "grouped_over": None if self.grouped_over is None else list(self.grouped_over),
+        }
 
     def check(self, ws):
         findings = []

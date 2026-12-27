@@ -1,4 +1,5 @@
 """confined-import check."""
+from ratch import rules
 import ast
 
 from ratch.astscan import AstScan
@@ -97,6 +98,18 @@ class ConfinedImport:
         self._attr_explicit = attr_allow_paths is not None
         self.paths = None if paths is None else tuple(paths)
         self.match = match
+
+    def config(self):
+        return {
+            "names": rules.superset(self.names),
+            "attrs": rules.superset(self.attrs),
+            "paths": None if self.paths is None else sorted(self.paths),
+            "match": rules.at_least(self.match, order=("call", "reference")),
+            "attr_exemption_mode": rules.at_least(
+                "explicit" if self._attr_explicit else "inherit",
+                order=("inherit", "explicit"),
+            ),
+        }
 
     def check(self, ws):
         if not self.names and not self.attrs:

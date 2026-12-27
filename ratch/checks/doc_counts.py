@@ -1,4 +1,5 @@
 """doc-counts-match-ssot check."""
+from ratch import rules
 import re
 
 from ratch.check import Plant
@@ -58,6 +59,9 @@ class DocCountsMatchSSot:
         if key == "discover_n":
             return str(len(discover()))
         raise ValueError(f"unknown ssot_key {key}")
+
+    def config(self):
+        return {"pins": rules.superset(self.pins)}
 
     def check(self, ws):
         tracked = set(ws.tracked_files())

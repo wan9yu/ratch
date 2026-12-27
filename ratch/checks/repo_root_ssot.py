@@ -1,4 +1,5 @@
 """tests-repo-root-ssot check."""
+from ratch import rules
 import ast
 
 from ratch.check import Plant
@@ -112,6 +113,12 @@ class RepoRootSSot:
         self.ssot = ssot
         self.paths = None if paths is None else tuple(paths)
         self.exclude_paths = tuple(exclude_paths)
+
+    def config(self):
+        return {
+            "ssot": self.ssot,
+            "paths": None if self.paths is None else sorted(self.paths),
+        }
 
     def check(self, ws):
         findings = []

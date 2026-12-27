@@ -1,4 +1,5 @@
 """no-skipped-tests check."""
+from ratch import rules
 import ast
 import re
 from collections import Counter
@@ -181,7 +182,14 @@ class NoSkippedTests:
         self.paths = None if paths is None else tuple(paths)
         self.exclude_paths = tuple(exclude_paths)
         self.frameworks = frameworks
+        self.allow = tuple(allow)
         self._allow_rules = tuple(rules)
+
+    def config(self):
+        return {
+            "paths": None if self.paths is None else sorted(self.paths),
+            "frameworks": rules.superset(self.frameworks),
+        }
 
     def check(self, ws):
         findings = []

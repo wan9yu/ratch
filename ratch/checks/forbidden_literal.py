@@ -1,6 +1,8 @@
 """No-forbidden-literal check."""
 from __future__ import annotations
 
+from ratch import rules
+
 import re
 
 from ratch.check import Plant
@@ -255,6 +257,15 @@ class NoForbiddenLiteral:
                         Finding(self.id, "<commit>", anchor,
                                 message=f"commit {anchor}")
                     )
+
+    def config(self):
+        return {
+            "patterns": rules.superset(self.patterns),
+            "commit": rules.at_least(
+                self.commit, order=(None, "HEAD", "history"),
+            ),
+            "rng": self.rng,
+        }
 
     def check(self, ws):
         if not self.patterns:

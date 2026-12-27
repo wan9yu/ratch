@@ -1,6 +1,8 @@
 """No-vacuous-assert check."""
 from __future__ import annotations
 
+from ratch import rules
+
 import re
 
 from ratch.check import Plant
@@ -42,6 +44,11 @@ class NoVacuousAssert:
         self.min_surface = min_surface
         self.paths = None if paths is None else tuple(paths)
         self.exclude_paths = tuple(exclude_paths)
+
+    def config(self):
+        return {
+            "paths": None if self.paths is None else sorted(self.paths),
+        }
 
     def check(self, ws):
         findings = []

@@ -1,4 +1,5 @@
 """Exemption-liveness meta-check."""
+from ratch import rules
 import datetime
 from collections.abc import Iterable
 
@@ -109,6 +110,13 @@ class ExemptionLiveness:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
         self.check_scopes = check_scopes
+
+    def config(self):
+        return {
+            "check_scopes": rules.at_least(
+                self.check_scopes, order=(False, True),
+            ),
+        }
 
     def check(self, ws):
         tracked = list(ws.tracked_files())

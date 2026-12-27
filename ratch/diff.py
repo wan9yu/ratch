@@ -226,20 +226,29 @@ def diff_entries(base_entries, head_entries, base_report=None, head_report=None)
     proof_changes = []
     raw_base = {e.get("label"): e for e in base_entries if isinstance(e, dict)}
     raw_head = {e.get("label"): e for e in head_entries if isinstance(e, dict)}
-    for label in sorted(
-        label for label in set(raw_base) & set(raw_head)
-        if isinstance(label, str)
-    ):
-        old_proof = raw_base[label].get("proof") or {}
-        new_proof = raw_head[label].get("proof") or {}
-        old_test = old_proof.get("self_test") if isinstance(old_proof, dict) else None
-        new_test = new_proof.get("self_test") if isinstance(new_proof, dict) else None
-        if old_test != new_test:
-            proof_changes.append({
-                "label": label,
-                "from_self_test": old_test,
-                "to_self_test": new_test,
-            })
+    has_base_proof = any(
+        isinstance(e, dict) and e.get("proof") is not None
+        for e in base_entries
+    )
+    has_head_proof = any(
+        isinstance(e, dict) and e.get("proof") is not None
+        for e in head_entries
+    )
+    if has_base_proof and has_head_proof:
+        for label in sorted(
+            label for label in set(raw_base) & set(raw_head)
+            if isinstance(label, str)
+        ):
+            old_proof = raw_base[label].get("proof") or {}
+            new_proof = raw_head[label].get("proof") or {}
+            old_test = old_proof.get("self_test") if isinstance(old_proof, dict) else None
+            new_test = new_proof.get("self_test") if isinstance(new_proof, dict) else None
+            if old_test != new_test:
+                proof_changes.append({
+                    "label": label,
+                    "from_self_test": old_test,
+                    "to_self_test": new_test,
+                })
     return {
         "schema_version": SCHEMA_VERSION,
         "ratch_version": distribution_version(),
@@ -252,7 +261,14 @@ def diff_entries(base_entries, head_entries, base_report=None, head_report=None)
         "rules_changed": {
             "base_digest": base_digest,
             "head_digest": head_digest,
-            "changed": base_digest != head_digest,
+            "comparable": (
+                base_digest is not None and head_digest is not None
+            ),
+            "changed": (
+                base_digest is not None
+                and head_digest is not None
+                and base_digest != head_digest
+            ),
         },
         "proof_changes": proof_changes,
     }

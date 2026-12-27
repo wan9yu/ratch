@@ -1,4 +1,5 @@
 """injected-clock check."""
+from ratch import rules
 import ast
 
 from ratch.check import Plant
@@ -269,6 +270,8 @@ class InjectedClock:
             raise ValueError("min_surface must be >= 1")
         self.min_surface = min_surface
         self.require_armed = require_armed
+        self.extra_time_attrs = tuple(extra_time_attrs)
+        self.extra_dt_attrs = tuple(extra_dt_attrs)
         self.clock_path = clock_path
         self.clock_paths = None if clock_paths is None else tuple(clock_paths)
         self.paths = None if paths is None else tuple(paths)
@@ -323,6 +326,24 @@ class InjectedClock:
                 f"{len(hits)} clock reads < budget {budget}; lower it",
             )]
         return []
+
+    def config(self):
+        attrs = [
+            (module, name)
+            for module, names in self.attrs.items()
+            for name in names
+        ]
+        return {
+            "clock_path": self.clock_path if self.clock_paths is None else None,
+            "clock_paths": (
+                None if self.clock_paths is None else sorted(self.clock_paths)
+            ),
+            "paths": None if self.paths is None else sorted(self.paths),
+            "clock_attrs": rules.superset(attrs),
+            "require_armed": rules.at_least(
+                self.require_armed, order=(False, True),
+            ),
+        }
 
     def check(self, ws):
         trees = []
