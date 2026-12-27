@@ -184,3 +184,25 @@ def provenance_should_appear_when_report_is_serialized(tmp_path):
     assert data["summary"]["pass"] == 1
     assert data["entries"][0]["proof"]["self_test"] == "config"
     assert data["rules_from"]["rev"] == "a" * 40
+
+
+def gate_integrity_should_fail_when_replay_anchor_is_disabled(tmp_path):
+    base_sha = "a" * 40
+    base_manifest = (
+        "from ratch.checks.gate_integrity import GateIntegrity\n"
+        "CHECKS = [GateIntegrity(anchor='b' * 40)]\n"
+    )
+    head_manifest = (
+        "from ratch.checks.gate_integrity import GateIntegrity\n"
+        "CHECKS = [GateIntegrity(anchor=None)]\n"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": head_manifest},
+        history={base_sha: {"ratch_checks.py": base_manifest}},
+        rules_from={"spec": base_sha, "rev": base_sha},
+    )
+
+    result = GateIntegrity().check(ws)
+
+    assert result.state is State.FAIL
+    assert any(f.anchor == "gate-integrity:anchor" for f in result.findings)

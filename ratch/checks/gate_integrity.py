@@ -239,19 +239,25 @@ class GateIntegrity:
                 continue
             if change["kind"] == "added":
                 continue
-            if change["label"] == "gate-integrity" and change["key"] == "anchor":
-                continue
-            if change["label"] == "exemption-growth" and change["key"] == "anchor":
+            if (
+                change["label"] in {"gate-integrity", "exemption-growth"}
+                and change["key"] == "anchor"
+            ):
+                if change["label"] == "gate-integrity" and not base_rules_from:
+                    continue
                 old_anchor = change.get("old")
                 new_anchor = change.get("new")
-                try:
-                    old_sha = validate_rev(ws, old_anchor, manifest=self.manifest)
-                    new_sha = validate_rev(ws, new_anchor, manifest=self.manifest)
-                except BaselineError:
-                    old_sha = old_anchor
-                    new_sha = new_anchor
-                if old_sha == new_sha or (old_sha, new_sha) in reanchor_pairs or (old_anchor, new_anchor) in reanchor_pairs:
-                    continue
+                if new_anchor is None:
+                    pass
+                else:
+                    try:
+                        old_sha = validate_rev(ws, old_anchor, manifest=self.manifest)
+                        new_sha = validate_rev(ws, new_anchor, manifest=self.manifest)
+                    except BaselineError:
+                        old_sha = old_anchor
+                        new_sha = new_anchor
+                    if old_sha == new_sha or (old_sha, new_sha) in reanchor_pairs or (old_anchor, new_anchor) in reanchor_pairs:
+                        continue
             if any(
                 _waiver_matches(change, waiver)
                 for _sha, waiver in gate_changes
@@ -294,13 +300,19 @@ class GateIntegrity:
     def plants(self, ws):
         sha, run_table, _anchor = self._test_anchor()
         base_manifest = (
-            "from ratch.rules import at_most\n"
+            "from ratch.rules import at_most, superset\n"
             "class Local:\n"
             "    id = 'local'\n"
             "    limit = 5\n"
+            "    patterns = ('a', 'b')\n"
             "    def config(self):\n"
-            "        return {'limit': at_most(self.limit)}\n"
-            "CHECKS = [Local()]\n"
+            "        return {'limit': at_most(self.limit), "
+            "'patterns': superset(self.patterns)}\n"
+            "class Extra:\n"
+            "    id = 'extra'\n"
+            "    def config(self):\n"
+            "        return {}\n"
+            "CHECKS = [Local(), Extra()]\n"
         )
         loose_manifest = base_manifest.replace("limit = 5", "limit = 10")
         yield Plant(
@@ -312,17 +324,64 @@ class GateIntegrity:
             ),
             expected=(self.id, "ratch_checks.py", "local:limit"),
         )
+        dropped_manifest = base_manifest.replace(
+            "patterns = ('a', 'b')", "patterns = ('a',)",
+        )
+        yield Plant(
+            label="dropped-pattern",
+            planted_ws=FakeWorkspace(
+                files={"ratch_checks.py": dropped_manifest},
+                history={sha: {"ratch_checks.py": base_manifest}},
+                run_table=run_table,
+            ),
+            expected=(self.id, "ratch_checks.py", "local:patterns"),
+        )
+        removed_manifest = base_manifest.replace(
+            "CHECKS = [Local(), Extra()]", "CHECKS = [Local()]",
+        )
+        yield Plant(
+            label="removed-check",
+            planted_ws=FakeWorkspace(
+                files={"ratch_checks.py": removed_manifest},
+                history={sha: {"ratch_checks.py": base_manifest}},
+                run_table=run_table,
+            ),
+            expected=(self.id, "ratch_checks.py", "extra:check"),
+        )
+        anchor_base = (
+            "from ratch.checks.gate_integrity import GateIntegrity\n"
+            "CHECKS = [GateIntegrity(anchor='1' * 40)]\n"
+        )
+        anchor_head = (
+            "from ratch.checks.gate_integrity import GateIntegrity\n"
+            "CHECKS = [GateIntegrity(anchor='2' * 40)]\n"
+        )
+        yield Plant(
+            label="anchor-downgrade",
+            planted_ws=FakeWorkspace(
+                files={"ratch_checks.py": anchor_head},
+                history={sha: {"ratch_checks.py": anchor_base}},
+                run_table=run_table,
+            ),
+            expected=(self.id, "ratch_checks.py", "gate-integrity:anchor"),
+        )
 
     def fixture(self, kit):
         sha, run_table, _anchor = self._test_anchor()
         manifest = (
-            "from ratch.rules import at_most\n"
+            "from ratch.rules import at_most, superset\n"
             "class Local:\n"
             "    id = 'local'\n"
             "    limit = 5\n"
+            "    patterns = ('a', 'b')\n"
             "    def config(self):\n"
-            "        return {'limit': at_most(self.limit)}\n"
-            "CHECKS = [Local()]\n"
+            "        return {'limit': at_most(self.limit), "
+            "'patterns': superset(self.patterns)}\n"
+            "class Extra:\n"
+            "    id = 'extra'\n"
+            "    def config(self):\n"
+            "        return {}\n"
+            "CHECKS = [Local(), Extra()]\n"
         )
         return FakeWorkspace(
             files={"ratch_checks.py": manifest},

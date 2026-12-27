@@ -364,8 +364,18 @@ class ExemptionGrowth:
     def check(self, ws):
         rules_from = getattr(ws, "rules_from", None)
         if rules_from is not None:
+            if ws.is_shallow():
+                return self._error(
+                    "shallow clone; history is incomplete; use fetch-depth: 0",
+                    ws,
+                )
             try:
                 base_sha = validate_rev(ws, rules_from.get("rev"), manifest=self.manifest)
+                if not ws.git_is_ancestor(base_sha):
+                    return self._error(
+                        f"base revision is not an ancestor of HEAD: {base_sha}",
+                        ws,
+                    )
                 base_checks = load_checks_at(ws, base_sha, manifest=self.manifest)
                 base_records = collect_exemption_records(base_checks)
                 anchor_keys = _growth_counts(base_records, self.track_allow_regex)
