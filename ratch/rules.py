@@ -232,7 +232,7 @@ def _direction_ok(old, new, key):
     kind = old_dir["__direction__"]
     old_v, new_v = old_dir["value"], new_dir["value"]
     if kind == "superset":
-        return isinstance(new_v, list) and isinstance(old_v, list) and set(old_v) >= set(old_v) and set(new_v) >= set(old_v)
+        return isinstance(new_v, list) and isinstance(old_v, list) and set(new_v) >= set(old_v)
     if kind == "subset":
         return isinstance(new_v, list) and isinstance(old_v, list) and set(new_v) <= set(old_v)
     if kind == "at_least":

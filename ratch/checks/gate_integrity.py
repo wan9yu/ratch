@@ -90,7 +90,8 @@ class GateIntegrity:
     Proven in:
         Anchor and current manifests are summarized as canonical snapshots
         and compared; every loose/config change requires a trailer; plants
-        cover dropped pattern, raised cap, removed check, and zero-delta.
+        cover dropped pattern, raised cap, removed check, anchor downgrade,
+        and zero-delta.
 
     Not this:
         Not an exemption/budget ratchet (ExemptionGrowth owns that). Not
@@ -156,6 +157,10 @@ class GateIntegrity:
             except BaselineError as exc:
                 return self._error(str(exc), ws)
             base_rules_from = False
+        if not ws.git_is_ancestor(base_sha):
+            return self._error(
+                f"base revision is not an ancestor of HEAD: {base_sha}", ws,
+            )
         try:
             base_checks = load_checks_at(ws, base_sha, manifest=self.manifest)
         except BaselineError as exc:
