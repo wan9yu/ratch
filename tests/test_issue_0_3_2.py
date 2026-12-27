@@ -207,7 +207,7 @@ def runner_should_error_when_check_returns_invalid_result(tmp_path):
     assert "expected Result" in report.entries[0].result.diagnostic
 
 
-def forbidden_literal_should_scan_regex_digits_through_real_git(tmp_path):
+def forbidden_literal_should_scan_regex_digits_when_real_git_runs(tmp_path):
     repo = make_tmp_repo(tmp_path, {"a.py": "ticket-123\n"})
     check = NoForbiddenLiteral(patterns=(r"ticket-\d+",))
 
@@ -240,6 +240,7 @@ def only_should_select_by_label_when_cli_runs(tmp_path, monkeypatch, capsys):
 def commit_msg_hook_should_align_with_yaml_when_read():
     import importlib
     ROOT = importlib.import_module("tests.repo_root").ROOT
+
     script = (ROOT / "hooks" / "commit-msg").read_text()
     yaml_text = (ROOT / ".pre-commit-hooks.yaml").read_text()
 
