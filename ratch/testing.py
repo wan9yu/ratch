@@ -32,7 +32,7 @@ class FakeWorkspace:
     def __init__(self, files, view="worktree", run_table=None, git_log_text="",
                  identity=None, today=None, plugin_classes=None,
                  shallow=False, is_ancestor=True, repo_root=None,
-                 history=None):
+                 history=None, pending_message=None, commit_bodies=None):
         self.files = dict(files)
         self.view = view
         self.shallow = shallow
@@ -46,6 +46,8 @@ class FakeWorkspace:
         self._plugin_classes = dict(plugin_classes or {})
         self._is_ancestor = is_ancestor
         self.repo_root = repo_root
+        self.pending_message = pending_message
+        self._commit_bodies = list(commit_bodies or [])
         self._history = {
             rev: dict(files) for rev, files in (history or {}).items()
         }
@@ -87,6 +89,13 @@ class FakeWorkspace:
         return hits
 
     def git_log(self, rng=None, fmt="%H", extra=None):
+        if (
+            "%H" in fmt and "%x00%B" in fmt
+            and self._commit_bodies
+        ):
+            return "".join(
+                f"{sha}\x00{body}\x1e" for sha, body in self._commit_bodies
+            )
         return self.git_log_text
 
     def git_is_ancestor(self, rev):

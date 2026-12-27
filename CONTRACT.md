@@ -27,6 +27,14 @@ the source of truth in code; this page states the published guarantees.
   and `threshold`.
 - Additive fields may appear in schema_version 1 objects; consumers should
   tolerate unknown fields and reject unknown schema_version values.
+- Entry-level `waivers` (optional, additive) lists effective
+  exemption-growth waivers `{sha: string|null, owner, kind, value, used_n>=1}`
+  oldest-first committed then pending (pending sha null); audit metadata,
+  never a finding identity; diff ignores it.
+- `--staged --message-file PATH` scans pending message/config identity for
+  message checks and unions pending waivers with anchor..HEAD trailers
+  (amend dedupe max(HEAD_count, pending_count)); without --staged the flag is
+  an error; CI remains authoritative for committed history.
 
 ## Diff (`schema/diff-v1.json`)
 
@@ -79,11 +87,14 @@ and `_ID_ALIASES` remain until adopters finish re-anchoring.
 ## Versioning
 
 0.3.x is the forward line for additive features, soundness fixes,
-adoption/distribution and labelled cleanups. 0.3.0 landed liveness-by-default
-strict defaults with explicit opt-outs; 0.3.1 adds the safe pre-commit hook,
-`--require-checks`, discovery schemas and adoption metadata; 0.3.2 is for
-commit-message/waiver visibility/canary; 0.4.0 is the RFC-first gate-integrity
-+ base-rule replay release. Schema v1 and catalog 28 stay; schema v2/PathScope
-remain deferred. 1.0 requires a non-maintainer repo gating CI for 30+ days,
-complete schemas, a stable surface and a 0.4.x no-breaking soak; ratch-sarif is
-maintainer-owned and does not satisfy the external gate.
+adoption/distribution and labelled cleanups. API philosophy: simple to use,
+functional inside (frozen data values, immutable-by-default runner results),
+synchronous public `check(ws)` API; async is explicitly rejected (threads
+already cover I/O; coroutines would spread into plants/tests/plugins).
+0.3.0 landed liveness-by-default defaults; 0.3.1 safe pre-commit hook +
+discovery schemas; 0.3.2 pending-message/waiver visibility + API soundness;
+0.4.0 is the RFC-first gate-integrity + base-rule replay release. Schema v1
+and catalog 28 stay; schema v2/PathScope remain deferred. 1.0 requires a
+non-maintainer repo gating CI for 30+ days, complete schemas, a stable
+surface and a 0.4.x no-breaking soak; ratch-sarif is maintainer-owned and does
+not satisfy the external gate.

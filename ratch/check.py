@@ -70,6 +70,12 @@ the RFC-first gate-integrity + base-rule replay release. Schema v1 and
 catalog 28/25 stay; schema v2/PathScope remain deferred. Finding identity is
 (label, rule_id, path, anchor); line and message are display-only.
 
+API philosophy: simple to use, functional inside, synchronous public
+`check(ws) -> Result` protocol; no async API (threads cover I/O; coroutines
+would spread into plants/tests/plugins). Workspace also exposes optional
+`pending_message: str | None` when --message-file is used. Runner validates
+returns and copies Results rather than mutating check-owned instances.
+
 Trust boundary: the manifest and plugins are arbitrary code and meta
 checks execute the checked view's manifest; historical anchor manifests
 are executed in a fresh subprocess from the archived anchor tree. Do not

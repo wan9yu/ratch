@@ -7,3 +7,10 @@
   always_run: true
   require_serial: true
   stages: [pre-commit]
+- id: ratch-commit-msg
+  name: ratch commit-msg
+  description: Check pending commit message and staged growth waivers
+  entry: python -m ratch check --staged --require-checks --message-file
+  language: python
+  pass_filenames: true
+  stages: [commit-msg]

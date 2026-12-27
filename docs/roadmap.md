@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.3.1)
-Baseline: ratch 0.3.1, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.3.2)
+Baseline: ratch 0.3.2, 28 catalog entry points (25 enabled), Python >= 3.12, gates green.
 
 0.3.x is the forward line for additive features, soundness fixes,
 adoption/distribution and labelled cleanups (CHANGELOG labels every
@@ -202,17 +202,42 @@ repo-root sys.path for local helpers + repo_root in meta checks;
 make_tmp_repo/conftest GIT_* scrub; PyPI readme/urls metadata; P2 tests
 (signature defaults, removed-anchor ERROR); hook rev check in adopters doc.
 
-### Next — 0.3.2 / 0.4.0 direction
+### 0.3.2 — Pending-message Visibility, API Soundness & Adoption (shipped)
 
-- 0.3.2: `--message-file`/commit-msg hook, used-waiver SHA reporting,
-  linter canary/starter manifest/AGENTS.md recipe, first external adopter
-  acquisition.
-- 0.4.0 (RFC first, bolder): ExemptionGrowth gate-loosening guards (removed
-  check/turned eye/opt-outs/expiry/sample_limited/max_lines/clock_paths) +
-  base-rule replay (`--rules-from REV`) on current tree + optional
-  proof field; remove `_ID_ALIASES` + legacy list tolerance after adopter
-  verification; keep State.WARN; drop PathScope; schema v1 stays additive.
+`ratch check --staged --message-file PATH` scans pending commit message and
+git-config identity for no-ai-signatures/no-autoclose; ExemptionGrowth parses
+pending waivers/reanchor trailers as commit-range union with amend dedupe
+(max(HEAD_count, pending_count)); used waivers appear as additive entry-level
+`waivers` metadata `{sha, owner, kind, value, used_n}` (pending sha null; not
+findings; report schema v1 additive; text line); commit-msg hook id
+`ratch-commit-msg` + hooks/commit-msg; API soundness fixes: ForbiddenLiteral
+real scan uses cached reads + Python re (can-newly-PASS/FAIL), ManifestPurity
+fingerprints normalized repr + recursive state snapshot (inline classes pass,
+nondeterministic config fails), runner validates Result returns and copies
+via dataclasses.replace, bare ExemptionGrowth(anchor="HEAD") behavior
+documented (pin anchor for real ratchet), --only accepts labels (label
+precedence then id), LocCap positional min_surface documented; API philosophy
+recorded: simple to use, functional inside, synchronous public API (async
+rejected; threads handle I/O); examples/adoption docs; per-minor big-version
+exploration process and 0.4.0 possibilities recorded below.
 
+### Per-minor big-version exploration (process)
+
+After each minor ships and before freezing the next minor's scope, run a
+subagent exploration of the next big-version direction/possibilities and
+record it in the ignored local plans area as
+`<date>-<next>-possibilities.md` (scratch, not tracked); publish decisions in this roadmap. Template: baseline snapshot
+(tests/catalog/defaults/adopters/issues) -> delta since release -> must/nice/
+defer candidates with acceptance test + schema/contract impact + refusal
+check -> industry scan -> API lens (simple/functional/sync; async only with
+new evidence) -> risks/open questions -> maintainer decision.
+0.3.2 records the 0.4.0 possibilities: gate-loosening guards in
+ExemptionGrowth + `--rules-from REV` base-rule replay + optional proof field,
+RFC first; `_ID_ALIASES`/legacy tolerance removal after adopter verification;
+State.WARN kept; PathScope/schema v2 deferred; async rejected; adoption
+distribution remains the external-consumer bottleneck.
+
+### 1.0 — after one external consumer
 ### 1.0 — after one external consumer
 
 - Stable contract docstring/example, complete JSON schemas

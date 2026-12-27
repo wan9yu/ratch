@@ -153,12 +153,30 @@ def _budgets(records):
     return budgets
 
 
-def _waivers(ws, anchor, prefix, reanchor_prefix="Ratch-Reanchor:"):
-    raw = ws.git_log(fmt="%B", rng=f"{anchor}..HEAD")
-    waived = Counter()
-    budget_caps = {}
+def _log_records(raw):
+    if "\x1e" in raw:
+        records = []
+        for record in raw.split("\x1e"):
+            record = record.strip("\n")
+            if not record:
+                continue
+            if "\x00" in record:
+                sha, body = record.split("\x00", 1)
+                sha = sha.strip().splitlines()[-1].strip() if sha.strip() else None
+            else:
+                sha, body = None, record
+            records.append((sha, body))
+        return list(reversed(records))
+    if not raw.strip():
+        return []
+    return [(None, raw)]
+
+
+def _parse_body(body, sha, prefix, reanchor_prefix):
+    waived = []
+    budgets = []
     reanchors = []
-    for raw_line in raw.splitlines():
+    for raw_line in body.splitlines():
         line = raw_line.strip()
         if line.startswith(reanchor_prefix):
             rest = line[len(reanchor_prefix):].strip()
@@ -171,7 +189,7 @@ def _waivers(ws, anchor, prefix, reanchor_prefix="Ratch-Reanchor:"):
                 or any(len(part.split()) != 1 for part in (old, new))
             ):
                 raise ValueError(f"malformed reanchor trailer: {line}")
-            reanchors.append((old, new))
+            reanchors.append((sha, old, new))
             continue
         if not line.startswith(prefix):
             continue
@@ -192,13 +210,68 @@ def _waivers(ws, anchor, prefix, reanchor_prefix="Ratch-Reanchor:"):
                     f"malformed waiver trailer: {line}"
                 ) from None
             if path:
-                key = (owner, kind, path)
-                budget_caps[key] = max(budget_caps.get(key, cap), cap)
+                budgets.append((sha, (owner, kind, path), cap, value))
             continue
         if kind not in REGEX_KINDS and len(value.split()) != 1:
             raise ValueError(f"malformed waiver trailer: {line}")
-        waived[(owner, kind, value)] += 1
-    return waived, budget_caps, reanchors
+        waived.append((sha, (owner, kind, value)))
+    return waived, budgets, reanchors
+
+
+def _dedupe_pending(head_items, pending_items, key_index):
+    """Identical trailer key counted as max(HEAD_count, pending_count)."""
+    head_counts = Counter(item[key_index] for item in head_items)
+    pending_counts = Counter(item[key_index] for item in pending_items)
+    kept = []
+    seen = Counter()
+    for item in pending_items:
+        key = item[key_index]
+        seen[key] += 1
+        if seen[key] <= max(0, pending_counts[key] - head_counts[key]):
+            kept.append(item)
+    return kept
+
+
+def _waivers(ws, anchor, prefix, reanchor_prefix="Ratch-Reanchor:"):
+    raw = ws.git_log(fmt="%H%x00%B%x1e", rng=f"{anchor}..HEAD")
+    head_waived = []
+    head_budgets = []
+    head_reanchors = []
+    for sha, body in _log_records(raw):
+        waived, budgets, reanchors = _parse_body(
+            body, sha, prefix, reanchor_prefix,
+        )
+        head_waived.extend(waived)
+        head_budgets.extend(budgets)
+        head_reanchors.extend(reanchors)
+    pending_message = getattr(ws, "pending_message", None)
+    pending_waived = []
+    pending_budgets = []
+    pending_reanchors = []
+    if pending_message is not None:
+        p_waived, p_budgets, p_reanchors = _parse_body(
+            pending_message, None, prefix, reanchor_prefix,
+        )
+        pending_waived = _dedupe_pending(
+            head_waived, p_waived, key_index=1,
+        )
+        pending_budgets = _dedupe_pending(
+            head_budgets, p_budgets, key_index=1,
+        )
+        pending_reanchors = [
+            item for item in p_reanchors
+            if item[1:] not in {h[1:] for h in head_reanchors}
+        ]
+    waived_records = head_waived + pending_waived
+    budget_records = head_budgets + pending_budgets
+    reanchors = [
+        (old, new) for _sha, old, new in head_reanchors + pending_reanchors
+    ]
+    waived = Counter(key for _sha, key in waived_records)
+    budget_caps = {}
+    for _sha, key, cap, _raw in budget_records:
+        budget_caps[key] = max(budget_caps.get(key, cap), cap)
+    return waived, budget_caps, reanchors, waived_records, budget_records
 
 
 class ExemptionGrowth:
@@ -207,7 +280,10 @@ class ExemptionGrowth:
     Rule:
         Compare normalized exemptions from the current view's manifest
         against the manifest at anchor (default "HEAD", so worktree or
-        index versus HEAD). Any commit-ish ancestor of HEAD can be the
+        index versus HEAD; pinned commit/tag anchors are required for a
+        real cross-commit ratchet, since HEAD-vs-HEAD is inert in clean CI,
+        and --staged without --message-file is NOT_APPLICABLE). Any
+        commit-ish ancestor of HEAD can be the
         anchor (pinned SHA, tag, or merge-base); when the adopting commit
         introduces budgets, first adoption is a two-commit sequence:
         commit 1 adds the manifest and budgets without ExemptionGrowth,
@@ -291,7 +367,9 @@ class ExemptionGrowth:
                 skipped_n=ws.skipped_n, findings=[],
                 diagnostic="no anchor configured; pin the adoption commit or tag",
             )
-        if getattr(ws, "view", "worktree") == "index":
+        index_view = getattr(ws, "view", "worktree") == "index"
+        pending_message = getattr(ws, "pending_message", None)
+        if index_view and pending_message is None:
             return Result(
                 self.id, State.NOT_APPLICABLE, examined_n=0,
                 skipped_n=ws.skipped_n, findings=[],
@@ -345,12 +423,16 @@ class ExemptionGrowth:
         except Exception as exc:
             return self._error(f"anchor manifest: {exc}", ws)
         try:
-            waived, budget_caps, reanchors = _waivers(
+            (
+                waived, budget_caps, reanchors,
+                waiver_records, budget_records,
+            ) = _waivers(
                 ws, self.anchor, self.waiver_prefix, self.reanchor_prefix,
             )
         except Exception as exc:
             return self._error(str(exc), ws)
         findings = []
+        used_waivers = []
         if (
             anchor_growth_anchors
             and self.anchor not in anchor_growth_anchors
@@ -372,7 +454,17 @@ class ExemptionGrowth:
         delta = Counter(current_keys) - Counter(anchor_keys)
         for key in sorted(delta):
             owner, kind, value = key
-            unwaived = delta[key] - waived.get(key, 0)
+            need = delta[key]
+            available = [
+                sha for sha, record_key in waiver_records
+                if record_key == key
+            ]
+            for sha in available[:max(0, min(need, len(available)))]:
+                used_waivers.append({
+                    "sha": sha, "owner": owner, "kind": kind,
+                    "value": value, "used_n": 1,
+                })
+            unwaived = need - waived.get(key, 0)
             if unwaived <= 0:
                 continue
             findings.append(
@@ -394,6 +486,16 @@ class ExemptionGrowth:
                 continue
             allowed_cap = budget_caps.get(key)
             if allowed_cap is not None and cap <= allowed_cap:
+                candidates = [
+                    record for record in budget_records
+                    if record[1] == key and record[2] >= cap
+                ]
+                if candidates:
+                    sha, _key, _cap, raw_value = candidates[0]
+                    used_waivers.append({
+                        "sha": sha, "owner": owner, "kind": kind,
+                        "value": raw_value, "used_n": 1,
+                    })
                 continue
             detail = (
                 f"new cap {cap}" if anchor_cap is None
@@ -415,6 +517,7 @@ class ExemptionGrowth:
             self.id, verdict(findings, examined_n, self.min_surface),
             examined_n=examined_n, skipped_n=ws.skipped_n,
             unparseable_n=0, findings=findings,
+            waivers=used_waivers,
         )
 
     def _self_test_workspace(self, current_source, anchor_source):

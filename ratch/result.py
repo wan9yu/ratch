@@ -63,6 +63,7 @@ class Result:
     findings: list[Finding] = field(default_factory=list)
     measured: MeasuredValue | None = None
     diagnostic: str = ""
+    waivers: list = field(default_factory=list)
 
 
 def verdict(findings, examined_n, min_surface, *, not_applicable=False):

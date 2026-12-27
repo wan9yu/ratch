@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import dataclasses
 import pathlib
 import re
 
@@ -12,6 +13,7 @@ from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
 _ADDR = re.compile(r"0x[0-9a-fA-F]+")
+_LOAD_NAME = re.compile(r"ratch_checks_purity_[a-z]")
 
 _CLEAN = (
     "from ratch.checks.forbidden_literal import NoForbiddenLiteral\n"
@@ -19,8 +21,59 @@ _CLEAN = (
 )
 
 
+def _norm_repr(obj):
+    text = _LOAD_NAME.sub("ratch_checks_purity", repr(obj))
+    return _ADDR.sub("0x…", text)
+
+
+def _snapshot(obj, seen=None):
+    if seen is None:
+        seen = set()
+    if isinstance(obj, (str, int, float, bool, type(None))):
+        return obj
+    ident = id(obj)
+    if ident in seen:
+        return "<cycle>"
+    seen.add(ident)
+    if isinstance(obj, dict):
+        return sorted(
+            (_norm_repr(key), _snapshot(value, seen))
+            for key, value in obj.items()
+        )
+    if isinstance(obj, (list, tuple)):
+        return [_snapshot(value, seen) for value in obj]
+    if isinstance(obj, (set, frozenset)):
+        return sorted(_norm_repr(value) for value in obj)
+    state = {}
+    if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+        for field_info in dataclasses.fields(obj):
+            if field_info.name.startswith("__"):
+                continue
+            try:
+                value = getattr(obj, field_info.name)
+            except Exception:
+                continue
+            state[field_info.name] = _snapshot(value, seen)
+    elif hasattr(obj, "__dict__"):
+        for key, value in vars(obj).items():
+            if key.startswith("__"):
+                continue
+            state[key] = _snapshot(value, seen)
+    elif hasattr(obj, "__slots__"):
+        for key in getattr(obj, "__slots__", ()):
+            if key.startswith("__") or not hasattr(obj, key):
+                continue
+            state[key] = _snapshot(getattr(obj, key), seen)
+    if state:
+        return {"repr": _norm_repr(obj), "state": state}
+    return _norm_repr(obj)
+
+
 def _fingerprint(checks):
-    return [_ADDR.sub("0x…", repr(item)) for item in checks]
+    return [
+        (_norm_repr(item), _snapshot(item))
+        for item in checks
+    ]
 
 
 def _ambient_findings(rule_id, path, tree):

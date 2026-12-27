@@ -126,6 +126,8 @@ repos:
         pass_filenames: false
         always_run: true
 ```
+commit-msg hook（`ratch-commit-msg`，`stages: [commit-msg]`，`pass_filenames: true`）：用 `--message-file` 传入待提交消息；pending waiver 与 `anchor..HEAD` trailers 合并（amend 重复去重；CI 仍是权威）。脚本：`hooks/commit-msg`。
+
 
 
 - 两实例模式：用两个 `NoFirstPerson` 实例覆盖不同 token 集合或路径（一个 `strip_code=True`，一个 `exclude_paths=`）；重复 id 显示为 `#1` 和 `#2`。

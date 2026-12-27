@@ -22,6 +22,7 @@ Because: FAIL (a real violation) must outrank VACUOUS even though
 VACUOUS's exit code (2) is numerically higher than FAIL's (1).
 """
 import concurrent.futures
+import dataclasses
 import os
 from dataclasses import dataclass, field
 
@@ -117,42 +118,59 @@ class Runner:
         )
 
     def _run_one(self, check, ws):
-        # A crashing check must never abort the run or count as a pass:
-        # capture it as this check's own ERROR result and move on.
+        # A crashing or malformed check must never abort the run or count
+        # as a pass: capture it as this check's own ERROR result and move on.
         try:
             r = check.check(ws)
+            if not isinstance(r, Result):
+                raise TypeError(
+                    f"check {getattr(check, 'id', repr(check))} returned "
+                    f"{type(r).__name__}, expected Result"
+                )
         except Exception as exc:
             r = Result(
                 check_id=check.id, state=State.ERROR,
                 diagnostic=f"{type(exc).__name__}: {exc}",
             )
 
-        # EXIT/PRECEDENCE carry no WARN entry, so any WARN that survived
-        # here would silently exit 0. Coerce every kind's WARN to ERROR.
-        if r.state is State.WARN:
-            r.state = State.ERROR
-            if not r.diagnostic:
-                r.diagnostic = "WARN coerced to ERROR"
-
+        # Work on a copy so a check instance owning its Result is never
+        # mutated by the runner; check-owned waivers/findings lists copy too.
+        updates = {}
+        raw_state = r.state
+        diagnostic = r.diagnostic
+        if raw_state is State.WARN:
+            raw_state = State.ERROR
+            if not diagnostic:
+                diagnostic = "WARN coerced to ERROR"
         min_surface = getattr(check, "min_surface", 1)
         tolerates = getattr(check, "tolerates_unparseable", False)
-        r.state = derive_state(
-            r.state, r.examined_n, r.unparseable_n,
-            tolerates, r.findings, min_surface,
+        findings = list(r.findings)
+        state = derive_state(
+            raw_state, r.examined_n, r.unparseable_n,
+            tolerates, findings, min_surface,
         )
-        if r.state is State.FAIL and not tolerates:
-            self._add_unparseable_findings(check, ws, r)
-        if r.state is State.VACUOUS and not r.diagnostic:
-            r.diagnostic = f"examined {r.examined_n} < min_surface {min_surface}"
+        if state is State.FAIL and not tolerates:
+            paths = getattr(ws, "unparseable_paths", ())
+            known = {(finding.path, finding.anchor) for finding in findings}
+            for path in paths:
+                if (path, "unparseable") in known:
+                    continue
+                findings.append(Finding(
+                    check.id, path, "unparseable", message="unparseable file",
+                ))
+        if state is State.VACUOUS and not diagnostic:
+            diagnostic = f"examined {r.examined_n} < min_surface {min_surface}"
+        if (
+            state is not r.state
+            or diagnostic != r.diagnostic
+            or findings != r.findings
+        ):
+            updates = {
+                "state": state, "diagnostic": diagnostic,
+                "findings": findings, "waivers": list(r.waivers),
+            }
+            r = dataclasses.replace(r, **updates)
+        elif r.waivers:
+            r = dataclasses.replace(r, waivers=list(r.waivers))
         return check, r
 
-    @staticmethod
-    def _add_unparseable_findings(check, ws, result):
-        paths = getattr(ws, "unparseable_paths", ())
-        known = {(finding.path, finding.anchor) for finding in result.findings}
-        for path in paths:
-            if (path, "unparseable") in known:
-                continue
-            result.findings.append(Finding(
-                check.id, path, "unparseable", message="unparseable file",
-            ))

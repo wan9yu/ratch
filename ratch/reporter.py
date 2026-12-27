@@ -120,6 +120,15 @@ def render_text(report):
             lines.append(f"  {' '.join(counts)}")
         if result.diagnostic:
             lines.append(f"  {result.diagnostic}")
+        if getattr(result, "waivers", None):
+            parts = []
+            for waiver in result.waivers:
+                sha = waiver.get("sha") or "pending"
+                parts.append(
+                    f"{sha} {waiver.get('owner')} {waiver.get('kind')} "
+                    f"{waiver.get('value')}"
+                )
+            lines.append(f"  waivers: {'; '.join(parts)}")
         if result.state is State.FAIL:
             for finding in result.findings:
                 if finding.line is not None:
@@ -189,6 +198,10 @@ def report_to_dict(report, *, ratch_version=None, schema_version=SCHEMA_VERSION)
                 ],
                 "measured": _measured_dict(entry.result.measured),
                 "diagnostic": entry.result.diagnostic,
+                **(
+                    {"waivers": list(entry.result.waivers)}
+                    if getattr(entry.result, "waivers", None) else {}
+                ),
             }
             for entry in _report_entries(report)
         ],

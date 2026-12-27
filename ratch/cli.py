@@ -7,6 +7,7 @@ import argparse
 import inspect
 import io
 import os
+import pathlib
 import sys
 from contextlib import redirect_stdout
 
@@ -46,6 +47,7 @@ def build_parser():
     check.add_argument("--staged", action="store_true")
     check.add_argument("--compact", action="store_true")
     check.add_argument("--require-checks", action="store_true")
+    check.add_argument("--message-file", default=None, metavar="PATH")
     check.add_argument("--format", choices=("text", "json"), default="text")
     check.add_argument("--only", action="append", default=[], metavar="ID")
     list_parser = sub.add_parser("list")
@@ -234,9 +236,29 @@ def _print_empty(root):
               file=sys.stderr)
 
 
-def _unknown_ids(checks, only):
-    enabled = {check.id for check in checks}
-    return sorted(only - enabled)
+def _select_checks(checks, only):
+    if not only:
+        return checks, []
+    labels = resolve_labels(checks)
+    by_label = {}
+    by_id = {}
+    for label, check in zip(labels, checks):
+        by_label.setdefault(label, []).append(check)
+        by_id.setdefault(check.id, []).append(check)
+    chosen_ids = set()
+    unknown = []
+    for selector in sorted(only):
+        if selector in by_label:
+            group = by_label[selector]
+        elif selector in by_id:
+            group = by_id[selector]
+        else:
+            unknown.append(selector)
+            continue
+        for check in group:
+            chosen_ids.add(id(check))
+    selected = [check for check in checks if id(check) in chosen_ids]
+    return selected, unknown
 
 
 def _run_text(args, root, only):
@@ -244,18 +266,21 @@ def _run_text(args, root, only):
     checks, _error = _load_checks(root)
     if checks is None:
         return 3
-    unknown = _unknown_ids(checks, only)
+    if only:
+        checks, unknown = _select_checks(checks, only)
+    else:
+        unknown = []
     if unknown:
         print(f"ratch: unknown check id: {', '.join(unknown)}",
               file=sys.stderr)
         return 3
-    if only:
-        checks = [check for check in checks if check.id in only]
     if not checks:
         _print_empty(root)
         if getattr(args, "require_checks", False):
             return 3
-    ws = Workspace(root, view)
+    ws = Workspace(
+        root, view, pending_message=getattr(args, "_pending_message", None),
+    )
     report = Runner(use_nice=True).run(checks, ws)
     print(render_text(report))
     return report.exit_code
@@ -269,13 +294,14 @@ def _run_json(args, root, only):
     with redirect_stdout(captured):
         checks, error = _load_checks(root)
         if checks is not None:
-            unknown = _unknown_ids(checks, only)
+            if only:
+                checks, unknown = _select_checks(checks, only)
+            else:
+                unknown = []
             if unknown:
                 error = f"unknown check id: {', '.join(unknown)}"
                 print(f"ratch: {error}", file=sys.stderr)
             else:
-                if only:
-                    checks = [check for check in checks if check.id in only]
                 if not checks:
                     _print_empty(root)
                     if getattr(args, "require_checks", False):
@@ -284,7 +310,12 @@ def _run_json(args, root, only):
                 if error is None:
                     try:
                         view = "index" if args.staged else "worktree"
-                        ws = Workspace(root, view)
+                        ws = Workspace(
+                            root, view,
+                            pending_message=getattr(
+                                args, "_pending_message", None,
+                            ),
+                        )
                         report = Runner(use_nice=True).run(checks, ws)
                     except Exception as exc:
                         error = f"{type(exc).__name__}: {exc}"
@@ -309,6 +340,23 @@ def main(argv=None):
 
     if args.compact:
         os.environ["RATCH_COMPACT"] = "1"
+    message = None
+    if args.message_file and not args.staged:
+        message = "--message-file requires --staged"
+    pending_message = None
+    if message is None and args.message_file:
+        try:
+            pending_message = pathlib.Path(
+                args.message_file,
+            ).read_text(encoding="utf-8")
+        except OSError as exc:
+            message = f"{type(exc).__name__}: {exc}"
+    if message is not None:
+        print(f"ratch: {message}", file=sys.stderr)
+        if args.format == "json":
+            sys.stdout.write(render_error_json(message))
+        return 3
+    args._pending_message = pending_message
     only = set(args.only)
     if args.format == "json":
         return _run_json(args, root, only)

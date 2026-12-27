@@ -263,21 +263,25 @@ class NoForbiddenLiteral:
                 skipped_n=ws.skipped_n, findings=[],
             )
         tracked = ws.tracked_files()
-        cached = ws.view == "index"
-        head = ws.view == "HEAD"
         compiled = [
             (pattern, re.compile(pattern)) for pattern in self.patterns
         ]
         findings = []
         for pattern, rx in compiled:
-            for path, line, text in ws.git_grep(pattern, cached=cached, head=head):
+            for path in tracked:
                 if match_globs(path, self.exclude_paths):
                     continue
-                anchor = " ".join(text.split())
-                findings.append(
-                    Finding(self.id, path, anchor, line=line,
-                            message=f"content: {anchor}")
-                )
+                for line, text_line in enumerate(
+                    ws.read(path).splitlines(), start=1,
+                ):
+                    if rx.search(text_line):
+                        anchor = " ".join(text_line.split())
+                        findings.append(
+                            Finding(
+                                self.id, path, anchor, line=line,
+                                message=f"content: {anchor}",
+                            )
+                        )
             for path in tracked:
                 if match_globs(path, self.exclude_paths):
                     continue

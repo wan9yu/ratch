@@ -143,6 +143,8 @@ repos:
         pass_filenames: false
         always_run: true
 ```
+Commit-msg hook (`ratch-commit-msg`, `stages: [commit-msg]`, `pass_filenames: true`): pass the pending message with `--message-file`; pending waivers are unioned with `anchor..HEAD` trailers (amend duplicates deduped; CI authoritative). Script: `hooks/commit-msg`.
+
 
 
 - Two-instance pattern: run two `NoFirstPerson` instances for different token sets or paths (one with `strip_code=True`, one with `exclude_paths=`); duplicate ids are reported as `#1` and `#2`.

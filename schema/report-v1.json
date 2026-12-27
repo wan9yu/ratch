@@ -54,7 +54,23 @@
           },
           "additionalProperties": true
         },
-        "diagnostic": {"type": "string"}
+        "diagnostic": {"type": "string"},
+        "waivers": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/waiver"}
+        }
+      },
+      "additionalProperties": true
+    },
+    "waiver": {
+      "type": "object",
+      "required": ["sha", "owner", "kind", "value", "used_n"],
+      "properties": {
+        "sha": {"type": ["string", "null"]},
+        "owner": {"type": "string"},
+        "kind": {"type": "string"},
+        "value": {"type": "string"},
+        "used_n": {"type": "integer", "minimum": 1}
       },
       "additionalProperties": true
     },

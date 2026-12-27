@@ -44,12 +44,31 @@ class NoAutocloseKeywords:
 
     def check(self, ws):
         if getattr(ws, "view", "worktree") == "index":
+            pending_message = getattr(ws, "pending_message", None)
+            if pending_message is None:
+                return Result(
+                    self.id, State.NOT_APPLICABLE, examined_n=0,
+                    skipped_n=ws.skipped_n, findings=[],
+                    diagnostic=(
+                        "history scan skipped in index view; "
+                        "CI enforces committed history"
+                    ),
+                )
+            findings = []
+            hit = _RX.search(pending_message)
+            if hit:
+                findings.append(
+                    Finding(
+                        self.id, "<pending>", hit.group(0),
+                        message=f"autoclose: {hit.group(0)}",
+                    )
+                )
             return Result(
-                self.id, State.NOT_APPLICABLE, examined_n=0,
-                skipped_n=ws.skipped_n, findings=[],
+                self.id, State.FAIL if findings else State.PASS,
+                examined_n=1, skipped_n=ws.skipped_n, findings=findings,
                 diagnostic=(
                     "history scan skipped in index view; "
-                    "CI enforces committed history"
+                    "pending message scanned; CI enforces committed history"
                 ),
             )
         if ws.is_shallow():

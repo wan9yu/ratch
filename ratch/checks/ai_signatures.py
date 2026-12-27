@@ -171,6 +171,23 @@ class NoAiSignatures:
         used = [False] * len(self._allow)
         identity_used = [False] * len(self._identity)
         log_commit_count = 0
+        pending_message = getattr(ws, "pending_message", None)
+        if index_view and pending_message is not None:
+            examined_n += 1
+            self._scan(
+                pending_message, "<pending>", "pending", findings, used,
+                identity_used, 0,
+            )
+            identity = ws.commit_identity() or {}
+            name = str(identity.get("name", ""))
+            email = str(identity.get("email", ""))
+            if name or email:
+                examined_n += 1
+                haystack = "\n".join([name, email, name, email])
+                self._scan(
+                    haystack, "<identity>", "identity", findings, used,
+                    identity_used, 4,
+                )
         if "log" in self.sources and not index_view:
             range_spec = f"{self.rng}..HEAD" if self.rng else None
             try:
@@ -221,6 +238,14 @@ class NoAiSignatures:
                 "history scan skipped in index view; "
                 "CI enforces committed history"
             )
+            if pending_message is not None:
+                state = State.FAIL if findings else State.PASS
+                return Result(
+                    self.id, state,
+                    examined_n=examined_n, skipped_n=ws.skipped_n,
+                    unparseable_n=0, findings=findings,
+                    diagnostic=history_note,
+                )
             if "log" in self.sources and examined_n == 0:
                 return Result(
                     self.id, State.NOT_APPLICABLE, examined_n=0,

@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.3.2
+
+### Added
+
+- `ratch check --staged --message-file PATH`: Workspace.pending_message
+  (additive keyword/attribute); commit-msg hook id `ratch-commit-msg`
+  (`stages: [commit-msg]`, `pass_filenames: true`) + `hooks/commit-msg`;
+  README EN/ZH commit-msg recipe. Without --staged, --message-file is an
+  error (stderr + error JSON + exit 3).
+- Pending message scanning: NoAiSignatures scans pending text + git-config
+  identity (anchors `<pending>/pending:<pattern>`, `<identity>/identity:<pattern>`)
+  and checks tags/files; NoAutocloseKeywords scans pending text; index view
+  never runs fail_stale liveness (CI enforces committed history).
+- ExemptionGrowth pending waivers/reanchor trailers union with anchor..HEAD;
+  identical trailer key deduped as max(HEAD_count, pending_count) for amend;
+  pending sha null; malformed pending trailer ERROR; worktree/CI unchanged.
+- Effective used-waiver audit metadata: Result.waivers, report entry-level
+  optional `waivers` (schema/report-v1 additive; sha string|null, owner,
+  kind, value, used_n>=1; oldest-first committed then pending; diff ignores;
+  text line); no finding identity change.
+- API soundness: ForbiddenLiteral real content scan uses cached reads +
+  Python re (matches FakeWorkspace; `ticket-\d+` now caught; can-newly-PASS/
+  FAIL); ManifestPurity fingerprints normalized repr + recursive state
+  snapshot (inline classes pass; nondeterministic config fails); runner
+  validates Result returns (None/coroutine -> ERROR) and copies via
+  dataclasses.replace; `--only` accepts labels (label precedence then id);
+  LocCap positional min_surface trap documented; bare
+  ExemptionGrowth(anchor="HEAD") docstring clarified (pin anchor for real
+  ratchet).
+- Per-minor big-version exploration rule/template in roadmap; 0.3.2 records
+  0.4.0 possibilities; API philosophy recorded (simple to use, functional
+  inside, synchronous; async rejected).
+
+### Notes
+
+- Additive patch; schema_version 1, catalog 28/25 unchanged; no default
+  flips/removals; adopters pins stay 0.3.0 unless upgraded; docs snippet/rev
+  0.3.2 at release.
+
 ## 0.3.1
 
 ### Added

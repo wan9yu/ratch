@@ -1,0 +1,3 @@
+#!/bin/sh
+# ratch gate: check pending commit message and staged waivers
+exec python3 -m ratch check --staged --require-checks --message-file "$1"
