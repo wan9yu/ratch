@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.1
+
+### Docs and positioning (no code/schema/catalog/default changes)
+
+- Added concise agreement docs: `docs/team-agreement.md` (human working
+  agreement model, lifecycle, honest boundaries), `docs/working-agreements.md`
+  (templates mapped to existing checks), `docs/reviewing-waivers.md`
+  (trailer forms and reviewer checklist), `docs/onboarding.md` (first hour/
+  week/month), `docs/comparison.md` (factual, complementary vs Ruff/ty,
+  ESLint/oxlint/polylint, agent-lint, Semgrep Guardian, pre-commit, baseline
+  tools).
+- README EN/ZH link to the five docs; keep the top value sentences.
+- Version 0.4.1; adopters snippet pin/rev 0.4.1; catalog 29 / enabled 26,
+  schema v1, 893 tests unchanged.
+
 ## 0.4.0
 
 ### Final cleanup (after 0.4.0b1 retest by argus-redact, tremor, aitia)

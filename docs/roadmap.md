@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.4.0 final)
-Baseline: ratch 0.4.0, 29 catalog entry points (26 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.4.1)
+Baseline: ratch 0.4.1, 29 catalog entry points (26 enabled), Python >= 3.12, gates green.
 
 0.4.x is the forward line for additive features, soundness fixes,
 adoption/distribution and labelled cleanups (CHANGELOG labels every
@@ -239,6 +239,16 @@ ownership per kind (ExemptionGrowth id-keyed; one waiver per change),
 893 tests. 0.4.x soak with no breaking changes, then 1.0 after a
 non-maintainer external repo has gated CI 30+ days (ratch-sarif maintainer-owned
 does not count).
+
+### 0.4.1 — Agreement docs and positioning (shipped)
+
+Docs-only adoption/soak patch: concise team-agreement model, working
+agreement templates mapped to existing checks, waiver reviewer guide,
+onboarding, and factual comparison; README EN/ZH links; no code, schema,
+catalog or default changes. 0.4.x remains an adoption/soak arc; 0.4.2 is
+contingency only for adopter-reported fixes; 1.0 requires a non-maintainer
+repo gating CI 30+ days, complete schemas, stable surface, and no-breaking
+soak.
 
 ### Per-minor big-version exploration (process)
 

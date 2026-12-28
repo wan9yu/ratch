@@ -22,6 +22,9 @@ baseline file — as the only record. ratch is the agreement and its proof,
 not a rule-breadth linter: a fast linter covers breadth, and ratch keeps the
 rules honest.
 
+Team agreement model, templates, waiver review, onboarding, and comparison:
+[team agreement](docs/team-agreement.md) · [working agreements](docs/working-agreements.md) · [reviewing waivers](docs/reviewing-waivers.md) · [onboarding](docs/onboarding.md) · [comparison](docs/comparison.md).
+
 Requires Python 3.12 or newer. Install with `pip install ratch`, put a
 `ratch_checks.py` at the repository root (see `examples/ratch_checks.py`),
 and run `python -m ratch check`. Without that file, nothing runs.
