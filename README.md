@@ -12,6 +12,16 @@ ratch is the extreme-programming form of the agreement: a good practice
 pushed until git can re-prove it on every commit. Git author metadata no
 longer names which agent made the commit.
 
+Lint rules and policy files drift: nothing re-checks that the rules still
+apply, still hold, and still catch what they claim. ratch turns a written
+team agreement into a gate that git re-proves on every commit. Each gate
+carries planted counter-examples and a clean fixture, so a gate that stops
+biting fails instead of passing; exemptions and rule configuration ratchet
+tighter unless a reviewed waiver says otherwise, with git history — not a
+baseline file — as the only record. ratch is the agreement and its proof,
+not a rule-breadth linter: a fast linter covers breadth, and ratch keeps the
+rules honest.
+
 Requires Python 3.12 or newer. Install with `pip install ratch`, put a
 `ratch_checks.py` at the repository root (see `examples/ratch_checks.py`),
 and run `python -m ratch check`. Without that file, nothing runs.
