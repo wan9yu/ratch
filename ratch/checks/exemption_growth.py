@@ -18,8 +18,6 @@ from ratch.registry import load_manifest_source
 from ratch.result import Finding, Result, State, verdict
 from ratch.testing import FakeWorkspace
 
-_ID_ALIASES = {"no-pytest-skip": "no-skipped-tests"}
-
 _ANCHOR_SCRIPT = """
 import json
 import pathlib
@@ -103,10 +101,6 @@ def _manifest_exemptions_at(ws, anchor, manifest):
         records.append(parse_record(row[0], row[1:]))
     return records, list(anchors)
 
-def _owner(name):
-    return _ID_ALIASES.get(name, name)
-
-
 def _growth_counts(records, track_allow_regex):
     counts = Counter()
     for record in records:
@@ -114,7 +108,7 @@ def _growth_counts(records, track_allow_regex):
             continue
         if record.kind in REGEX_KINDS and not track_allow_regex:
             continue
-        counts[(_owner(record.owner), record.kind, record.value)] += 1
+        counts[(record.owner, record.kind, record.value)] += 1
     return counts
 
 
@@ -123,7 +117,7 @@ def _budgets(records):
     for record in records:
         if record.kind != BUDGET_KIND:
             continue
-        key = (_owner(record.owner), record.kind, record.value)
+        key = (record.owner, record.kind, record.value)
         cap = record.extra[0]
         if key in budgets and budgets[key] != cap:
             raise ValueError(
@@ -179,7 +173,6 @@ def _parse_body(body, sha, prefix, reanchor_prefix):
         if len(parts) < 3:
             raise ValueError(f"malformed waiver trailer: {line}")
         owner, kind, value = parts
-        owner = _ID_ALIASES.get(owner, owner)
         if kind == BUDGET_KIND:
             if "=" not in value:
                 continue

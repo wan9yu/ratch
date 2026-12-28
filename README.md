@@ -116,7 +116,7 @@ claim "gates proven".
 - `no-autoclose-keywords-in-commits` — commit messages that would auto-close issues; `rng=` anchors the scan; a shallow clone FAILs (use `fetch-depth: 0`)
 
 
-0.4.0 preview (`GateIntegrity`, `--rules-from`): per-check `config()`
+0.4.0 (`GateIntegrity`, `--rules-from`): per-check `config()`
 declarations normalize sets and directional limits; exemptions stay owned by
 `exemption-growth` (so an exemption change needs one waiver, not two).
 GateIntegrity findings print a copy-paste `Ratch-Gate-Change:` single-line
@@ -129,7 +129,15 @@ manifest containing the checks, then add the blocking step). `proof.config`
 means the configured self-test ran; `proof.sample` means the configured bite
 was not run; null/absent is not attested. Local checks should implement
 `config()` or appear in the opaque diagnostic. `rules_digest` and diff
-`rules_changed`/`proof_changes` are additive schema-v1 metadata.
+`rules_changed`/`proof_changes` are additive schema-v1 metadata. Full
+`--rules-from` replay is advisory (base rules on the current tree; new
+legitimate exemptions/tests may fail old rules while the blocking
+`gate-integrity`/`exemption-growth` recipe passes); under replay
+`plugin-registry` is NOT_APPLICABLE so entry `proof` is absent. Exemption
+transfers print readable `exemption transferred: <from> -> <to> (<kind>
+<value>)` findings with minimal `{kind,value}` waiver acceptance. 0.4.0
+final removed `_ID_ALIASES` and legacy list tolerance: old-id waivers now
+fail unwaived growth until re-anchored.
 
 **Recipes**
 

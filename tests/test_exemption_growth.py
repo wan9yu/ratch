@@ -296,7 +296,7 @@ def exemption_growth_should_be_discoverable_when_registered_as_an_entry_point():
     assert loaded is ExemptionGrowth
 
 
-def exemption_growth_should_treat_a_renamed_skip_check_as_the_same_exemption_when_manifests_match():
+def exemption_growth_should_fail_when_a_renamed_skip_check_is_not_waived():
     old = (
         "class HookCheck:\n"
         "    id = 'no-pytest-skip'\n"
@@ -315,7 +315,7 @@ def exemption_growth_should_treat_a_renamed_skip_check_as_the_same_exemption_whe
 
     result = ExemptionGrowth().check(ws)
 
-    assert result.state is State.PASS
+    assert result.state is State.FAIL
 
 
 def _manifest_returning(expression):
@@ -686,3 +686,27 @@ def exemption_growth_should_raise_when_reanchor_prefix_is_invalid():
             errors.append(str(exc))
 
     assert len(errors) == 4
+
+
+def exemption_growth_should_fail_when_old_skip_waiver_trailer_is_used():
+    old = (
+        "from ratch.checks.skipped_tests import NoSkippedTests\n"
+        "CHECKS = [NoSkippedTests(exclude_paths=())]\n"
+    )
+    new = (
+        "from ratch.checks.skipped_tests import NoSkippedTests\n"
+        "CHECKS = [NoSkippedTests(exclude_paths=('e2e/**',))]\n"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": new},
+        history={"HEAD": {"ratch_checks.py": old}},
+        git_log_text=(
+            "feat: add e2e exclusion\n\n"
+            "Ratch-Exemption-Growth: no-pytest-skip exclude_paths e2e/**\n"
+        ),
+    )
+
+    result = ExemptionGrowth().check(ws)
+
+    assert result.state is State.FAIL
+    assert result.findings[0].anchor == "no-skipped-tests:exclude_paths:e2e/**"

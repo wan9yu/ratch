@@ -171,7 +171,9 @@ def gate_integrity_should_report_sibling_transfer_when_id_total_is_flat():
     result = GateIntegrity(anchor=anchor).check(ws)
 
     assert result.state is State.FAIL
-    assert any(f.anchor == "two:exemptions" for f in result.findings)
+    finding = next(f for f in result.findings if f.anchor == "two:exemptions")
+    assert "exemption transferred: one -> two" in finding.message
+    assert "{\"kind\":\"exclude_paths\",\"value\":\"docs/**\"}" in finding.message
 
 
 def confined_import_should_fail_when_attr_allow_switches_to_inherit():
@@ -431,3 +433,41 @@ def injected_clock_should_pass_when_redundant_extra_attr_is_removed():
     result = GateIntegrity(anchor=_ANCHOR).check(ws)
 
     assert result.state is State.PASS
+
+
+def gate_integrity_should_accept_minimal_exemption_waiver_when_transferred():
+    anchor = _ANCHOR
+    base = (
+        "from ratch.check import labelled\n"
+        "from ratch.checks.first_person import NoFirstPerson\n"
+        "from ratch.checks.exemption_growth import ExemptionGrowth\n"
+        "from ratch.checks.gate_integrity import GateIntegrity\n"
+        "CHECKS = [labelled(NoFirstPerson(exclude_paths=('docs/**',)), 'one'), "
+        "labelled(NoFirstPerson(exclude_paths=()), 'two'), "
+        f"ExemptionGrowth(anchor='{_EG_ANCHOR}'), "
+        f"GateIntegrity(anchor='{anchor}')]\n"
+    )
+    head = (
+        "from ratch.check import labelled\n"
+        "from ratch.checks.first_person import NoFirstPerson\n"
+        "from ratch.checks.exemption_growth import ExemptionGrowth\n"
+        "from ratch.checks.gate_integrity import GateIntegrity\n"
+        "CHECKS = [labelled(NoFirstPerson(exclude_paths=()), 'one'), "
+        "labelled(NoFirstPerson(exclude_paths=('docs/**',)), 'two'), "
+        f"ExemptionGrowth(anchor='{_EG_ANCHOR}'), "
+        f"GateIntegrity(anchor='{anchor}')]\n"
+    )
+    waiver = (
+        "Ratch-Gate-Change: {\"label\": \"two\", \"key\": \"exemptions\", "
+        "\"value\": {\"kind\": \"exclude_paths\", \"value\": \"docs/**\"}}\n"
+    )
+    ws = FakeWorkspace(
+        files={"ratch_checks.py": head},
+        history={anchor: {"ratch_checks.py": base}},
+        commit_bodies=[("e" * 40, waiver)],
+    )
+
+    result = GateIntegrity(anchor=anchor).check(ws)
+
+    assert result.state is State.PASS
+    assert result.waivers[0]["kind"] == "exemptions"

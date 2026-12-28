@@ -99,7 +99,7 @@ argus-redact、tremor，以及独立报告转换器
 - `no-autoclose-keywords-in-commits` — 提交说明不会误关 issue；`rng=` 锚定扫描；浅克隆 FAIL（需 `fetch-depth: 0`）
 
 
-0.4.0 预览（`GateIntegrity`、`--rules-from`）：每个 shipped check 显式
+0.4.0（`GateIntegrity`、`--rules-from`）：每个 shipped check 显式
 `config()` 声明做集合归一化与方向判定；exemption 归 `exemption-growth`
 单独 ratchet（一次 exemption 变更只需一个 waiver）。GateIntegrity finding
 会打印可直接复制的单行 JSON `Ratch-Gate-Change:` trailer；多项变更需要多行
@@ -110,7 +110,13 @@ gate-integrity --only exemption-growth --require-checks`，首次采用需两套
 表示 configured self-test 在本次运行通过；`proof.sample` 表示 configured
 bite 未运行；null/缺失表示未 attest。本地 check 应实现 `config()`，否则会
 出现在 opaque diagnostic。`rules_digest` 与 diff 的 `rules_changed`/
-`proof_changes` 是 schema v1 additive 元数据。
+`proof_changes` 是 schema v1 additive 元数据。完整 `--rules-from` 回放是
+advisory（用 base 规则看当前树；新增合法豁免/测试可能被旧规则 FAIL，而阻断
+`gate-integrity`/`exemption-growth` 配方通过）；回放时 `plugin-registry` 为
+NOT_APPLICABLE，entry `proof` 缺失。同级 exemption 转移输出可读的
+`exemption transferred: <from> -> <to> (<kind> <value>)`，接受最小
+`{kind,value}` waiver。0.4.0 final 已移除 `_ID_ALIASES` 与 legacy list
+tolerance：旧 id waiver 在重新 re-anchor 前会以 unwaived growth FAIL。
 
 **配方**
 

@@ -1,7 +1,7 @@
 # ratch roadmap — from 0.1.16 toward 1.0
 
-Status: agreed direction (after 0.4.0b1 preview)
-Baseline: ratch 0.4.0b1, 29 catalog entry points (26 enabled), Python >= 3.12, gates green.
+Status: agreed direction (after 0.4.0 final)
+Baseline: ratch 0.4.0, 29 catalog entry points (26 enabled), Python >= 3.12, gates green.
 
 0.3.x is the forward line for additive features, soundness fixes,
 adoption/distribution and labelled cleanups (CHANGELOG labels every
@@ -201,6 +201,22 @@ exit 0, deletes/history deferred to CI); discovery schemas
 repo-root sys.path for local helpers + repo_root in meta checks;
 make_tmp_repo/conftest GIT_* scrub; PyPI readme/urls metadata; P2 tests
 (signature defaults, removed-anchor ERROR); hook rev check in adopters doc.
+
+### 0.4.0 — Ruleset as Auditable History (final)
+
+All three adopters (argus-redact, tremor, aitia) retested 0.4.0b1 and
+confirmed fixes #47–#50/aitia feedback (zero-delta, callable/helper edits,
+skip allow ownership/no dual waiver, sibling transfer, tightening vs
+loosening directions, multi-trailer, --rules-from bootstrap/errors, clean
+clone, proof/digest/diff). 0.4.0 final ships the b1 fixes plus:
+readable exemption-transfer findings + minimal `{kind,value}` waiver
+acceptance; `_ID_ALIASES` + legacy list tolerance removed after verified
+re-anchors (old-id waiver trailers now fail unwaived growth, documented in
+migration/CHANGELOG); docs for waiver value encoding, advisory full replay,
+replay proof absence, two-PR bootstrap/merge-base/CODEOWNERS/archive caveats;
+issues #44–#50 resolved and closed. 892 tests; ratch check clean. 0.4.x soak
+with no breaking changes, then 1.0 after a non-maintainer external repo has
+gated CI 30+ days (ratch-sarif maintainer-owned does not count).
 
 ### 0.4.0b1 — Trial-feedback fixes (preview)
 

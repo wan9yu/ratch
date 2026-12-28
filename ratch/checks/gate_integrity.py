@@ -38,10 +38,19 @@ def _plain(value):
     return value
 
 
+def _exemption_minimal(record):
+    minimal = {"kind": record.get("kind"), "value": record.get("value")}
+    if record.get("extra"):
+        minimal["extra"] = record.get("extra")
+    return minimal
+
+
 def _accept_line(change):
     payload = {"label": change["label"], "key": change["key"]}
     if change["kind"] == "removed":
         payload["removed"] = True
+    elif change["key"] == "exemptions" and isinstance(change["new"], dict):
+        payload["value"] = _exemption_minimal(change["new"])
     else:
         payload["value"] = _plain(change["new"])
     return "Ratch-Gate-Change: " + json.dumps(
@@ -71,6 +80,19 @@ def _waiver_matches(change, waiver):
             and _same_config_value(waiver["new"], _plain(change["new"]))
         )
     if "value" in waiver:
+        if change["key"] == "exemptions" and isinstance(change["new"], dict):
+            candidate = waiver["value"]
+            if not isinstance(candidate, dict):
+                return False
+            if normalize(candidate.get("kind")) != normalize(change["new"].get("kind")):
+                return False
+            if normalize(candidate.get("value")) != normalize(change["new"].get("value")):
+                return False
+            if "extra" in candidate:
+                return _same_config_value(
+                    candidate.get("extra"), change["new"].get("extra"),
+                )
+            return True
         return _same_config_value(waiver["value"], _plain(change["new"]))
     return False
 
@@ -138,13 +160,7 @@ def _ex_key(record):
 def _exemption_changes(base_snapshot, head_snapshot, eg_owned_kinds):
     """Return label-transfer/GI-owned exemption addition changes."""
     pairs, _removed, _added = _match_entries(base_snapshot, head_snapshot)
-    base_by_label = {e["label"]: e for e in base_snapshot}
-    head_by_label = {e["label"]: e for e in head_snapshot}
     changes = []
-    # id-level totals for EG-owned kinds (label-transfer detection)
-    id_totals = {}
-    for label, entries in (("base", base_snapshot), ("head", head_snapshot)):
-        pass
     def totals(snapshot):
         out = {}
         for entry in snapshot:
@@ -176,14 +192,39 @@ def _exemption_changes(base_snapshot, head_snapshot, eg_owned_kinds):
             gain = head_counts[key] - base_counts.get(key, 0)
             if gain <= 0:
                 continue
+            transferred_from = None
             if kind in eg_owned_kinds:
                 if head_id.get(key, 0) > base_id.get(key, 0):
                     continue
-            changes.append({
+                for donor in base_snapshot:
+                    if (
+                        donor["id"] == head_item["id"]
+                        and donor["class"] == head_item["class"]
+                        and donor["label"] != label
+                    ):
+                        donor_count = sum(
+                            1 for item in donor.get("exemptions", [])
+                            if _ex_key(item) == key
+                        )
+                        head_donor = next(
+                            (e for e in head_snapshot if e["label"] == donor["label"]),
+                            None,
+                        )
+                        head_donor_count = 0 if head_donor is None else sum(
+                            1 for item in head_donor.get("exemptions", [])
+                            if _ex_key(item) == key
+                        )
+                        if donor_count > head_donor_count:
+                            transferred_from = donor["label"]
+                            break
+            change = {
                 "label": label, "key": "exemptions",
                 "kind": "changed", "old": None, "new": record,
                 "direction": "loosened",
-            })
+            }
+            if transferred_from is not None:
+                change["transferred_from"] = transferred_from
+            changes.append(change)
     return changes
 
 
@@ -451,14 +492,29 @@ class GateIntegrity:
                 used_waivers.append(entry)
                 continue
             anchor = f"{change['label']}:{change['key']}"
-            findings.append(Finding(
-                self.id, self.manifest, anchor,
-                message=(
+            if change["key"] == "exemptions" and isinstance(change["new"], dict):
+                record = change["new"]
+                detail = (
+                    f"{record.get('kind')} {record.get('value')}"
+                )
+                source = change.get("transferred_from")
+                if source:
+                    summary = (
+                        f"exemption transferred: {source} -> "
+                        f"{change['label']} ({detail})"
+                    )
+                else:
+                    summary = f"exemption gained: {change['label']} ({detail})"
+                message = f"{summary}; accept: {_accept_line(change)}"
+            else:
+                message = (
                     f"rule config changed: {change['label']} "
                     f"{change['key']} {_plain(change['old'])!r} -> "
                     f"{_plain(change['new'])!r} ({_change_detail(change)}); "
                     f"accept: {_accept_line(change)}"
-                ),
+                )
+            findings.append(Finding(
+                self.id, self.manifest, anchor, message=message,
             ))
         examined_n = max(len(base_snapshot), len(current_snapshot), 1)
         opaque_labels = sorted(

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.0
+
+### Final cleanup (after 0.4.0b1 retest by argus-redact, tremor, aitia)
+
+- All three adopters retested 0.4.0b1; feedback fixes confirmed (#47–#50,
+  aitia trial list). This final release keeps the b1 semantics and adds:
+  - readable sibling exemption-transfer findings (`exemption transferred:
+    <from> -> <to> (<kind> <value>)`) with minimal `{kind, value}` waiver
+    acceptance and populated `waivers` audit metadata;
+  - removed `_ID_ALIASES` and legacy list tolerance after adopters
+    re-anchored: old `no-pytest-skip` owner/waiver ids are no longer
+    normalized, so old-id waiver trailers now fail unwaived growth
+    (can-newly-FAIL; re-anchor or rewrite trailer per
+    docs/migration-0.3.0.md);
+  - docs: waiver value encoding (ExemptionGrowth raw vs GateIntegrity
+    canonical JSON string), advisory full-replay behavior (base rules on
+    current tree; new legitimate exemptions/tests may fail old rules while
+    the blocking gate-integrity/exemption-growth recipe passes), replay
+    proof absence when plugin-registry is NOT_APPLICABLE, two-PR bootstrap,
+    merge-base/anchors, CODEOWNERS, git-archive caveats, README EN+ZH,
+    CONTRACT/roadmap updated for 0.4.0 final;
+  - issues #44–#50 resolved/closed after retest; catalog 29 / enabled 26,
+    schema v1 additive unchanged, 892 tests.
+
 ## 0.4.0b1
 
 ### Preview fixes (alpha trial #47–#50 + aitia feedback)

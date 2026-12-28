@@ -81,8 +81,10 @@ dependency repository/package and reads report JSON only.
 `examples/new_code_diff.py` (use `ratch diff old.json new.json`). Pre-0.2.3
 consumer anchor manifests importing removed APIs fail with an anchor ERROR;
 re-anchor with a Ratch-Reanchor trailer to a post-0.2.3 commit/tag before
-upgrading (see `docs/migration-0.3.0.md`). Legacy anchor parsing tolerance
-and `_ID_ALIASES` remain until adopters finish re-anchoring.
+upgrading (see `docs/migration-0.3.0.md`). Legacy anchor list tolerance and
+`_ID_ALIASES` were removed in 0.4.0 after adopters re-anchored (old
+`no-pytest-skip` waiver trailers now fail unwaived growth; re-anchor or
+rewrite the trailer).
 
 
 ## 0.4.0 rule integrity, replay, and provenance (0.4.0b1)
@@ -126,11 +128,22 @@ and `_ID_ALIASES` remain until adopters finish re-anchoring.
   submodule/LFS/export-ignore content is not represented); failed snapshot
   loads are ERROR with no fallback; retest from clean clones.
 
+Waiver value encoding: ExemptionGrowth `waivers[].value` keeps raw text
+(e.g. `docs/note.md`, `a.py=1400`); GateIntegrity `waivers[].value` is a
+canonical JSON string (e.g. `"false"` or a record summary). Exemption sibling transfers use readable findings
+(`exemption transferred: <from> -> <to> (<kind> <value>)`) and accept minimal
+`{"kind": ..., "value": ...}` waiver values. Full `--rules-from` replay is
+advisory: it runs base rules on the current tree, so legitimate new
+exemptions/tests can FAIL under old rules while the blocking
+gate-integrity/exemption-growth recipe passes. Under replay,
+plugin-registry is NOT_APPLICABLE, so entry-level proof is absent (not
+"unsafe"); provenance docs explain this.
+
 ## Versioning
 
-0.3.x/0.4.x are the forward line for additive features, soundness fixes,
-adoption/distribution and labelled cleanups; 0.4.0b1 is the trial-feedback
-fix preview before 0.4.0 final. API philosophy: simple to use,
+0.4.x is the forward line for additive features, soundness fixes,
+adoption/distribution and labelled cleanups; 0.4.0 final includes the
+trial-validated ruleset audit + cleanup of `_ID_ALIASES`/legacy tolerance. API philosophy: simple to use,
 functional inside (frozen data values, immutable-by-default runner results),
 synchronous public `check(ws)` API; async is explicitly rejected (threads
 already cover I/O; coroutines would spread into plants/tests/plugins).

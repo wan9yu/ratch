@@ -170,7 +170,8 @@ def archived_payload(ws, rev, manifest=MANIFEST_NAME):
         raise BaselineError(
             f"base manifest failed to load at {resolved}: "
             f"{detail or 'anchor manifest failed'}; "
-            "upgrade/re-anchor recipe: docs/migration-0.3.0.md"
+            "upgrade/re-anchor recipe: docs/migration-0.3.0.md; "
+            "see README two-PR bootstrap"
         )
     try:
         raw = json.loads(proc.stdout or "{}")

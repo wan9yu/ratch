@@ -41,5 +41,6 @@ and removes already-warned legacy APIs. Run these steps before upgrading.
 
 `schema_version` stays 1 for report/diff/discovery; catalog stays 28 entry
 points / 25 enabled checks; `State.WARN` remains reserved and coerced to
-ERROR; `_ID_ALIASES` remains for adopters that have not yet re-anchored past
-old waiver ids.
+ERROR; `_ID_ALIASES` and legacy list tolerance were removed in 0.4.0; adopters
+must re-anchor past old `no-pytest-skip` ids/waivers before using 0.4.0
+(old-id waiver trailers now fail unwaived growth).
