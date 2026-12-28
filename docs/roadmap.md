@@ -3,13 +3,12 @@
 Status: agreed direction (after 0.4.0 final)
 Baseline: ratch 0.4.0, 29 catalog entry points (26 enabled), Python >= 3.12, gates green.
 
-0.3.x is the forward line for additive features, soundness fixes,
+0.4.x is the forward line for additive features, soundness fixes,
 adoption/distribution and labelled cleanups (CHANGELOG labels every
-can-newly-FAIL). 0.3.1 completes the adoption-ready contract; 0.3.2 is
-reserved for commit-message/waiver visibility/canary; 0.4.0 is the bolder
-gate-integrity + base-rule replay redesign (RFC first). Public
-manifest-facing import paths and constructor kwargs stay compatible until
-the 1.0 promise.
+can-newly-FAIL). Ruleset integrity, base-rule replay, provenance, and the
+removal of `_ID_ALIASES`/legacy list tolerance are current behavior
+documented in CONTRACT/README. Public manifest-facing import paths and
+constructor kwargs stay compatible until the 1.0 promise.
 
 ## North star
 
@@ -202,58 +201,6 @@ repo-root sys.path for local helpers + repo_root in meta checks;
 make_tmp_repo/conftest GIT_* scrub; PyPI readme/urls metadata; P2 tests
 (signature defaults, removed-anchor ERROR); hook rev check in adopters doc.
 
-### 0.4.0 — Ruleset as Auditable History (final)
-
-All three adopters (argus-redact, tremor, aitia) retested 0.4.0b1 and
-confirmed fixes #47–#50/aitia feedback (zero-delta, callable/helper edits,
-skip allow ownership/no dual waiver, sibling transfer, tightening vs
-loosening directions, multi-trailer, --rules-from bootstrap/errors, clean
-clone, proof/digest/diff). 0.4.0 final ships the b1 fixes plus:
-readable exemption-transfer findings + minimal `{kind,value}` waiver
-acceptance; `_ID_ALIASES` + legacy list tolerance removed after verified
-re-anchors (old-id waiver trailers now fail unwaived growth, documented in
-migration/CHANGELOG); docs for waiver value encoding, advisory full replay,
-replay proof absence, two-PR bootstrap/merge-base/CODEOWNERS/archive caveats;
-issues #44–#50 resolved and closed. 892 tests; ratch check clean. 0.4.x soak
-with no breaking changes, then 1.0 after a non-maintainer external repo has
-gated CI 30+ days (ratch-sarif maintainer-owned does not count).
-
-### 0.4.0b1 — Trial-feedback fixes (preview)
-
-Addresses alpha feedback #47–#50 + aitia: archived-tree snapshot subprocess
-(manifest + archived helpers; current ratch imported first; helper-module
-edits detected); per-check `config()` declarations for all 29 shipped
-checks with set normalization + directional helpers/digest stability,
-loader module normalization for callables/partials/state, manifest-order
-labels/matching, eye/min_surface/tolerates/opaque comparison rules;
-preserves raw constructor paths/tokens for first-person and raw allow for
-skipped-tests; ValueParity multiline bit masking; InjectedClock effective
-clock_attrs superset; ConfinedImport attr_exemption_mode; exemption
-ownership per kind (ExemptionGrowth id keys, GateIntegrity owns only
-unratcheted/transfer surfaces; one waiver per change); GateIntegrity
-waiver metadata (sha/owner/kind/value/used_n, pending null, removed flag,
-order-insensitive set matching, added/removed details), None-vs-removed
-fix, opaque-check diagnostic; `--rules-from` UX/bootstrap/unknown-commit
-messages and archived EG base snapshots; diff comparable/proof suppression
-rules; proof/digest docs; 891 tests. Final 0.4.0 still pending retest,
-cleanup `_ID_ALIASES`/legacy tolerance, full docs/final audit.
-
-### 0.4.0a1 — Ruleset as Auditable History preview
-
-Provisional preview for tremor/argus trials: shared rules snapshot/digest/
-directional helpers (rules.py), baseline tag/full-SHA validation/loading
-(baseline.py), JSON Ratch-Gate-Change trailers + pending dedupe
-(trailers.py), opt-in GateIntegrity meta check (catalog 29, anchor self-
-audit, absent-manifest removal, value-bound JSON waivers, forward-only),
-`ratch check --rules-from REV` base-only replay (meta N/A except
-gate-integrity/exemption-growth, compat/migration ERROR, no fallback),
-additive report rules_digest/rules_from/summary/entry rules_digest + sparse
-proof; diff rules_changed/proof_changes additive (never regressions/exit).
-config() declarations, proof/rules_digest are provisional during the alpha
-trial. Remaining 0.4.0 final: full config() declarations + constructor
-coverage, cleanup _ID_ALIASES/legacy tolerance after tremor/aitia check,
-docs/CHANGELOG final, adopter trial feedback, schema/catalog final.
-
 ### 0.3.2 — Pending-message Visibility, API Soundness & Adoption (shipped)
 
 `ratch check --staged --message-file PATH` scans pending commit message and
@@ -273,6 +220,26 @@ recorded: simple to use, functional inside, synchronous public API (async
 rejected; threads handle I/O); examples/adoption docs; per-minor big-version
 exploration process and 0.4.0 possibilities recorded below.
 
+### 0.4.0 — Ruleset as Auditable History (shipped)
+
+Shipped after alpha/beta retests by argus-redact, tremor, and aitia:
+archived-tree snapshot comparison (manifest + helpers; current ratch imported
+first), explicit `config()` declarations for all shipped checks (set
+normalization, directional helpers, raw/effective fixes, callable/partial/
+state normalization, manifest-order labels/matching, stable digests),
+opt-in `gate-integrity` meta check (catalog 29, enabled 26; anchor self-audit,
+absent-manifest removal, value-bound JSON `Ratch-Gate-Change` waivers,
+readable exemption-transfer findings, waiver audit metadata, opaque diagnostic),
+`--rules-from REV` base-only replay (archived base snapshots, archived
+helpers, compat ERROR/migration, two-PR bootstrap, no fallback/advisory full
+replay), additive report provenance (`rules_digest`, `rules_from`, `summary`,
+entry `rules_digest`/`proof`; diff `rules_changed`/`proof_changes`), exemption
+ownership per kind (ExemptionGrowth id-keyed; one waiver per change),
+`_ID_ALIASES`/legacy list tolerance removed, schema v1/catalog 29 unchanged,
+893 tests. 0.4.x soak with no breaking changes, then 1.0 after a
+non-maintainer external repo has gated CI 30+ days (ratch-sarif maintainer-owned
+does not count).
+
 ### Per-minor big-version exploration (process)
 
 After each minor ships and before freezing the next minor's scope, run a
@@ -289,7 +256,6 @@ RFC first; `_ID_ALIASES`/legacy tolerance removal after adopter verification;
 State.WARN kept; PathScope/schema v2 deferred; async rejected; adoption
 distribution remains the external-consumer bottleneck.
 
-### 1.0 — after one external consumer
 ### 1.0 — after one external consumer
 
 - Stable contract docstring/example, complete JSON schemas

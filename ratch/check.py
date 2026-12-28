@@ -20,7 +20,9 @@ Optional members are read with strict defaults via getattr:
   configs still FAIL. PluginRegistry(configured=True) is the default;
   configured=False opts out and skips
   shipped-class manifest instances (0.2.6 behavior).
-- Removed in 0.3.0: NoPytestSkip, collect_exemptions, examples/new_code_diff.py.
+- Removed APIs: NoPytestSkip, collect_exemptions, examples/new_code_diff.py,
+  _ID_ALIASES and legacy list tolerance (old-id waiver trailers now fail
+  unwaived growth; see README/CONTRACT and docs/migration-0.3.0.md).
 - ExemptionGrowth re-anchor audit: anchor manifests recording an older
   ExemptionGrowth anchor require a `Ratch-Reanchor: <old> -> <new>` commit
   trailer in anchor..HEAD (missing FAIL anchor reanchor, malformed ERROR;
@@ -62,13 +64,12 @@ unparseable_paths (new members are additive). fixture(kit) may receive
 None. ratch.testing provides FakeWorkspace, FakeClock, assert_bites and
 make_tmp_repo.
 
-Versioning: pre-1.0. 0.3.x is the forward line for additive features,
-soundness fixes, adoption/distribution and labelled cleanups. 0.3.0 landed
-liveness-by-default defaults with explicit opt-outs; 0.3.1 adds the safe
-pre-commit hook, --require-checks, discovery schemas and metadata; 0.4.0 is
-the RFC-first gate-integrity + base-rule replay release. Schema v1 and
-catalog 29 stay; schema v2/PathScope remain deferred. Finding identity is
-(label, rule_id, path, anchor); line and message are display-only.
+Versioning: pre-1.0. 0.4.x is the forward line for additive features,
+soundness fixes, adoption/distribution and labelled cleanups. Strict
+defaults, rule-integrity/replay/provenance, and removed legacy APIs are
+described in this contract; schema v1 and catalog 29 stay, schema v2/
+PathScope remain deferred. Finding identity is (label, rule_id, path,
+anchor); line and message are display-only.
 
 API philosophy: simple to use, functional inside, synchronous public
 `check(ws) -> Result` protocol; no async API (threads cover I/O; coroutines

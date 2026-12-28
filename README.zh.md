@@ -35,10 +35,7 @@ python -m ratch diff old.json new.json --format json
 选择检查；`--staged` 扫 index。`ratch list` 标 enabled / catalog / meta；
 `ratch describe ID` 打印 docstring。发现 JSON 为 schema_version 1；
 list JSON 在 manifest 加载失败时仍列出 catalog 条目并带 `manifest_error`，
-退出 3。`ratch diff old.json new.json` 比较两份报告（新增或计数上升、状态变差、条目消失；眼睛单列；退出 0/1/3），`--format json` 输出 schema_version 1；0.3.0 移除了 `NoPytestSkip`、`collect_exemptions` 与 `examples/new_code_diff.py`
-（改用内置 `ratch diff old.json new.json`），并把严格默认值（configured、check_scopes、
-fail_stale）设为默认开启；升级步骤与显式 opt-out 见
-[docs/migration-0.3.0.md](docs/migration-0.3.0.md)。
+退出 3。`ratch diff old.json new.json` 比较两份报告（新增或计数上升、状态变差、条目消失；眼睛单列；退出 0/1/3），`--format json` 输出 schema_version 1；已移除的 API（`NoPytestSkip`、`collect_exemptions`、`examples/new_code_diff.py`、`_ID_ALIASES`/legacy list tolerance）与严格默认值（configured、check_scopes、fail_stale）见 [CONTRACT.md](CONTRACT.md) 与 [docs/migration-0.3.0.md](docs/migration-0.3.0.md)（升级步骤与显式 opt-out）。
 
 写本地检查可从 `examples/custom_check.py` 起步：必需成员为 id、check(ws)、
 plants(ws)、fixture(kit)；可选成员用严格 getattr 默认值；`verdict()` 生成
@@ -99,25 +96,7 @@ argus-redact、tremor，以及独立报告转换器
 - `no-autoclose-keywords-in-commits` — 提交说明不会误关 issue；`rng=` 锚定扫描；浅克隆 FAIL（需 `fetch-depth: 0`）
 
 
-0.4.0（`GateIntegrity`、`--rules-from`）：每个 shipped check 显式
-`config()` 声明做集合归一化与方向判定；exemption 归 `exemption-growth`
-单独 ratchet（一次 exemption 变更只需一个 waiver）。GateIntegrity finding
-会打印可直接复制的单行 JSON `Ratch-Gate-Change:` trailer；多项变更需要多行
-trailer。`--rules-from $BASE` 以 base 规则回放当前树（仅 base；归档快照使用
-归档树的 manifest 与 helper）；阻断 CI 使用 `--rules-from $BASE --only
-gate-integrity --only exemption-growth --require-checks`，首次采用需两套 PR
-（先提交含这些检查的 0.3+ 兼容 manifest，再加阻断步骤）。`proof.config`
-表示 configured self-test 在本次运行通过；`proof.sample` 表示 configured
-bite 未运行；null/缺失表示未 attest。本地 check 应实现 `config()`，否则会
-出现在 opaque diagnostic。`rules_digest` 与 diff 的 `rules_changed`/
-`proof_changes` 是 schema v1 additive 元数据。完整 `--rules-from` 回放是
-advisory（用 base 规则看当前树；新增合法豁免/测试可能被旧规则 FAIL，而阻断
-`gate-integrity`/`exemption-growth` 配方通过）；回放时 `plugin-registry` 为
-NOT_APPLICABLE，entry `proof` 缺失。同级 exemption 转移输出可读的
-`exemption transferred: <from> -> <to> (<kind> <value>)`，接受最小
-`{kind,value}` waiver。0.4.0 final 已移除 `_ID_ALIASES` 与 legacy list
-tolerance：旧 id waiver 在重新 re-anchor 前会以 unwaived growth FAIL。
-
+规则完整性、回放与 proof：每个 shipped check 显式 `config()` 声明做集合归一化与方向判定；exemption 归 `exemption-growth` 单独 ratchet（一次 exemption 变更只需一个 waiver）。GateIntegrity finding 会打印可直接复制的单行 JSON `Ratch-Gate-Change:` trailer；多项变更需要多行 trailer。`--rules-from $BASE` 以 base 规则回放当前树（仅 base；归档快照使用归档树的 manifest 与 helper）；阻断 CI 使用 `--rules-from $BASE --only gate-integrity --only exemption-growth --require-checks`，首次采用需两套 PR（先提交迁移兼容的 manifest 含这些检查，再加阻断步骤）。`proof.config` 表示 configured self-test 在本次运行通过；`proof.sample` 表示 configured bite 未运行；null/缺失表示未 attest。本地 check 应实现 `config()`，否则会出现在 opaque diagnostic。`rules_digest` 与 diff 的 `rules_changed`/`proof_changes` 是 schema v1 additive 元数据。完整 `--rules-from` 回放是 advisory（用 base 规则看当前树；新增合法豁免/测试可能被旧规则 FAIL，而阻断 `gate-integrity`/`exemption-growth` 配方通过）；回放时 `plugin-registry` 为 NOT_APPLICABLE，entry `proof` 缺失。同级 exemption 转移输出可读的 `exemption transferred: <from> -> <to> (<kind> <value>)`，接受最小 `{kind,value}` waiver。已移除 `_ID_ALIASES` 与 legacy list tolerance：旧 id waiver 在重新 re-anchor/重写前会以 unwaived growth FAIL。
 **配方**
 
 pre-commit hook：`.pre-commit-hooks.yaml` 提供 `ratch`
@@ -128,7 +107,7 @@ required CI check 仍是权威；manifest 是可执行代码）。远程片段�
 ```yaml
 repos:
   - repo: https://github.com/wan9yu/ratch
-    rev: v0.3.1
+    rev: v0.4.0
     hooks:
       - id: ratch
 ```

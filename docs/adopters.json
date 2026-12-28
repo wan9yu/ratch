@@ -9,8 +9,8 @@
       "manifest": "ratch_checks.py",
       "workflow": ".github/workflows/test.yml",
       "pin_source": "pyproject.toml",
-      "ratch_pin": "ratch==0.3.0",
-      "verified": "2026-12-27"
+      "ratch_pin": "ratch==0.3.2",
+      "verified": "2026-12-28"
     },
     {
       "name": "tremor",

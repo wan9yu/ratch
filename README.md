@@ -39,11 +39,11 @@ schema_version 1; list JSON on manifest failure still emits catalog entries
 with `manifest_error` and exits 3. `ratch diff old.json new.json` compares two
 reports (new or higher-count findings, state regressions, vanished entries;
 eyes listed separately; exit 0/1/3), with `--format json` emitting
-schema_version 1. 0.3.0 removed `NoPytestSkip`, `collect_exemptions`, and
-`examples/new_code_diff.py` (use `ratch diff old.json new.json`) and made the
-strict defaults (configured, check_scopes, fail_stale) on by default; see
-[docs/migration-0.3.0.md](docs/migration-0.3.0.md) for upgrade steps and
-explicit opt-outs.
+schema_version 1. Removed APIs (`NoPytestSkip`, `collect_exemptions`,
+`examples/new_code_diff.py`, `_ID_ALIASES`/legacy list tolerance) and strict
+defaults (configured, check_scopes, fail_stale) are described in
+[CONTRACT.md](CONTRACT.md) and [docs/migration-0.3.0.md](docs/migration-0.3.0.md)
+(upgrade steps and explicit opt-outs).
 
 Local checks start from `examples/custom_check.py`: required members are
 id, check(ws), plants(ws), fixture(kit); optional members use strict getattr
@@ -116,15 +116,15 @@ claim "gates proven".
 - `no-autoclose-keywords-in-commits` — commit messages that would auto-close issues; `rng=` anchors the scan; a shallow clone FAILs (use `fetch-depth: 0`)
 
 
-0.4.0 (`GateIntegrity`, `--rules-from`): per-check `config()`
-declarations normalize sets and directional limits; exemptions stay owned by
+Ruleset integrity, replay, and proof: per-check `config()` declarations
+normalize sets and directional limits; exemptions stay owned by
 `exemption-growth` (so an exemption change needs one waiver, not two).
 GateIntegrity findings print a copy-paste `Ratch-Gate-Change:` single-line
 JSON trailer; multiple changes need multiple trailer lines. `--rules-from
 $BASE` replays base rules on the current tree (base-only; archived snapshots
 use the archived tree's manifest and helpers); blocking CI uses
 `--rules-from $BASE --only gate-integrity --only exemption-growth
---require-checks` after a two-PR bootstrap (first land a 0.3+ compatible
+--require-checks` after a two-PR bootstrap (first land a migration-compatible
 manifest containing the checks, then add the blocking step). `proof.config`
 means the configured self-test ran; `proof.sample` means the configured bite
 was not run; null/absent is not attested. Local checks should implement
@@ -135,10 +135,9 @@ legitimate exemptions/tests may fail old rules while the blocking
 `gate-integrity`/`exemption-growth` recipe passes); under replay
 `plugin-registry` is NOT_APPLICABLE so entry `proof` is absent. Exemption
 transfers print readable `exemption transferred: <from> -> <to> (<kind>
-<value>)` findings with minimal `{kind,value}` waiver acceptance. 0.4.0
-final removed `_ID_ALIASES` and legacy list tolerance: old-id waivers now
-fail unwaived growth until re-anchored.
-
+<value>)` findings with minimal `{kind,value}` waiver acceptance. Removed
+`_ID_ALIASES` and legacy list tolerance mean old-id waivers fail unwaived
+growth until re-anchored or rewritten.
 **Recipes**
 
 Pre-commit hook: `.pre-commit-hooks.yaml` exposes `ratch` (`python -m ratch
@@ -150,7 +149,7 @@ the manifest is executable code). Remote snippet:
 ```yaml
 repos:
   - repo: https://github.com/wan9yu/ratch
-    rev: v0.3.1
+    rev: v0.4.0
     hooks:
       - id: ratch
 ```
