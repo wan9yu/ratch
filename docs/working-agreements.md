@@ -6,7 +6,7 @@ Start with one norm; add an anchor in a follow-up commit.
 | Written norm | Check | Configuration idea |
 | --- | --- | --- |
 | invariant tests are not skipped | `no-skipped-tests` | `paths=("tests/*.py",)`, explicit `allow=` only with a reviewed waiver |
-| every TODO names an issue | `todo-has-issue-ref` | default check; add `exclude_paths=` only by reviewed waiver |
+| every to-do names an issue | `todo-has-issue-ref` | default check; add `exclude_paths=` only by reviewed waiver |
 | forbidden tokens stay out | `no-forbidden-literal` | repo-specific `patterns=`; `commit="history"` for full history |
 | modules stay under a cap | `loc-cap` | `max_lines=`; per-path `budgets=` with `until(cap, "YYYY-MM-DD")` where needed |
 | no silent baseline or rule weakening | `exemption-growth`, `gate-integrity` | share one pinned `anchor=`; waivers are commit trailers |

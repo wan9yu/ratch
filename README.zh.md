@@ -8,7 +8,7 @@ ratch 把约定做成每次提交都能复算的事实 —— agent 结对下的
 
 检查规则与政策文件会漂移：没有东西会再去核对规则是否仍生效、仍成立、仍抓得住它声称能抓到的问题。ratch 把一份书面团队约定变成每次提交都由 git 重新验证的闸门。每个闸门都内置反例与干净夹具，一旦不再咬人就会失败而非通过；豁免与规则配置只会越收越紧，除非有经过评审的 waiver 明确放宽，而唯一的记录是 git 历史——不是基线文件。ratch 提供的是约定及其证明，而不是规则广度型 linter：快的 linter 负责覆盖面，ratch 守住规则本身的诚实。
 
-团队约定模型、模板、waiver 评审、上手与对比：[团队约定](docs/team-agreement.md) · [工作协议模板](docs/working-agreements.md) · [评审 waiver](docs/reviewing-waivers.md) · [上手](docs/onboarding.md) · [对比](docs/comparison.md)。
+团队约定模型、模板、waiver 评审、上手与对比：[团队约定](https://github.com/wan9yu/ratch/blob/main/docs/team-agreement.md) · [工作协议模板](https://github.com/wan9yu/ratch/blob/main/docs/working-agreements.md) · [评审 waiver](https://github.com/wan9yu/ratch/blob/main/docs/reviewing-waivers.md) · [上手](https://github.com/wan9yu/ratch/blob/main/docs/onboarding.md) · [对比](https://github.com/wan9yu/ratch/blob/main/docs/comparison.md)。
 
 ## 安装
 

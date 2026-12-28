@@ -24,11 +24,11 @@ python -m ratch check --compact
 3. Add the blocking CI recipe for new changes:
 
 ```bash
-python -m ratch check --rules-from <base-rev> --only gate-integrity --only exemption-growth --require-checks
+python -m ratch check --rules-from $BASE --only gate-integrity --only exemption-growth --require-checks
 ```
 
    The base manifest must already contain both checks; use a two-PR
-   bootstrap otherwise. Full replay (`--rules-from <base-rev>` without
+   bootstrap otherwise. Full replay (`--rules-from $BASE` without
    `--only`) is advisory: old rules on a new tree.
 4. Agree who reviews waivers ([reviewing waivers](reviewing-waivers.md))
    and name reviewers in `CODEOWNERS`.

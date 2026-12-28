@@ -23,7 +23,7 @@ not a rule-breadth linter: a fast linter covers breadth, and ratch keeps the
 rules honest.
 
 Team agreement model, templates, waiver review, onboarding, and comparison:
-[team agreement](docs/team-agreement.md) · [working agreements](docs/working-agreements.md) · [reviewing waivers](docs/reviewing-waivers.md) · [onboarding](docs/onboarding.md) · [comparison](docs/comparison.md).
+[team agreement](https://github.com/wan9yu/ratch/blob/main/docs/team-agreement.md) · [working agreements](https://github.com/wan9yu/ratch/blob/main/docs/working-agreements.md) · [reviewing waivers](https://github.com/wan9yu/ratch/blob/main/docs/reviewing-waivers.md) · [onboarding](https://github.com/wan9yu/ratch/blob/main/docs/onboarding.md) · [comparison](https://github.com/wan9yu/ratch/blob/main/docs/comparison.md).
 
 Requires Python 3.12 or newer. Install with `pip install ratch`, put a
 `ratch_checks.py` at the repository root (see `examples/ratch_checks.py`),
