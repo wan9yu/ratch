@@ -20,8 +20,8 @@
       "manifest": "ratch_checks.py",
       "workflow": ".github/workflows/ci.yml",
       "pin_source": ".github/workflows/ci.yml",
-      "ratch_pin": "ratch==0.3.0",
-      "verified": "2026-12-27"
+      "ratch_pin": "ratch==0.4.0",
+      "verified": "2026-12-28"
     },
     {
       "name": "ratch-sarif",
